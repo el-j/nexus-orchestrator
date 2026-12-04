@@ -166,10 +166,7 @@ func (o *OrchestratorService) processNext() bool {
 		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logMsg); err2 != nil {
 			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 		}
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusNoProvider); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusNoProvider)
+		o.updateStatusAndEmit(task.ID, domain.StatusNoProvider)
 		return true
 	}
 	var ladder []string
@@ -186,10 +183,7 @@ func (o *OrchestratorService) processNext() bool {
 	task, policy, prompt, err := o.applyProjectRules(run.ctx, task, chain, prompt)
 	if err != nil {
 		o.appendTaskLog(task.ID, "not started: "+err.Error())
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusFailed)
+		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 		return true
 	}
 
@@ -248,10 +242,7 @@ func (o *OrchestratorService) finishInterrupted(task domain.Task, run *runHandle
 	if run.userCancelled.Load() {
 		log.Printf("orchestrator: task %s cancelled while running", task.ID)
 		o.appendTaskLog(task.ID, "cancelled by user while running")
-		if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCancelled); err != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-		}
-		o.emit(task.ID, domain.StatusCancelled)
+		o.updateStatusAndEmit(task.ID, domain.StatusCancelled)
 		return
 	}
 	log.Printf("orchestrator: task %s interrupted by shutdown; re-queued", task.ID)
@@ -346,8 +337,7 @@ func (o *OrchestratorService) executeWithFallbackChain(run *runHandle, task doma
 	if allTooLarge && errors.Is(lastErr, errContextTooLarge) {
 		logEntry := "context too large: all candidate providers exceeded context limits"
 		_ = o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry)
-		_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusTooLarge)
-		o.emit(task.ID, domain.StatusTooLarge)
+		o.updateStatusAndEmit(task.ID, domain.StatusTooLarge)
 		return true
 	}
 	if o.holdUntilReset(task, chain) || o.requeueForRetry(task) {
@@ -395,10 +385,7 @@ func (o *OrchestratorService) recordExchange(task domain.Task, prompt, answer st
 func (o *OrchestratorService) failAllProviders(task domain.Task, tried []string, lastErr error) {
 	failLog := fmt.Sprintf("all candidate providers failed: %s (last error: %v)", strings.Join(tried, ", "), lastErr)
 	_ = o.repo.UpdateLogs(o.dbCtx(), task.ID, failLog)
-	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
-		log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-	}
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 }
 
 // executeGeneration dispatches to Chat (when sessionRepo is set) or GenerateCode,
@@ -423,10 +410,7 @@ func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task
 			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 			}
-			if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-			}
-			o.emit(task.ID, domain.StatusFailed)
+			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 			return "", err
 		}
 		return code, nil
@@ -446,10 +430,7 @@ func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task
 		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 		}
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusFailed)
+		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 		return "", err
 	}
 	return code, nil

@@ -454,6 +454,7 @@ The bounded retention, delivery guarantees and configuration are described in
 | `task.draft`       | A draft was created                                                    |
 | `task.backlog`     | A task was moved to the backlog                                        |
 | `task.updated`     | A task's fields were edited                                            |
+| `task.status`      | A foreign database writer stored an unrecognized status value          |
 
 **Other events:**
 

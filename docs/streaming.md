@@ -34,9 +34,11 @@ survives a restart, including when all retained events have expired.
 Retention defaults to 10,000 status events or 24 hours, whichever limit is reached first.
 Set `NEXUS_EVENT_REPLAY_MAX_EVENTS` to a positive integer and
 `NEXUS_EVENT_REPLAY_MAX_AGE` to a Go duration of at least `1ms`, such as `24h`, to configure it.
-Without a cursor the stream remains a live feed. `task.chunk` and `task.restart` are never
-replayed and have no replayable ID. A legacy live notification that cannot be matched to a retained
-status transition is also unnumbered and cannot be replayed.
+Without a cursor the stream begins at the current high-water mark and remains a live feed.
+Status wakeups and periodic catch-up are resolved through the journal in commit order; duplicate, stale or uncommitted
+wakeups are logged and do not produce status frames. A store read failure closes the stream (or
+returns 503 before it starts); it never falls back to unnumbered status frames. `task.chunk`,
+`task.restart` and non-status `task.updated` events remain live-only and unnumbered.
 
 ## Where you see it
 

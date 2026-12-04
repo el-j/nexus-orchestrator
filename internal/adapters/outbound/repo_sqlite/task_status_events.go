@@ -127,7 +127,13 @@ func (r *Repository) ReplayTaskEvents(ctx context.Context, since int64) (ports.T
 			return ports.TaskEventReplay{}, fmt.Errorf("sqlite: scan replay status event: %w", err)
 		}
 		event.Status = domain.TaskStatus(status)
-		event.Type = ports.EventType("task." + strings.ToLower(status))
+		if isKnownStatus(normalizeStatus(status)) {
+			event.Type = ports.EventType("task." + strings.ToLower(status))
+		} else {
+			// Foreign SQLite writers can store arbitrary status strings;
+			// never confuse one with an unnumbered chunk or restart frame.
+			event.Type = ports.EventType("task.status")
+		}
 		replay.Events = append(replay.Events, event)
 	}
 	if err := rows.Err(); err != nil {

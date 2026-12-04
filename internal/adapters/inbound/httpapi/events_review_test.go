@@ -15,7 +15,7 @@ import (
 	"nexus-orchestrator/internal/core/ports"
 )
 
-func TestNoCursorKeepsLiveNotificationWithoutPersistedTransition(t *testing.T) {
+func TestNoCursorDoesNotPublishStatusWithoutPersistedTransition(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	hub := httpapi.NewHub()
 	source := &replaySourceStub{latest: 1}
@@ -35,8 +35,9 @@ func TestNoCursorKeepsLiveNotificationWithoutPersistedTransition(t *testing.T) {
 	reader := bufio.NewReader(resp.Body)
 	readUntil(t, reader, `"type":"connected"`)
 	hub.Broadcast(ports.TaskEvent{Type: ports.EventTaskFailed, TaskID: "legacy", Status: domain.StatusFailed})
-	if got := readUntil(t, reader, `"taskId":"legacy"`); !strings.Contains(got, `"task.failed"`) {
-		t.Fatalf("live notification was suppressed: %q", got)
+	hub.Broadcast(ports.TaskEvent{Type: ports.EventTaskChunk, TaskID: "legacy", Text: "barrier"})
+	if got := readUntil(t, reader, `"text":"barrier"`); strings.Contains(got, `"task.failed"`) {
+		t.Fatalf("uncommitted live status was published: %q", got)
 	}
 }
 
@@ -64,7 +65,7 @@ func TestReplayNumbersForeignStatusAliases(t *testing.T) {
 	}
 }
 
-func TestNoCursorDoesNotReplayUnrelatedTransitions(t *testing.T) {
+func TestNoCursorDeliversNewTransitionsInJournalOrder(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	hub := httpapi.NewHub()
 	source := &replaySourceStub{latest: 1, replay: ports.TaskEventReplay{Events: []ports.TaskEvent{
@@ -88,8 +89,9 @@ func TestNoCursorDoesNotReplayUnrelatedTransitions(t *testing.T) {
 	readUntil(t, reader, `"type":"connected"`)
 	hub.Broadcast(ports.TaskEvent{Type: ports.EventTaskCompleted, TaskID: "live", Status: domain.StatusCompleted})
 	got := readUntil(t, reader, `"taskId":"live"`)
-	if strings.Contains(got, `"taskId":"unrelated"`) || !strings.Contains(got, "id: 3\n") {
-		t.Fatalf("unexpected no-cursor live events: %q", got)
+	if !strings.Contains(got, "id: 2\n") || !strings.Contains(got, "id: 3\n") ||
+		strings.Index(got, "id: 2\n") > strings.Index(got, "id: 3\n") {
+		t.Fatalf("unexpected no-cursor live event order: %q", got)
 	}
 }
 

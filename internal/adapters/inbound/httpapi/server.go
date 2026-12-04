@@ -265,7 +265,6 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var replay ports.TaskEventReplay
-	eventBaselineAvailable := false
 	if hasCursor {
 		if s.eventReplay == nil {
 			writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
@@ -276,18 +275,16 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		// cursor, events that predate the connection remain intentionally absent.
 		cursor, err = s.eventReplay.LatestTaskEventID(r.Context())
 		if err != nil {
-			// Preserve the legacy live stream if the optional replay store is
-			// temporarily unavailable.
-			cursor = 0
-		} else {
-			eventBaselineAvailable = true
+			log.Printf("httpapi: establish task event cursor: %v", err)
+			writeJSONError(w, "could not read latest task event ID", http.StatusServiceUnavailable)
+			return
 		}
 	}
 	taskCh := s.hub.Subscribe()
 	defer s.hub.Unsubscribe(taskCh)
-	if hasCursor {
-		// Subscribe before reading the durable window so transitions racing the
-		// query appear in replay, the live channel, or both.
+	if s.eventReplay != nil {
+		// Subscribe before draining so transitions racing the initial high-water
+		// mark or replay query appear in the journal, the live channel, or both.
 		replay, err = s.eventReplay.ReplayTaskEvents(r.Context(), cursor)
 		if err != nil {
 			writeJSONError(w, "could not read task event replay", http.StatusInternalServerError)
@@ -328,6 +325,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			lastID = event.ID
 			flusher.Flush()
 		}
+		// Once the gap has been reported and all retained events delivered, a
+		// pruned tail must not cause the same gap on every subsequent poll.
+		if batch.Gap && batch.LatestID > lastID {
+			lastID = batch.LatestID
+		}
 		return true
 	}
 	if hasCursor || len(replay.Events) > 0 || replay.Gap {
@@ -336,10 +338,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Hub notifications are deliberately lossy. Cursor subscribers periodically
+	// Hub notifications are deliberately lossy. Durable subscribers periodically
 	// catch up even when the last notification was dropped by a full queue.
 	var tick <-chan time.Time
-	if hasCursor {
+	if s.eventReplay != nil {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		tick = ticker.C
@@ -348,32 +350,37 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-tick:
 			batch, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
-			if replayErr != nil || !deliverReplay(batch) {
+			if replayErr != nil {
+				log.Printf("httpapi: poll task status events: %v", replayErr)
+				return
+			}
+			if !deliverReplay(batch) {
 				return
 			}
 		case msg, ok := <-taskCh:
 			if !ok {
 				return
 			}
-			if event, status := eventStatus(msg); status && s.eventReplay != nil && (hasCursor || eventBaselineAvailable) {
+			if event, status := eventStatus(msg); status && s.eventReplay != nil {
 				newEvents, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
-				if hasCursor {
-					if replayErr != nil || !deliverReplay(newEvents) {
-						return
-					}
-					continue
+				if replayErr != nil {
+					log.Printf("httpapi: read task status events: %v", replayErr)
+					return
 				}
-				// A legacy live subscriber receives only the notification it
-				// actually saw, not unrelated missed or historical transitions.
-				if replayErr == nil {
-					for _, stored := range newEvents.Events {
-						if stored.TaskID == event.TaskID && stored.Status == event.Status && stored.Type == event.Type {
-							msg = taskEventSSE(stored)
-							lastID = stored.ID
-							break
-						}
+				matched := false
+				for _, stored := range newEvents.Events {
+					if stored.TaskID == event.TaskID && stored.Status == event.Status && stored.Type == event.Type {
+						matched = true
+						break
 					}
 				}
+				if !matched {
+					log.Printf("httpapi: ignored status wakeup for task %s (%s): no new committed transition (possibly already delivered or before subscription)", event.TaskID, event.Status)
+				}
+				if !deliverReplay(newEvents) {
+					return
+				}
+				continue
 			}
 			if hasCursor {
 				if eventID := sseEventID(msg); eventID > 0 {

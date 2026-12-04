@@ -259,6 +259,7 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
+	previousStatus := task.Status
 	if updates.Instruction != "" {
 		task.Instruction = updates.Instruction
 	}
@@ -292,7 +293,11 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	if err := o.repo.Update(o.dbCtx(), task); err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
-	o.emit(task.ID, task.Status)
+	if task.Status != previousStatus {
+		o.emit(task.ID, task.Status)
+	} else {
+		o.dispatch(ports.TaskEvent{Type: ports.EventTaskUpdated, TaskID: task.ID, Status: task.Status})
+	}
 	return task, nil
 }
 
@@ -404,7 +409,13 @@ func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID strin
 		return domain.Task{}, fmt.Errorf("orchestrator: update task status: task %s is %s, not PROCESSING", taskID, task.Status)
 	}
 
-	if err := repo.UpdateStatus(ctx, taskID, status); err != nil {
+	changed := true
+	if writer, ok := repo.(ports.TaskStatusTransitionWriter); ok {
+		changed, err = writer.UpdateStatusIfDifferent(ctx, taskID, status)
+	} else {
+		err = repo.UpdateStatus(ctx, taskID, status)
+	}
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task status: %w", err)
 	}
 	if logs != "" {
@@ -416,7 +427,9 @@ func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID strin
 	task.Status = status
 	task.Logs = logs
 
-	o.emit(taskID, status)
+	if changed {
+		o.emit(taskID, status)
+	}
 	return task, nil
 }
 
