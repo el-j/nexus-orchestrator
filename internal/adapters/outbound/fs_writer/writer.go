@@ -7,13 +7,66 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"nexus-orchestrator/internal/core/domain"
 )
 
 // Writer implements ports.FileWriter using the local filesystem.
-type Writer struct{}
+type Writer struct {
+	roots []string
+}
 
 // New returns a new Writer.
 func New() *Writer { return &Writer{} }
+
+// NewWithRoots returns a writer restricted to existing workspace directories.
+// An empty list retains the unrestricted New behaviour.
+func NewWithRoots(roots []string) (*Writer, error) {
+	w := &Writer{}
+	for _, root := range roots {
+		if strings.TrimSpace(root) == "" {
+			return nil, fmt.Errorf("fs_writer: configure root: %w: empty root", domain.ErrPathNotAllowed)
+		}
+		abs, err := filepath.Abs(root)
+		if err != nil {
+			return nil, fmt.Errorf("fs_writer: configure root: %w", err)
+		}
+		real, err := filepath.EvalSymlinks(abs)
+		if err != nil {
+			return nil, fmt.Errorf("fs_writer: resolve workspace root: %w", err)
+		}
+		info, err := os.Stat(real)
+		if err != nil {
+			return nil, fmt.Errorf("fs_writer: stat workspace root: %w", err)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("fs_writer: configure root: %w: root is not a directory", domain.ErrPathNotAllowed)
+		}
+		w.roots = append(w.roots, real)
+	}
+	return w, nil
+}
+
+// validateProject checks the resolved project path against the configured roots.
+func (w *Writer) validateProject(projectPath string) error {
+	if len(w.roots) == 0 {
+		return nil
+	}
+	abs, err := filepath.Abs(projectPath)
+	if err != nil {
+		return fmt.Errorf("fs_writer: resolve project: %w", err)
+	}
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return fmt.Errorf("fs_writer: resolve project: %w", err)
+	}
+	for _, root := range w.roots {
+		if within(root, real) {
+			return nil
+		}
+	}
+	return fmt.Errorf("fs_writer: project outside workspace roots: %w", domain.ErrPathNotAllowed)
+}
 
 // absPath makes a path absolute; tests replace it to make that fail (it only can when the working
 // directory is gone, which not every operating system reports).
@@ -52,7 +105,8 @@ func safePath(projectPath, rel string) (string, error) {
 
 // within reports whether path equals root or lies beneath it.
 func within(root, path string) bool {
-	return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 // evalDeepestExisting resolves symlinks in the longest existing prefix of path
@@ -77,6 +131,9 @@ func evalDeepestExisting(path string) (string, error) {
 // WriteCodeToFile writes the generated code to <projectPath>/<targetFile>,
 // creating any missing parent directories automatically.
 func (w *Writer) WriteCodeToFile(projectPath, targetFile, code string) error {
+	if err := w.validateProject(projectPath); err != nil {
+		return err
+	}
 	fullPath, err := safePath(projectPath, targetFile)
 	if err != nil {
 		return err
@@ -94,6 +151,9 @@ func (w *Writer) WriteCodeToFile(projectPath, targetFile, code string) error {
 // ReadContextFiles reads each file in <files> relative to <projectPath> and
 // concatenates their content, separated by a header comment.
 func (w *Writer) ReadContextFiles(projectPath string, files []string) (string, error) {
+	if err := w.validateProject(projectPath); err != nil {
+		return "", err
+	}
 	var sb strings.Builder
 	for _, f := range files {
 		fullPath, err := safePath(projectPath, f)

@@ -32,6 +32,9 @@ var skippedDirs = map[string]bool{
 // ListDir returns sorted entry names in relDir under projectPath, suffixing directories with "/".
 // Paths escaping projectPath are blocked by safePath.
 func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
+	if err := w.validateProject(projectPath); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(relDir) == "" {
 		relDir = "."
 	}
@@ -63,6 +66,9 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 // SearchFiles searches projectPath for files whose relative path or text lines match query
 // (case-insensitive substring), returning at most maxSearchMatches formatted hits.
 func (w *Writer) SearchFiles(projectPath, query string) ([]string, error) {
+	if err := w.validateProject(projectPath); err != nil {
+		return nil, err
+	}
 	needle := strings.ToLower(strings.TrimSpace(query))
 	if needle == "" {
 		return nil, fmt.Errorf("fs_writer: search query is required")
