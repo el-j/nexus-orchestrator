@@ -39,6 +39,7 @@ func noArgs(f func(*Server) (callToolResult, error)) toolHandler {
 var toolHandlers = map[string]toolHandler{
 	"submit_task":                 argsOnly((*Server).toolSubmitTask),
 	"get_task":                    argsOnly((*Server).toolGetTask),
+	"get_task_output":             argsOnly((*Server).toolGetTaskOutput),
 	"get_queue":                   argsOnly((*Server).toolGetQueue),
 	"get_all_tasks":               argsOnly((*Server).toolGetAllTasks),
 	"cancel_task":                 argsOnly((*Server).toolCancelTask),

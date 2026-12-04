@@ -54,6 +54,12 @@ var (
 var matrix = []row{
 	{"submit a task", has(`"/api/tasks"`), has("'submit_task'"), has("/api/tasks"), has("SubmitTask("), has("submitTask"), has("/api/tasks")},
 	{"read a task", has(`"/api/tasks/{id}"`), has("'get_task'"), has("get <task-id>"), has("GetTask("), has("getTask"), noExt},
+	{"retrieve captured single-shot output",
+		has(`"/api/tasks/{id}/output"`), has("'get_task_output'"),
+		without("the CLI task read shows status/logs; output retrieval is an explicit authenticated REST or bounded MCP request"),
+		noWails,
+		without("the UI shows task lifecycle/live progress; it does not fetch captured result payloads"),
+		without("the extension shows task lifecycle/live progress; it does not fetch captured result payloads")},
 	{"wait for a task", has(`"/api/events"`), has("'wait_for_task'"),
 		without("nexus-cli get reads a task; blocking until it ends is for agents calling over MCP"),
 		without("the desktop UI follows tasks through the live event stream instead of blocking"),

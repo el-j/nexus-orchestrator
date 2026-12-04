@@ -67,6 +67,7 @@ func textResult(text string) callToolResult {
 func toolList() []toolDef {
 	var list []toolDef
 	list = append(list, taskToolDefs()...)
+	list = append(list, taskOutputToolDefs()...)
 	list = append(list, waitToolDefs()...)
 	list = append(list, providerToolDefs()...)
 	list = append(list, sessionToolDefs()...)

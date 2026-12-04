@@ -45,6 +45,22 @@ func TestClaimTask_ErrorBranches(t *testing.T) {
 		}
 	})
 
+	t.Run("captured output cannot be claimed by an external session", func(t *testing.T) {
+		orch, repo, aiRepo := newFaultyOrch(t)
+		seedActiveSession(t, aiRepo, "s")
+		if err := repo.memRepo.Save(bg, domain.Task{
+			ID: "captured", ProjectPath: "/proj", Status: domain.StatusQueued, CaptureOutput: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := orch.ClaimTask(bg, "captured", "s"); !errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			t.Fatalf("ClaimTask error = %v, want unsupported output capture", err)
+		}
+		if got, _ := repo.GetByID(bg, "captured"); got.Status != domain.StatusQueued {
+			t.Fatalf("rejected claim mutated task status to %s", got.Status)
+		}
+	})
+
 	t.Run("not queued", func(t *testing.T) {
 		orch, repo, aiRepo := newFaultyOrch(t)
 		seedActiveSession(t, aiRepo, "s")

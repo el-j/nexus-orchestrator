@@ -33,8 +33,12 @@ on `task.restart` clear the buffer, on `task.chunk` append `text`.
 
 ## Guarantees and limits
 
-- The final result of a task is unchanged: it is the complete reply, written and verified as
-  before. Live text is not stored anywhere; only a subscriber that was connected sees it.
+- The default task result and target-file behavior are unchanged. When `captureOutput: true` was
+  explicitly requested for a single-shot task, Nexus separately persists the exact final extracted
+  output after successful verification/correction; see the [durable output contract](api-reference.md#get-captured-task-output).
+- Live `task.chunk` text is lossy progress, may include an attempt later replaced by a retry or
+  correction, and is never the durable result. Subscribers can miss chunks; do not reconstruct or
+  treat an SSE buffer as final output. Only a connected subscriber sees those live events.
 - A subscriber that reads too slowly may miss events (the hub drops instead of blocking). A gap in
   `seq` tells you so; the finished task still holds the full result.
 - Pieces that arrive within 50 ms of each other are joined into one chunk.

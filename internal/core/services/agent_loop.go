@@ -120,14 +120,15 @@ func agentTurnLimit(task domain.Task) int {
 
 // agentRun is the mutable state of one loop.
 type agentRun struct {
-	o             *OrchestratorService
-	task          domain.Task
-	policy        domain.ProjectPolicy
-	written       []string
-	wroteTest     bool // a test file has been written in this run (tests-first rule)
-	verifyFailed  bool
-	lastVerifyErr string
-	forks         errorTracker
+	o              *OrchestratorService
+	task           domain.Task
+	policy         domain.ProjectPolicy
+	written        []string
+	wroteTest      bool // a test file has been written in this run (tests-first rule)
+	verifyFailed   bool
+	lastVerifyErr  string
+	failedAttempts []string
+	forks          errorTracker
 
 	run      *runHandle
 	chain    []ports.LLMClient // the candidates, best first
@@ -288,12 +289,13 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 		}
 		if a.verifyFailed {
 			a.verifyFailed = false
+			a.failedAttempts = append(a.failedAttempts, truncateObservation(strings.TrimSpace(reply)))
 			switch a.forks.Record(a.lastVerifyErr) {
 			case forkRetry:
 				a.stepUpProvider(turn)
 			case forkEscalateAdvisor:
-				if advice := o.consultAdvisor(run.ctx, task, a.lastVerifyErr, a.written); advice != "" {
-					results = append(results, "Advisor guidance (same error repeated twice):\n"+advice)
+				if advice := o.consultAdvisor(run.ctx, task, a.lastVerifyErr, a.written, a.failedAttempts); advice != "" {
+					results = append(results, "Advisor guidance (same error repeated twice — Attack the Premise):\n"+advice)
 				}
 				a.stepUpProvider(turn)
 			case forkStop:

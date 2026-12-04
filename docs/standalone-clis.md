@@ -178,3 +178,8 @@ nexus status
 ```
 
 This architecture ensures complete flexibility: use standalone binaries in focused microservices or CI pipelines, and use the unified CLI for interactive day-to-day development.
+
+`nexus-cli get <task-id>` and `nexus-cli list` report task status/logs only; they do not fetch captured
+result content. To opt in to durable single-shot output, submit `captureOutput: true` through the REST
+API and explicitly retrieve `GET /api/tasks/{id}/output` (or use the bounded MCP `get_task_output`
+tool). See the [API reference](api-reference.md#get-captured-task-output).

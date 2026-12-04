@@ -71,11 +71,18 @@ describe('AutoModeCard', () => {
     const w = mount(AutoModeCard);
     await flushPromises();
 
+    await w.find('[data-testid="automode-playbook-select"]').setValue('bug-fix');
+    await w.find('[data-testid="automode-panel-checkbox"]').setValue(true);
     await w.find('[data-testid="automode-goal-input"]').setValue('Ship it');
     await w.find('[data-testid="automode-start-btn"]').trigger('click');
     await flushPromises();
 
-    expect(h.startAutoMode).toHaveBeenCalledWith({ projectPath: '/work/demo', goal: 'Ship it' });
+    expect(h.startAutoMode).toHaveBeenCalledWith({
+      projectPath: '/work/demo',
+      goal: 'Ship it',
+      playbook: 'bug-fix',
+      reviewPanel: true,
+    });
     expect(w.find('[data-testid="automode-phase"]').text()).toBe('executing');
     expect(w.find('[data-testid="automode-model"]').text()).toBe(
       'coder · vscode-copilot · claude-sonnet-5.5',

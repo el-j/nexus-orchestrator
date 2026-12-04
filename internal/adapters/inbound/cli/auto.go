@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -30,6 +31,8 @@ func newAutoCmd(orch ports.Orchestrator) *cobra.Command {
 func newAutoStartCmd(orch ports.Orchestrator) *cobra.Command {
 	var (
 		projectPath string
+		playbook    string
+		reviewPanel bool
 		verifyCmd   string
 		maxTasks    int
 		maxTurns    int
@@ -58,6 +61,8 @@ func newAutoStartCmd(orch ports.Orchestrator) *cobra.Command {
 			run, err := mgr.StartAutoMode(cmd.Context(), domain.AutoModeRequest{
 				ProjectPath:       absProj,
 				Goal:              goal,
+				Playbook:          domain.AutoPlaybook(strings.TrimSpace(playbook)),
+				ReviewPanel:       reviewPanel,
 				VerifyCommand:     verifyCmd,
 				MaxTasks:          maxTasks,
 				MaxAgentTurns:     maxTurns,
@@ -73,6 +78,8 @@ func newAutoStartCmd(orch ports.Orchestrator) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVarP(&projectPath, "project", "p", ".", "Target project path")
+	cmd.Flags().StringVar(&playbook, "playbook", "", "Workflow playbook: feature, bug-fix, refactor, or investigate")
+	cmd.Flags().BoolVar(&reviewPanel, "panel", false, "Use a multi-model review panel (up to 3 distinct model families) for final sign-off")
 	cmd.Flags().StringVarP(&verifyCmd, "verify", "v", "", "Final verification command (defaults to .nexus/policy.json)")
 	cmd.Flags().IntVar(&maxTasks, "max-tasks", 10, "Maximum tasks in this Auto-Mode run")
 	cmd.Flags().IntVar(&maxTurns, "max-turns", 8, "Maximum agentic turns per task")

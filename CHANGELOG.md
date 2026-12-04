@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Opt-in durable single-shot task output**: set `captureOutput: true` to persist the exact final extracted result and SHA-256 atomically with `COMPLETED`; retrieve it explicitly via `GET /api/tasks/{id}/output` or bounded MCP `get_task_output` (maximum 1,048,576 UTF-8 bytes). Default polling and task responses remain unchanged.
 - **Project Auto-Mode (`PLAN-081`)**: autonomous end-to-end implementation loop (`POST /api/auto/start`, `GET /api/auto`, `GET /api/auto/{id}`, `POST /api/auto/{id}/stop`, `nexus auto start|status|stop`, and Mission Control Auto-Mode card) that syncs project Brain/RAG, decomposes a goal into dependency-ordered agentic tasks (or executes the backlog), runs final project verification with automatic repair attempts, and digests learnings back into project memory.
 - **Task Dependencies (`dependsOn`)**: tasks can declare upstream `dependsOn` task IDs; queued tasks wait until all dependencies complete and cascade-fail cleanly if an upstream dependency fails or is cancelled.
 - **Agent Workspace Discovery (`list_dir`, `search_files`)**: sandboxed `ProjectExplorer` tools wired into the agentic loop so autonomous agents can browse and search repositories without pre-specified target files.

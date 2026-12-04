@@ -103,6 +103,14 @@
               {{ statusNote }}
             </span>
             <button
+              data-testid="workflow-auto-configure"
+              :disabled="saving"
+              class="text-[10px] px-2.5 py-1 rounded-lg border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-50"
+              @click="autoConfigureTiers"
+            >
+              Auto-Configure 4-Tier
+            </button>
+            <button
               data-testid="workflow-save-global"
               :disabled="saving"
               class="text-[10px] px-2.5 py-1 rounded-lg border border-violet-500/30 text-violet-300 hover:bg-violet-500/10 disabled:opacity-50"
@@ -378,6 +386,26 @@ async function saveAsGlobalDefault() {
   } finally {
     saving.value = false;
   }
+}
+
+async function autoConfigureTiers() {
+  const active = providers.value.filter((p) => p.active);
+  const pick = (pred: (n: string, m: string) => boolean) => {
+    const found = active.find((p) =>
+      pred(p.name.toLowerCase(), (p.activeModel || '').toLowerCase()),
+    );
+    return found ? `${found.name}/*` : '';
+  };
+  const cheap = pick((n) => isLocalName(n)) || pick((_n, m) => /(haiku|flash|mini)/.test(m));
+  const builder = pick((_n, m) => /(sonnet|codex)/.test(m));
+  const frontier = pick((_n, m) => /(opus|o1|o3)/.test(m));
+  assigned.value = {
+    planner: frontier || builder,
+    scout: cheap,
+    builder: builder || frontier,
+    advisor: frontier || builder,
+  };
+  await assignTier('builder', assigned.value.builder);
 }
 
 async function handleInitBrain() {

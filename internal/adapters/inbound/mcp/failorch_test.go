@@ -50,6 +50,16 @@ func (f *failOrch) GetTask(id string) (domain.Task, error) {
 	return domain.Task{ID: id, Status: domain.StatusQueued}, nil
 }
 
+func (f *failOrch) GetTaskOutput(id string) (domain.TaskOutput, error) {
+	if err := f.op("GetTaskOutput", id); err != nil {
+		return domain.TaskOutput{}, err
+	}
+	return domain.TaskOutput{
+		TaskID: id, Version: 1, Content: "secret", ByteLength: 6,
+		SHA256: "test-digest", CapturedAt: time.Unix(1, 0).UTC(),
+	}, nil
+}
+
 func (f *failOrch) GetQueue() ([]domain.Task, error) {
 	if err := f.op("GetQueue"); err != nil {
 		return nil, err

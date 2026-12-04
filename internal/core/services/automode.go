@@ -101,6 +101,8 @@ func (o *OrchestratorService) StartAutoMode(_ context.Context, req domain.AutoMo
 			ID:          uuid.NewString(),
 			ProjectPath: proj,
 			Goal:        strings.TrimSpace(req.Goal),
+			Playbook:    req.Playbook,
+			ReviewPanel: req.ReviewPanel,
 			Phase:       domain.AutoPhaseSyncing,
 			TaskIDs:     []string{},
 			StartedAt:   now,
@@ -231,9 +233,9 @@ func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoMo
 		return
 	}
 
-	// Phase 4: Final project verification + automatic repair loop.
+	// Phase 4: Final project verification + automatic repair loop (skipped for read-only investigate playbook).
 	verifyErr := ""
-	if failed == 0 && verifyCmd != "" && o.commandRunner != nil {
+	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyCmd != "" && o.commandRunner != nil {
 		verifyErr = o.autoVerifyAndRepair(ctx, state, req, verifyCmd)
 		if ctx.Err() != nil {
 			o.markAutoStopped(state)
@@ -241,8 +243,8 @@ func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoMo
 		}
 	}
 
-	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off (Opus Moment #3).
-	if failed == 0 && verifyErr == "" {
+	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off / multi-model panel (Opus Moment #3).
+	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyErr == "" {
 		verifyErr = o.autoReviewAndSignOff(ctx, state, req, verifyCmd)
 		if ctx.Err() != nil {
 			o.markAutoStopped(state)
@@ -436,7 +438,12 @@ func (o *OrchestratorService) autoReviewAndSignOff(ctx context.Context, state *a
 		return ""
 	}
 	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseReviewing })
-	revise := o.reviewDiffWithAdvisor(ctx, state, req, diffSummary)
+	var revise string
+	if req.ReviewPanel {
+		revise = o.reviewDiffWithPanel(ctx, state, req, diffSummary)
+	} else {
+		revise = o.reviewDiffWithAdvisor(ctx, state, req, diffSummary)
+	}
 	if revise == "" {
 		return ""
 	}

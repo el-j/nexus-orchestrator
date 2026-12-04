@@ -69,12 +69,13 @@ Reload the VS Code window after saving the configuration.
 
 ## Available Tools
 
-### Tasks (14)
+### Tasks (15)
 
 | Tool                   | Description                                                                                                 |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `submit_task`          | Submit a code-generation task with project path, target file, instruction, verification command, etc.       |
-| `get_task`             | Retrieve the status and output of a task by its ID (`id`, supports `compact` and `truncateLogs`)            |
+| `submit_task`          | Submit a task; `captureOutput: true` opts in to durable single-shot output (max 1,048,576 UTF-8 bytes)       |
+| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                       |
+| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`       |
 | `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`) |
 | `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                         |
 | `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                |
@@ -200,6 +201,36 @@ Reload the VS Code window after saving the configuration.
   }
 }
 ```
+
+### Retrieve a Captured Result
+
+`submit_task` accepts optional `captureOutput: true` for single-shot tasks. It is off by default and
+unsupported for agentic tasks. Captured tasks are executed by Nexus's worker and cannot be claimed by an
+external session, because `update_task_status` does not provide an output payload. `get_task` and
+`wait_for_task` remain compact task/status views; use the
+separate output tool only when the exact final result is needed. A metadata-only call omits `content`:
+
+```json
+{
+  "name": "get_task_output",
+  "arguments": { "id": "abc-123" }
+}
+```
+
+To explicitly retrieve content, include a byte bound between 1 and 1,048,576. Nexus errors instead of
+truncating when the result exceeds that bound:
+
+```json
+{
+  "name": "get_task_output",
+  "arguments": { "id": "abc-123", "includeContent": true, "maxBytes": 65536 }
+}
+```
+
+The captured payload is the exact extracted final successful result after verification/correction, is
+persisted with `COMPLETED`, and survives daemon restart and workspace changes. SSE chunks from
+`wait_for_task` are lossy live progress only—not the durable output. See the [REST output contract](api-reference.md#get-captured-task-output)
+for response metadata, error codes, retention, sensitivity and authorization limitations.
 
 ### Check Available Providers
 

@@ -111,17 +111,17 @@ func TestAdvisor_ScoutMicroForkAdvisorAndWorktreeAudit(t *testing.T) {
 	// 2. consultAdvisor: no provider, error, and success
 	orchNone := NewOrchestrator(NewDiscoveryService(), repo, fs_writer.New(), nil)
 	t.Cleanup(orchNone.Stop)
-	if got := orchNone.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", nil); got != "" {
+	if got := orchNone.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", nil, nil); got != "" {
 		t.Fatalf("expected empty advice without providers, got %q", got)
 	}
 	opus.err = errors.New("opus down")
-	if got := orchFrontierOnly.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", []string{"svc.go"}); got != "" {
+	if got := orchFrontierOnly.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", []string{"svc.go"}, []string{"attempt 1"}); got != "" {
 		t.Fatalf("expected empty advice on chat error, got %q", got)
 	}
 	opus.err = nil
 	opus.idx = 0
 	opus.replies = []string{"Check nil pointer in svc.go"}
-	if got := orchFrontierOnly.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", []string{"svc.go"}); !strings.Contains(got, "nil pointer") {
+	if got := orchFrontierOnly.consultAdvisor(context.Background(), domain.Task{ProjectPath: proj}, "err", []string{"svc.go"}, []string{"attempt 1", "attempt 2"}); !strings.Contains(got, "nil pointer") {
 		t.Fatalf("expected advisor guidance, got %q", got)
 	}
 
