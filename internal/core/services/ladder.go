@@ -23,7 +23,7 @@ func rungOf(ladder []string, c ports.LLMClient) int {
 // allowance is nearly used up behind the others (see routeByQuota). It never removes a candidate. A
 // task that names its provider is left alone. It returns the chain and the ladder that applies.
 func (o *OrchestratorService) routeChain(chain []ports.LLMClient, task domain.Task) ([]ports.LLMClient, []string) {
-	policy, ok, err := LoadProjectPolicy(task.ProjectPath)
+	policy, ok, err := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	if err != nil || !ok {
 		policy = domain.ProjectPolicy{}
 	}

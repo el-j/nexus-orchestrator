@@ -13,7 +13,7 @@ import (
 func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []domain.Message, error) {
 	prompt := task.Instruction
 	// A broken policy file is reported when the rules are applied; here it only means no budgets.
-	policy, _, _ := LoadProjectPolicy(task.ProjectPath)
+	policy, _, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	if len(task.ContextFiles) > 0 && o.fileWriter != nil {
 		ctx, err := o.readContext(task, policy.ContextBudget)
 		if err != nil {

@@ -74,6 +74,9 @@ func argValue(name, typ, itemType string) any {
 func validArgs(tool listedTool) map[string]any {
 	args := map[string]any{}
 	for name, p := range tool.InputSchema.Properties {
+		if name == "workspaceId" {
+			continue // the matrix server has no configured workspace roots
+		}
 		item := ""
 		if p.Items != nil {
 			item = p.Items.Type
@@ -89,7 +92,7 @@ func newMatrixServer(orch *failOrch, brain *failBrain) *httptest.Server {
 }
 
 // Tools that never touch the orchestrator or brain, so a failing backend cannot affect them.
-var backendFree = map[string]bool{"howto": true, "howto_brief": true, "health": true}
+var backendFree = map[string]bool{"howto": true, "howto_brief": true, "health": true, "list_workspaces": true}
 
 func TestEveryListedToolIsDispatchableAndSucceedsWithValidArguments(t *testing.T) {
 	t.Setenv("NEXUS_MCP_TOKEN", "")

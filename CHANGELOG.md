@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added opt-in workspace-root discovery, workspace IDs and a client-nonce shared mount probe.
 - **Replayable task status events**: `/api/events` accepts `Last-Event-ID` or `?since=`, with bounded SQLite retention and explicit replay gaps; `/api/events/latest` provides the current cursor. Live output chunks remain lossy.
 - **Idempotent task submission and promotion**: optional REST `Idempotency-Key` header and MCP `idempotencyKey` argument provide durable, daemon-wide replay keys with SHA-256 request fingerprints, conflict detection, task-by-key lookup, atomic promotion replay, and configurable retention (`NEXUS_IDEMPOTENCY_RETENTION`, default 7 days).
 - **Opt-in durable single-shot task output**: set `captureOutput: true` to persist the exact final extracted result and SHA-256 atomically with `COMPLETED`; retrieve it explicitly via `GET /api/tasks/{id}/output` or bounded MCP `get_task_output` (maximum 1,048,576 UTF-8 bytes). Default polling and task responses remain unchanged.

@@ -14,6 +14,25 @@ var conventionKeywords = []string{
 	"invariant", "convention", "pattern", "rule", "architectural decision", "contract",
 }
 
+// autoDigestLearnings feeds settled tasks into the project brain for continuous memory.
+func (o *OrchestratorService) autoDigestLearnings(ctx context.Context, taskIDs []string) int {
+	o.mu.Lock()
+	brain := o.brain
+	o.mu.Unlock()
+	if brain == nil {
+		return 0
+	}
+	saved := 0
+	for _, id := range taskIDs {
+		t, err := o.GetTask(id)
+		if err != nil {
+			continue
+		}
+		saved += len(DigestTaskOutcome(ctx, brain, t, t.Status))
+	}
+	return saved
+}
+
 // ExtractSummaryLearning constructs a high-level outcome entry for a completed or failed task.
 func ExtractSummaryLearning(task domain.Task, status domain.TaskStatus) domain.ProjectKnowledge {
 	outcome := "Completed"

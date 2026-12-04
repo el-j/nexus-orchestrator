@@ -30,10 +30,17 @@ type Server struct {
 	activitySvc activityQuerier
 	eventReplay ports.TaskEventReplaySource
 	brain       ports.BrainService
+	workspaces  ports.WorkspacePolicy
 	guard       *httpguard.Policy
 	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
 	mcpAddr     string       // listen address of the companion MCP server, advertised in discovery
 	ui          http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
+}
+
+// WithWorkspaces enables optional workspace root enforcement and discovery.
+func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
+	s.workspaces = policy
+	return s
 }
 
 // NewServer constructs a Server. hub may be nil to disable SSE.
@@ -188,6 +195,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(corsMiddleware)
 	r.Use(s.tokenAuthMiddleware)
 	r.Use(maxBodySize)
+	r.Use(s.workspaceMiddleware)
 	r.Use(securityHeaders)
 
 	s.routeUI(r)

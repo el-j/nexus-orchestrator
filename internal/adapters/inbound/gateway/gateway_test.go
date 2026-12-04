@@ -473,3 +473,27 @@ func TestApplyPolicyBudget(t *testing.T) {
 		t.Fatalf("expected policy budget to trim and consolidate history, got %+v", gotPolicy)
 	}
 }
+
+type blockedPolicy struct{}
+
+func (blockedPolicy) GetProjectPolicy(context.Context, string) (domain.ProjectPolicy, bool, error) {
+	return domain.ProjectPolicy{}, false, domain.ErrPathNotAllowed
+}
+
+func (blockedPolicy) SetProjectPolicy(context.Context, string, domain.ProjectPolicy) error {
+	return nil
+}
+
+func TestGatewayConfinedPolicyErrorsAreNotIgnored(t *testing.T) {
+	client := &fakeClient{name: "local", model: "model", alive: true}
+	gw := NewGateway(Config{Policy: blockedPolicy{}}, services.NewDiscoveryService(client))
+	if _, _, err := gw.ResolveChain(context.Background(), "coder", "/outside"); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Fatalf("routing policy error = %v", err)
+	}
+	if _, err := gw.applyPolicyBudget(context.Background(), nil, "/outside", 0); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Fatalf("budget policy error = %v", err)
+	}
+	if _, _, err := gw.readPolicy(context.Background(), ""); err != nil {
+		t.Fatalf("empty project should not access a policy: %v", err)
+	}
+}

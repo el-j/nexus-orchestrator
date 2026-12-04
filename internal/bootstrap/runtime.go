@@ -19,6 +19,7 @@ import (
 	"nexus-orchestrator/internal/adapters/outbound/cmd_runner"
 	"nexus-orchestrator/internal/adapters/outbound/embedding_client"
 	"nexus-orchestrator/internal/adapters/outbound/fs_watcher"
+	"nexus-orchestrator/internal/adapters/outbound/fs_workspace"
 	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
 	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/adapters/outbound/sys_scanner"
@@ -41,6 +42,7 @@ type Config struct {
 	MCPAddr              string        // MCP server address (NEXUS_MCP_ADDR)
 	ScanInterval         time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
 	IdempotencyRetention time.Duration // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
+	WorkspaceRoots       []string      // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
 }
 
 // ConfigFromEnv reads the configuration from the environment. A scan interval
@@ -58,6 +60,9 @@ func ConfigFromEnv() Config {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			cfg.ScanInterval = d
 		}
+	}
+	if v := os.Getenv("NEXUS_WORKSPACE_ROOTS"); v != "" {
+		cfg.WorkspaceRoots = filepath.SplitList(v)
 	}
 	if v := os.Getenv("NEXUS_IDEMPOTENCY_RETENTION"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
@@ -136,6 +141,21 @@ var newWatcher = fs_watcher.New
 func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, error) {
 	cfg = cfg.withDefaults()
 
+	var workspacePolicy ports.WorkspacePolicy
+	var writer ports.FileWriter = fs_writer.New()
+	if len(cfg.WorkspaceRoots) > 0 {
+		manager, err := fs_workspace.New(cfg.WorkspaceRoots)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
+		}
+		confinedWriter, err := fs_writer.NewWithRoots(cfg.WorkspaceRoots)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
+		}
+		workspacePolicy = manager
+		writer = confinedWriter
+	}
+
 	if cfg.DBPath == DefaultDBPath() && filepath.IsAbs(cfg.DBPath) {
 		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o700); err != nil {
 			return nil, fmt.Errorf("create data directory: %w", err)
@@ -159,10 +179,11 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	discoverySvc := services.NewDiscoveryService(BuildProviders()...)
 	sessionRepo := repo_sqlite.NewSessionRepo(repo)
 	brain := services.NewBrainService(repo_sqlite.NewKnowledgeRepo(repo), repo)
+	brain.SetWorkspaces(workspacePolicy)
 	configureEmbedding(brain)
-	orch := services.NewOrchestrator(discoverySvc, repo, fs_writer.New(), sessionRepo,
+	orch := services.NewOrchestrator(discoverySvc, repo, writer, sessionRepo,
 		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain),
-		services.WithIdempotencyRetention(cfg.IdempotencyRetention))
+		services.WithIdempotencyRetention(cfg.IdempotencyRetention), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
 
@@ -200,6 +221,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	// Provider discovery and agent detection.
 	scanner := sys_scanner.New()
+	scanner.SetWorkspaces(workspacePolicy)
 	orch.WithSystemScanner(scanner)
 	orch.SetAgentScanner(scanner)
 	orch.SetDiscoveredAgentRepo(repo_sqlite.NewDiscoveredAgentRepo(repo))
@@ -222,17 +244,18 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
-			Activity: rt.Activity,
-			LogHub:   logHub,
-			MCPAddr:  cfg.MCPAddr,
-			Gateway:  gatewayHandler(discoverySvc, rt.Brain, orch),
+			Activity:   rt.Activity,
+			LogHub:     logHub,
+			MCPAddr:    cfg.MCPAddr,
+			Workspaces: workspacePolicy,
+			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
 		}
 	})
 	rt.goRun(func() {
-		if err := mcp.StartMCPServer(runCtx, orch, rt.Brain, cfg.MCPAddr); err != nil {
+		if err := mcp.StartMCPServerWithWorkspaces(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy); err != nil {
 			log.Printf("mcp: %v", err)
 			rt.fail(fmt.Errorf("mcp server: %w", err))
 		}
@@ -361,7 +384,10 @@ func configureEmbedding(brain *services.BrainServiceImpl) {
 // gatewayHandler builds the OpenAI-compatible gateway the REST API serves under /v1: it routes through
 // the daemon's own providers, puts the memory of the project named in X-Nexus-Project in front of the
 // conversation and enters what each call consumed in the usage ledger.
-func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger gateway.UsageRecorder) http.Handler {
+func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger *services.OrchestratorService, workspaces ports.WorkspacePolicy) http.Handler {
 	cfg := gateway.Config{Context: gateway.NewBrainContext(brain), Usage: ledger}
+	if workspaces != nil {
+		cfg.Policy = ledger
+	}
 	return gateway.NewServer(cfg, gateway.NewGateway(cfg, discovery)).Routes()
 }

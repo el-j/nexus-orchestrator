@@ -21,9 +21,16 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
 		return
 	}
-	var req domain.Task
+	var req struct {
+		domain.Task
+		WorkspaceID string `json:"workspaceId"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
+		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
 		return
 	}
 	var (
@@ -37,11 +44,15 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		taskID, replayed, err = ops.SubmitTaskWithIdempotency(req, key)
+		taskID, replayed, err = ops.SubmitTaskWithIdempotency(req.Task, key)
 	} else {
-		taskID, err = s.orch.SubmitTask(req)
+		taskID, err = s.orch.SubmitTask(req.Task)
 	}
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
 			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
 			return
@@ -82,19 +93,6 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		"task_id": taskID,
 		"status":  string(domain.StatusQueued),
 	})
-}
-
-// requestIdempotencyKey distinguishes an absent header (legacy request) from
-// an explicitly empty or duplicated header (invalid key).
-func requestIdempotencyKey(r *http.Request) (string, bool, error) {
-	values := r.Header.Values("Idempotency-Key")
-	if len(values) == 0 {
-		return "", false, nil
-	}
-	if len(values) != 1 || domain.ValidateIdempotencyKey(values[0]) != nil {
-		return "", true, domain.ErrInvalidIdempotencyKey
-	}
-	return values[0], true, nil
 }
 
 // computeTaskDurations sets the DurationMs field on each task in the slice.
@@ -205,36 +203,6 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, task)
 }
 
-// handleGetTaskByIdempotencyKey resolves an outcome while its key is retained.
-func (s *Server) handleGetTaskByIdempotencyKey(w http.ResponseWriter, r *http.Request) {
-	key := chi.URLParam(r, "key")
-	if err := domain.ValidateIdempotencyKey(key); err != nil {
-		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
-		return
-	}
-	ops, ok := s.orch.(ports.IdempotentTaskOperations)
-	if !ok {
-		writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	task, err := ops.GetTaskByIdempotencyKey(key)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "task not found for idempotency key", http.StatusNotFound)
-			return
-		}
-		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
-			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
-			return
-		}
-		log.Printf("httpapi: get task by idempotency key: %v", err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	task.ComputeDuration()
-	writeJSON(w, http.StatusOK, task)
-}
-
 // handleCancelTask cancels a task that has not finished.
 func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
@@ -256,13 +224,24 @@ func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 
 // handleCreateDraft stores a task in the backlog without running it.
 func (s *Server) handleCreateDraft(w http.ResponseWriter, r *http.Request) {
-	var task domain.Task
-	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
+	var req struct {
+		domain.Task
+		WorkspaceID string `json:"workspaceId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, "invalid JSON", http.StatusBadRequest)
 		return
 	}
-	id, err := s.orch.CreateDraft(task)
+	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
+		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+		return
+	}
+	id, err := s.orch.CreateDraft(req.Task)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -309,6 +288,10 @@ func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 		result, err = s.orch.PromoteTask(id)
 	}
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
 			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
 			return
@@ -346,6 +329,10 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.orch.UpdateTask(id, updates)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task not found", http.StatusNotFound)
 			return
@@ -369,6 +356,10 @@ func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := s.orch.ClaimTask(r.Context(), id, body.SessionID)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task or session not found", http.StatusNotFound)
 			return

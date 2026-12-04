@@ -1,8 +1,10 @@
 package services
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -138,6 +140,48 @@ func TestEnsureProjectPolicy(t *testing.T) {
 			t.Fatal("expected an error when .nexus is a file")
 		}
 	})
+}
+
+func TestRootedPolicyWriteRejectsEscapingDirectory(t *testing.T) {
+	project, outside := t.TempDir(), t.TempDir()
+	root, err := os.OpenRoot(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := os.Symlink(outside, filepath.Join(project, ".nexus")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePolicyFileRoot(root, []byte("{}")); err == nil {
+		t.Fatal("write through an escaped policy directory succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "policy.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("outside policy was created: %v", err)
+	}
+}
+
+func TestRootedPlanScanMatchesLegacyAndIgnoresExternalSymlinks(t *testing.T) {
+	project, outside := t.TempDir(), t.TempDir()
+	writeFile(t, project, ".claude/plans/PLAN-1.md", "# PLAN-1: Example\nstatus: active\n")
+	writeFile(t, project, ".claude/tasks/TASK-1.md", "# TASK-1: Example\nPLAN-1\n")
+	writeFile(t, outside, "TASK-2.md", "# TASK-2: Outside\nPLAN-1\n")
+	root, err := os.OpenRoot(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if got, want := scanPlanFiles(project, nil, root), ScanPlanFiles(project, nil); !reflect.DeepEqual(got, want) {
+		t.Fatalf("rooted scan = %+v, legacy scan = %+v", got, want)
+	}
+	if err := os.Symlink(filepath.Join(outside, "TASK-2.md"), filepath.Join(project, ".claude/tasks/TASK-2.md")); err != nil {
+		t.Fatal(err)
+	}
+	got := scanPlanFiles(project, nil, root)
+	for _, task := range append(got.Plans[0].Tasks, got.Orphans...) {
+		if task.ID == "TASK-2" {
+			t.Fatal("rooted plan scan read an outside file")
+		}
+	}
 }
 
 func TestRenderPolicyStatesEveryRule(t *testing.T) {

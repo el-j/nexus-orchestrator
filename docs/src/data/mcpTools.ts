@@ -3,6 +3,7 @@
  */
 
 export const tools = [
+  { category: 'Workspaces', name: 'list_workspaces', desc: 'List daemon workspace roots and their stable IDs' },
   // Tasks
   {
     category: 'Tasks',

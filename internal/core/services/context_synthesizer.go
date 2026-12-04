@@ -13,7 +13,8 @@ import (
 
 // ContextSynthesizer dynamically formats and sizes knowledge context for specific model tiers and token budgets.
 type ContextSynthesizer struct {
-	repo ports.ProjectKnowledgeRepository
+	repo       ports.ProjectKnowledgeRepository
+	workspaces ports.WorkspacePolicy
 }
 
 // NewContextSynthesizer creates a new ContextSynthesizer backed by the given repository.
@@ -85,6 +86,11 @@ func ResolveModelTier(modelID string, requestedTier domain.ModelTier) domain.Mod
 
 // CalculateTokenBudget computes the dynamic context budget based on model tier, context window, and project policy.
 func CalculateTokenBudget(modelID string, requestedBudget int, projectPath string) int {
+	return calculateTokenBudget(modelID, requestedBudget, projectPath, nil)
+}
+
+// calculateTokenBudget optionally reads the policy through a confined workspace.
+func calculateTokenBudget(modelID string, requestedBudget int, projectPath string, workspaces ports.WorkspacePolicy) int {
 	tier := ResolveModelTier(modelID, "")
 	budget := requestedBudget
 	if budget <= 0 {
@@ -109,7 +115,7 @@ func CalculateTokenBudget(modelID string, requestedBudget int, projectPath strin
 	}
 
 	if projectPath != "" {
-		policy, _, _ := LoadProjectPolicy(projectPath)
+		policy, _, _ := loadWorkspacePolicy(workspaces, projectPath)
 		if policy.ContextBudget > 0 && budget > policy.ContextBudget {
 			budget = policy.ContextBudget
 		}
@@ -229,7 +235,7 @@ func SynthesizeSections(sections []domain.ContextSection, tier domain.ModelTier,
 // Synthesize assembles a tailored ContextResponse according to the query's model tier and budget.
 func (s *ContextSynthesizer) Synthesize(ctx context.Context, q domain.ContextQuery) (domain.ContextResponse, error) {
 	tier := ResolveModelTier(q.ModelID, q.ModelTier)
-	budget := CalculateTokenBudget(q.ModelID, q.MaxTokens, q.ProjectPath)
+	budget := calculateTokenBudget(q.ModelID, q.MaxTokens, q.ProjectPath, s.workspaces)
 
 	cleanPath := q.ProjectPath
 	if cleanPath != "" && cleanPath != "*" && cleanPath != "all" {

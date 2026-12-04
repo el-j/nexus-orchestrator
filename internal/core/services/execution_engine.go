@@ -158,6 +158,14 @@ func (o *OrchestratorService) processNext() bool {
 	if cur, err := o.repo.GetByID(o.dbCtx(), task.ID); err == nil && cur.Status == domain.StatusCancelled {
 		return true
 	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		o.appendTaskLog(task.ID, "not started: "+err.Error())
+		if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
+			log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
+		}
+		o.emit(task.ID, domain.StatusFailed)
+		return true
+	}
 
 	chain, err := o.resolveProviderWithFallback(run.ctx, task)
 	if err != nil || len(chain) == 0 {
