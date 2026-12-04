@@ -18,16 +18,25 @@ describe('useProjectFilter', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('merges live and historical project paths, de-duplicated and sorted', async () => {
-    liveTasks.value = [{ projectPath: '/b' }, { projectPath: '/a' }, { projectPath: '' }];
+  it('merges live and historical project paths, de-duplicated, normalized, and sorted', async () => {
+    liveTasks.value = [
+      { projectPath: '/b/' },
+      { projectPath: '/a' },
+      { projectPath: '/tmp/scratch' },
+      { projectPath: '' },
+    ];
     getAllTasks.mockResolvedValue([
       { projectPath: '/c' },
-      { projectPath: '/a' },
+      { projectPath: '/a/' },
+      { projectPath: '/var/folders/xx/dogfood-plan-123' },
       { projectPath: '' },
     ]);
     const { result, unmount } = withSetup(() => useProjectFilter());
     await flushPromises();
     expect(result.projectList.value).toEqual(['/a', '/b', '/c']);
+    result.setProject('/selected');
+    expect(result.projectList.value).toEqual(['/a', '/b', '/c', '/selected']);
+    result.setProject(null);
     unmount();
   });
 
