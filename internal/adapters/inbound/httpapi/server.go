@@ -4,13 +4,10 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -18,7 +15,6 @@ import (
 	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
-	"nexus-orchestrator/internal/adapters/inbound/webui"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
 
@@ -205,114 +201,6 @@ func (s *Server) Handler() http.Handler {
 	return r
 }
 
-// shutdownGrace is how long in-flight requests get to finish on shutdown before
-// the remaining connections are closed.
-const shutdownGrace = 2 * time.Second
-
-// StartServer starts the HTTP API on addr and blocks until ctx is cancelled.
-// An optional *LogHub may be passed as the final argument to capture log output via SSE.
-func StartServer(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, logHub ...*LogHub) error {
-	hub := NewHub()
-	// Wire broadcaster if orch exposes SetBroadcaster (avoids importing services).
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/"))
-	if len(logHub) > 0 && logHub[0] != nil {
-		s.WithLogHub(logHub[0])
-	}
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
-// runHTTP serves handler on addr until ctx is cancelled, then gives in-flight requests grace to
-// finish before closing the rest.
-func runHTTP(ctx context.Context, addr string, handler http.Handler, grace time.Duration) error {
-	// Cancelled when shutdown starts so long-lived /api/events streams end
-	// promptly (http.Server.Shutdown does not cancel request contexts itself).
-	baseCtx, cancelBase := context.WithCancel(context.Background())
-	defer cancelBase()
-	srv := &http.Server{
-		Addr:         addr,
-		BaseContext:  func(net.Listener) context.Context { return baseCtx },
-		Handler:      handler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 0, // no write timeout — required for long-lived SSE connections
-		IdleTimeout:  60 * time.Second,
-	}
-
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		<-ctx.Done()
-		cancelBase()
-		shutCtx, cancel := context.WithTimeout(context.Background(), grace)
-		defer cancel()
-		if err := srv.Shutdown(shutCtx); err != nil {
-			log.Printf("httpapi: shutdown grace period elapsed, closing remaining connections: %v", err)
-			_ = srv.Close()
-		}
-	}()
-
-	log.Printf("httpapi: listening on %s", addr)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err // the address could not be served; nothing is shutting down
-	}
-	<-drained // ListenAndServe returns as soon as Shutdown starts: wait until the in-flight requests are done
-	return nil
-}
-
-// activityBroadcasterSetter is satisfied by *services.ActivityService.
-// Defined as a local interface to avoid importing the services package from an inbound adapter.
-type activityBroadcasterSetter interface {
-	SetBroadcaster(ports.ActivityBroadcaster)
-}
-
-// StartServerFull is like StartServer but also wires an activity service for
-// the activity observatory endpoints and SSE broadcasting of activity events.
-func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, actSvc activityQuerier, logHub ...*LogHub) error {
-	extras := Extras{Activity: actSvc}
-	if len(logHub) > 0 {
-		extras.LogHub = logHub[0]
-	}
-	return StartServerWith(ctx, orch, brain, addr, extras)
-}
-
-// Extras are the optional collaborators of StartServerWith.
-type Extras struct {
-	Activity activityQuerier // activity timeline service; nil disables /api/activities
-	LogHub   *LogHub         // log capture for /api/logs; nil disables it
-	Gateway  http.Handler    // OpenAI-compatible gateway mounted under /v1; nil disables it
-	MCPAddr  string          // companion MCP server address, advertised by /.well-known/nexus.json
-}
-
-// StartServerWith starts the REST API with every optional collaborator in
-// Extras. It blocks until ctx is cancelled.
-func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, extras Extras) error {
-	actSvc, logHub := extras.Activity, extras.LogHub
-	hub := NewHub()
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	if actSvc != nil {
-		if abs, ok := actSvc.(activityBroadcasterSetter); ok {
-			abs.SetBroadcaster(hub)
-		}
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
-	if extras.Gateway != nil {
-		s.WithGateway(extras.Gateway)
-	}
-	if logHub != nil {
-		s.WithLogHub(logHub)
-	}
-	if actSvc != nil {
-		s.WithActivityService(actSvc)
-	}
-	// Start periodic background plan discovery scans.
-	StartPlanScanWorker(ctx, orch, 5*time.Minute)
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
 // writeJSONError sets Content-Type to application/json, writes the HTTP status
 // code, and encodes {"error":"<msg>"} as the response body.
 func writeJSONError(w http.ResponseWriter, msg string, code int) {
@@ -405,10 +293,6 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, "could not read task event replay", http.StatusInternalServerError)
 			return
 		}
-	} else if eventBaselineAvailable {
-		// Close the latest-ID/subscribe race while keeping the legacy contract:
-		// only events after the starting high-water mark are sent.
-		replay, _ = s.eventReplay.ReplayTaskEvents(r.Context(), cursor)
 	}
 
 	var logCh chan domain.LogEntry
@@ -428,9 +312,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	deliverReplay := func(batch ports.TaskEventReplay) bool {
 		if batch.Gap {
 			writeReplayGap(w, lastID, batch, flusher)
-			if batch.OldestID > 0 {
+			if batch.OldestID > lastID+1 {
 				lastID = batch.OldestID - 1
-			} else {
+			} else if batch.OldestID == 0 {
 				lastID = batch.LatestID
 			}
 		}
@@ -471,12 +355,25 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				return
 			}
-			if eventReplayableStatus(msg) && s.eventReplay != nil && (hasCursor || eventBaselineAvailable) {
+			if event, status := eventStatus(msg); status && s.eventReplay != nil && (hasCursor || eventBaselineAvailable) {
 				newEvents, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
-				if replayErr != nil || !deliverReplay(newEvents) {
-					return
+				if hasCursor {
+					if replayErr != nil || !deliverReplay(newEvents) {
+						return
+					}
+					continue
 				}
-				continue
+				// A legacy live subscriber receives only the notification it
+				// actually saw, not unrelated missed or historical transitions.
+				if replayErr == nil {
+					for _, stored := range newEvents.Events {
+						if stored.TaskID == event.TaskID && stored.Status == event.Status && stored.Type == event.Type {
+							msg = taskEventSSE(stored)
+							lastID = stored.ID
+							break
+						}
+					}
+				}
 			}
 			if hasCursor {
 				if eventID := sseEventID(msg); eventID > 0 {
@@ -507,18 +404,18 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// eventReplayableStatus reports whether a hub message is a persisted status transition.
-func eventReplayableStatus(message []byte) bool {
+// eventStatus extracts a task status notification from a hub message.
+func eventStatus(message []byte) (ports.TaskEvent, bool) {
 	for _, line := range strings.Split(string(message), "\n") {
 		if strings.HasPrefix(line, "data: ") {
 			var event ports.TaskEvent
 			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event); err != nil {
-				return false
+				return ports.TaskEvent{}, false
 			}
-			return isReplayableStatusType(event.Type)
+			return event, isReplayableStatusType(event.Type)
 		}
 	}
-	return false
+	return ports.TaskEvent{}, false
 }
 
 // writeReplayGap tells clients the requested cursor predates the retained event range.

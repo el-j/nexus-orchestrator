@@ -115,6 +115,26 @@ var schemaMore = []schemaStep{
 			);
 		END;
 	`},
+	{"task status event pruning watermark", `
+		BEGIN IMMEDIATE;
+		CREATE TABLE IF NOT EXISTS task_status_event_pruning (
+			id INTEGER PRIMARY KEY CHECK(id = 1),
+			last_pruned_id INTEGER NOT NULL
+		);
+		INSERT OR IGNORE INTO task_status_event_pruning (id, last_pruned_id)
+		SELECT 1, CASE
+			WHEN COUNT(*) = 0 THEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), 0)
+			WHEN COUNT(*) < MAX(id) - MIN(id) + 1 THEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), MAX(id))
+			ELSE MIN(id) - 1
+		END FROM task_status_events;
+		CREATE TRIGGER IF NOT EXISTS task_status_event_after_delete
+		AFTER DELETE ON task_status_events
+		BEGIN
+			UPDATE task_status_event_pruning
+			SET last_pruned_id = MAX(last_pruned_id, OLD.id) WHERE id = 1;
+		END;
+		COMMIT;
+	`},
 	{"task output snapshots", `
 		CREATE TABLE IF NOT EXISTS task_outputs (
 			task_id      TEXT    PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,

@@ -84,7 +84,8 @@ func (h *Hub) broadcastJSON(v any) {
 // taskEventSSE formats a task event. Only persisted status events carry an SSE
 // id; chunks and restart markers are intentionally live-only and unnumbered.
 func taskEventSSE(event ports.TaskEvent) []byte {
-	replayable := event.ID > 0 && isReplayableStatusType(event.Type)
+	replayable := event.ID > 0 && event.Type != ports.EventTaskChunk &&
+		event.Type != ports.EventTaskRestart && event.Type != ports.EventTaskUpdated
 	if !replayable {
 		event.ID = 0
 	}

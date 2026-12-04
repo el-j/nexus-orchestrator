@@ -65,7 +65,8 @@ func configureStatusEventRetention(db *sql.DB) error {
 }
 
 // ReplayTaskEvents returns retained task status events after since, in ID order.
-// The gap flag is set whenever the cursor predates the retained range.
+// The gap flag is set whenever a newer event has been pruned, including
+// non-prefix expiration caused by a clock adjustment.
 func (r *Repository) ReplayTaskEvents(ctx context.Context, since int64) (ports.TaskEventReplay, error) {
 	var replay ports.TaskEventReplay
 	if since < 0 {
@@ -104,8 +105,12 @@ func (r *Repository) ReplayTaskEvents(ctx context.Context, since int64) (ports.T
 	if newestRetainedID > replay.LatestID {
 		replay.LatestID = newestRetainedID
 	}
-	replay.Gap = since < replay.LatestID &&
-		(replay.OldestID == 0 || since < replay.OldestID-1)
+	var prunedID int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT last_pruned_id FROM task_status_event_pruning WHERE id = 1`).Scan(&prunedID); err != nil {
+		return replay, fmt.Errorf("sqlite: query pruned status event watermark: %w", err)
+	}
+	replay.Gap = since < prunedID
 
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, task_id, status FROM task_status_events WHERE id > ? ORDER BY id ASC`,

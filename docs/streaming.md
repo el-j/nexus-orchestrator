@@ -27,14 +27,16 @@ Replay returns retained status transitions after the cursor in ID order, then fo
 events. Delivery is at least once: save the last processed ID and deduplicate by ID. If the
 cursor is older than retained history, a named `replay-gap` event reports `since`, `oldestId`
 and `latestId`; reconcile affected tasks using `GET /api/tasks/{id}` rather than assuming
-the replay is complete. `oldestId` is zero when no events remain. The high-water mark
+the replay is complete. A gap can also occur within the retained range after a clock adjustment.
+`oldestId` is zero when no events remain. The high-water mark
 survives a restart, including when all retained events have expired.
 
 Retention defaults to 10,000 status events or 24 hours, whichever limit is reached first.
 Set `NEXUS_EVENT_REPLAY_MAX_EVENTS` to a positive integer and
 `NEXUS_EVENT_REPLAY_MAX_AGE` to a Go duration of at least `1ms`, such as `24h`, to configure it.
 Without a cursor the stream remains a live feed. `task.chunk` and `task.restart` are never
-replayed and have no replayable ID.
+replayed and have no replayable ID. A legacy live notification that cannot be matched to a retained
+status transition is also unnumbered and cannot be replayed.
 
 ## Where you see it
 
