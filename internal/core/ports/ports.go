@@ -146,6 +146,34 @@ type TaskOutputReader interface {
 	GetTaskOutput(taskID string) (domain.TaskOutput, error)
 }
 
+// IdempotencyRecord is the durable result associated with one daemon-wide
+// client key. ResultJSON is operation-specific (currently used for promotion).
+type IdempotencyRecord struct {
+	Operation     string
+	RequestSHA256 string
+	TaskID        string
+	ResultJSON    string
+}
+
+// IdempotencyRepository provides atomic task/key persistence. Implementations
+// must treat an expired key as absent and commit the task mutation and record
+// together.
+type IdempotencyRepository interface {
+	FindIdempotency(ctx context.Context, key string) (IdempotencyRecord, error)
+	SaveTaskWithIdempotency(ctx context.Context, task domain.Task, operation, key, requestSHA256 string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	PromoteWithIdempotency(ctx context.Context, taskID, expectedStatus, key, requestSHA256, resultJSON string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	GetTaskByIdempotencyKey(ctx context.Context, key string) (domain.Task, error)
+	CleanupExpiredIdempotency(ctx context.Context, now time.Time) error
+}
+
+// IdempotentTaskOperations is an optional inbound capability for clients that
+// supply a key. It keeps existing Orchestrator implementations source-compatible.
+type IdempotentTaskOperations interface {
+	SubmitTaskWithIdempotency(task domain.Task, key string) (taskID string, replayed bool, err error)
+	PromoteTaskWithIdempotency(id, key string) (result PromoteResult, replayed bool, err error)
+	GetTaskByIdempotencyKey(key string) (domain.Task, error)
+}
+
 // FileWriter is the port for reading context from disk and writing generated code back.
 type FileWriter interface {
 	WriteCodeToFile(projectPath, targetFile, code string) error
@@ -327,6 +355,7 @@ const (
 	EventTaskDraft   EventType = "task.draft"
 	EventTaskBacklog EventType = "task.backlog"
 	EventTaskUpdated EventType = "task.updated"
+	EventTaskStatus  EventType = "task.status"
 	// EventTaskChunk carries a piece of the model's reply while it is being generated.
 	EventTaskChunk EventType = "task.chunk"
 	// EventTaskRestart tells subscribers to discard the text received so far: a new attempt
@@ -336,6 +365,7 @@ const (
 
 // TaskEvent is emitted by OrchestratorService on task lifecycle changes.
 type TaskEvent struct {
+	ID     int64             `json:"id,omitempty"`
 	Type   EventType         `json:"type"`
 	TaskID string            `json:"taskId"`
 	Status domain.TaskStatus `json:"status"`
@@ -343,6 +373,22 @@ type TaskEvent struct {
 	Text string `json:"text,omitempty"`
 	// Seq numbers the chunks of one attempt from 1, so a subscriber that was too slow can see a gap.
 	Seq int `json:"seq,omitempty"`
+}
+
+// TaskEventReplay is an ordered page of durable status events and the retained
+// range metadata needed to tell a client whether its cursor has a gap.
+type TaskEventReplay struct {
+	Events   []TaskEvent
+	OldestID int64
+	LatestID int64
+	Gap      bool
+}
+
+// TaskEventReplaySource reads the durable status-event log. Chunk/restart
+// events are intentionally not part of this source.
+type TaskEventReplaySource interface {
+	ReplayTaskEvents(ctx context.Context, since int64) (TaskEventReplay, error)
+	LatestTaskEventID(ctx context.Context) (int64, error)
 }
 
 // EventBroadcaster is the optional outbound port for publishing task lifecycle events.

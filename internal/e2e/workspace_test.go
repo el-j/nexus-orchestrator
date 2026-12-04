@@ -56,4 +56,14 @@ func TestDaemonWorkspaceDiscoveryProbeAndSubmission(t *testing.T) {
 	if err != nil || task.ProjectPath != realProject {
 		t.Fatalf("workspace project = %q, want %q (%v)", task.ProjectPath, realProject, err)
 	}
+	first := map[string]any{"workspaceId": list[0].WorkspaceID, "projectPath": "project", "instruction": "idempotent workspace task"}
+	code, created, err := postTaskWithKey(d, first, "workspace-idempotency", true)
+	if err != nil || code != http.StatusCreated {
+		t.Fatalf("workspace idempotent submit: HTTP %d: %v", code, err)
+	}
+	second := map[string]any{"projectPath": project, "instruction": "idempotent workspace task"}
+	code, replay, err := postTaskWithKey(d, second, "workspace-idempotency", true)
+	if err != nil || code != http.StatusOK || taskIDFromJSON(created) != taskIDFromJSON(replay) {
+		t.Fatalf("absolute path idempotent replay: HTTP %d, created=%v replay=%v err=%v", code, created, replay, err)
+	}
 }

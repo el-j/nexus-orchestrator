@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -312,10 +311,7 @@ func (a *agentRun) fail(reason string) bool {
 	o := a.o
 	a.persist()
 	o.appendTaskLog(a.task.ID, reason)
-	if err := o.repo.UpdateStatus(o.dbCtx(), a.task.ID, domain.StatusFailed); err != nil {
-		log.Printf("orchestrator: update status for task %s: %v", a.task.ID, err)
-	}
-	o.emit(a.task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(a.task.ID, domain.StatusFailed)
 	return true
 }
 
@@ -342,8 +338,7 @@ func (a *agentRun) ask(turn int) (reply string, settled bool) {
 				continue
 			}
 			o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: transcript exceeds the context window of %s", turn, llm.ProviderName()))
-			_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusTooLarge)
-			o.emit(task.ID, domain.StatusTooLarge)
+			o.updateStatusAndEmit(task.ID, domain.StatusTooLarge)
 			return "", true
 		}
 		out, err := nonEmpty(o.liveChat(run.ctx, task.ID, llm, a.msgs))
@@ -392,10 +387,7 @@ func (a *agentRun) runReply(turn int, reply string) (results []string, settled b
 			a.persist()
 			o.appendTaskLog(task.ID, fmt.Sprintf("%s — completed via %s after %d turn(s), %d file(s) written at %s",
 				obs, a.chain[a.provider].ProviderName(), turn, len(a.written), time.Now().UTC().Format(time.RFC3339)))
-			if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCompleted); err != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-			}
-			o.emit(task.ID, domain.StatusCompleted)
+			o.updateStatusAndEmit(task.ID, domain.StatusCompleted)
 			return nil, true
 		}
 		results = append(results, fmt.Sprintf("[%s %s]\n%s", c.Tool, c.Path, obs))

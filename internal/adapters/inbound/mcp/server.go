@@ -27,6 +27,8 @@ const (
 	codeMethodNotFound = -32601
 	codeInvalidParams  = -32602
 	codeInternalError  = -32603
+	codeTaskNotFound   = -32004
+	codeConflict       = -32009
 )
 
 // ----- JSON-RPC 2.0 envelope types -----

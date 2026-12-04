@@ -30,6 +30,8 @@ QUICK START (AI PLANNER)
 
 QUICK START (AI ORCHESTRATOR)
 1. call submit_task        — queue a task directly for LLM execution
+   Use optional idempotencyKey on submit_task/promote_task for safe retries; call
+   get_task_by_key after a lost response (keys are daemon-wide, retained 7 days by default).
 2. call get_queue          — monitor progress
 3. call get_task           — inspect status/logs (or wait_for_task to block until it ends)
 4. call cancel_task        — abort if needed
@@ -44,6 +46,7 @@ ALL AVAILABLE TOOLS
 - discover_providers scan the local system for AI providers
 - promote_provider   activate a discovered provider
 - submit_task        queue a task for LLM execution
+- get_task_by_key    resolve a submit_task/promote_task result by idempotencyKey
 - get_task           get task status and execution logs
 - get_task_output    retrieve captured output metadata; content is explicitly bounded
 - wait_for_task      wait until a task ends; streams progress if asked

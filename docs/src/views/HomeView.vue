@@ -327,7 +327,7 @@ const features = [
   },
   {
     icon: '🔌',
-    title: 'MCP server, 46 tools',
+    title: 'MCP server, 47 tools',
     desc: 'Claude Code, Claude Desktop, Cursor, Antigravity and VS Code Copilot all use the same tools; wait_for_task streams progress. nexus-cli connect wires up the agents on your machine.',
   },
   {

@@ -75,6 +75,16 @@ func WithWatchdogInterval(d time.Duration) Option {
 	return func(s *OrchestratorService) { s.watchdogInterval = d }
 }
 
+// WithIdempotencyRetention sets how long keyed task requests remain replayable.
+// Non-positive values use the seven-day default.
+func WithIdempotencyRetention(d time.Duration) Option {
+	return func(s *OrchestratorService) {
+		if d > 0 {
+			s.idemRetention = d
+		}
+	}
+}
+
 // WithCommandRunner sets the command runner used for post-execution verification gates.
 func WithCommandRunner(runner ports.CommandRunner) Option {
 	return func(s *OrchestratorService) { s.commandRunner = runner }
@@ -166,6 +176,7 @@ type OrchestratorService struct {
 	watchdogInterval   time.Duration
 	daemonAddr         string // base URL of the running daemon; used in delegation instructions
 	staleThreshold     time.Duration
+	idemRetention      time.Duration
 	disableWorkers     bool
 }
 
@@ -204,6 +215,7 @@ func NewOrchestrator(
 		maxResponseTokens: 512,
 		cleanupInterval:   2 * time.Minute,
 		staleThreshold:    5 * time.Minute,
+		idemRetention:     7 * 24 * time.Hour,
 		daemonAddr:        "http://127.0.0.1:63987",
 		running:           make(map[string]*runHandle),
 	}

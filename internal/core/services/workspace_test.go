@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"nexus-orchestrator/internal/adapters/outbound/fs_workspace"
+	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/services"
 )
@@ -48,6 +49,7 @@ func TestWorkspaceUpdateValidatesStoredProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	repo := newMemRepo()
 	orch := services.NewOrchestrator(services.NewDiscoveryService(), repo, &noopWriter{}, nil,
 		services.WithDisableBackgroundWorkers(), services.WithWorkspaces(policy))
@@ -61,5 +63,31 @@ func TestWorkspaceUpdateValidatesStoredProject(t *testing.T) {
 	}
 	if _, err := orch.UpdateTask(id, domain.Task{TargetFile: filepath.Join(outside, "file")}); !errors.Is(err, domain.ErrPathNotAllowed) {
 		t.Fatalf("outside target update: %v", err)
+	}
+}
+
+func TestWorkspaceAdmissionForIdempotentOperations(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	policy, err := fs_workspace.New([]string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := repo_sqlite.New(filepath.Join(t.TempDir(), "tasks.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	orch := services.NewOrchestrator(services.NewDiscoveryService(), repo, &noopWriter{}, nil,
+		services.WithDisableBackgroundWorkers(), services.WithWorkspaces(policy))
+	defer orch.Stop()
+	if _, _, err := orch.SubmitTaskWithIdempotency(domain.Task{ProjectPath: outside, Instruction: "outside"}, "outside-submit"); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Fatalf("outside idempotent submit: %v", err)
+	}
+	task := domain.Task{ID: "old-draft", ProjectPath: outside, Instruction: "old", Status: domain.StatusDraft}
+	if err := repo.Save(context.Background(), task); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := orch.PromoteTaskWithIdempotency(task.ID, "outside-promote"); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Fatalf("outside idempotent promotion: %v", err)
 	}
 }

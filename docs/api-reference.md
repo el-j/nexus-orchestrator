@@ -74,6 +74,8 @@ Submit a new code-generation task to the queue.
 | `maxAgentTurns` | No       | Upper bound on model turns when `agentic` (default 8, max 25)                                               |
 | `captureOutput` | No       | Opt in to durable retrieval of a single-shot result (default `false`; max 1,048,576 UTF-8 bytes)             |
 
+**Optional header:** `Idempotency-Key` (1-128 characters; see the idempotency contract below).
+
 **Response:** `201 Created`
 
 ```json
@@ -83,8 +85,33 @@ Submit a new code-generation task to the queue.
 | Status | Meaning                                                                                    |
 | ------ | ------------------------------------------------------------------------------------------ |
 | `400`  | Body is not valid JSON                                                                     |
+| `400`  | `Idempotency-Key` is not 1-128 URL-safe ASCII characters                                   |
+| `409`  | A live `Idempotency-Key` was reused for a different operation or canonical request         |
 | `422`  | `command` is `execute` but the project has no completed `plan` task                        |
 | `429`  | The queue is full (`queueCap`). Transient: honour the `Retry-After` header and retry later |
+
+#### Idempotent submission and promotion
+
+`Idempotency-Key` is optional on `POST /api/tasks` and `POST /api/tasks/{id}/promote`. Keys must be 1-128
+ASCII characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `~`, and `-`. Keys are scoped daemon-wide across both
+operations; reusing a live key for a different operation or request returns `409 Conflict`.
+
+The request fingerprint is SHA-256 over stable JSON for the operation and its canonical request. Submit
+canonicalization uses the task input fields that affect the submitted task, resolves `projectPath` to its
+clean absolute path, treats an omitted `command` as `auto`, and treats omitted and empty arrays alike.
+Generated task IDs and timestamps are excluded.
+
+- A first keyed submit returns `201 Created`; a same-key, same-request replay returns `200 OK` with the
+  original `task_id` and `QUEUED` response. A key with different content returns `409`.
+- A keyed promotion returns `200 OK`; repeating it with the same key returns the original promotion result,
+  even after the task has left its original status. A conflicting use of the key returns `409`.
+- Requests without a key retain the existing response and behavior.
+- `GET /api/tasks/by-key/{key}` returns the corresponding task (`200`) or `404` when the key is unknown,
+  expired, or its task no longer exists. Invalid keys return `400`.
+
+Keys are retained for 7 days by default. Set `NEXUS_IDEMPOTENCY_RETENTION` to a positive Go duration
+(for example `168h`) to change the window. Expired keys are deleted at startup and lazily during keyed
+operations/lookups; after expiry the key is treated as unused and lookup returns `404`.
 
 #### Agentic tasks
 
@@ -152,6 +179,25 @@ Retrieve a single task by ID.
   "logs": "completed via Ollama at ..."
 }
 ```
+
+### Get Task by Idempotency Key
+
+```
+GET /api/tasks/by-key/{key}
+```
+
+Resolve a keyed submit or promotion after a caller loses the original response. Returns the current task
+with `200 OK`; returns `404 Not Found` for an unknown or expired key. MCP clients use the equivalent
+`get_task_by_key` tool with an `idempotencyKey` argument.
+
+### Promote Task
+
+```
+POST /api/tasks/{id}/promote
+```
+
+Optionally send `Idempotency-Key` to make retries safe. Both the initial promotion and an exact replay
+return `200 OK`; reusing the key for another operation, task ID, or request returns `409 Conflict`.
 
 ---
 
@@ -422,11 +468,21 @@ List available models from a specific provider.
 
 ```
 GET /api/events
+GET /api/events/latest
 ```
 
-Server-Sent Events stream for real-time updates. Every frame is a plain `data:` line carrying a JSON object
-whose `type` field says what happened (there is no SSE `event:` field, except for `log` frames, see below).
+Server-Sent Events stream for real-time updates. Frames carry a JSON object whose `type` field says what
+happened. Status frames also carry a numeric SSE `id:` and JSON `id`; `log` and `replay-gap` use named
+SSE events.
 The first frame is `{"type":"connected"}`.
+
+`GET /api/events/latest` returns `{"id": N}` (zero before the first status event).
+Use `?since=N` or `Last-Event-ID: N` to replay retained status notifications after N, in order,
+before following live events; the header takes precedence. Invalid cursors return 400.
+Successful metadata edits retain the existing status-type notification and receive a replay ID.
+An `event: replay-gap` means history was discarded; reconcile via `GET /api/tasks/{id}`.
+The bounded retention, delivery guarantees and configuration are described in
+[streaming.md](streaming.md#replaying-task-statuses).
 
 **Task events** (`{"type": "...", "taskId": "...", "status": "..."}`):
 
@@ -444,7 +500,8 @@ The first frame is `{"type":"connected"}`.
 | `task.restart`     | The attempt starts over (a fallback or a correction): clear the buffer |
 | `task.draft`       | A draft was created                                                    |
 | `task.backlog`     | A task was moved to the backlog                                        |
-| `task.updated`     | A task's fields were edited                                            |
+| `task.updated`     | Non-status update notification (when used; not replayed)             |
+| `task.status`      | A foreign database writer stored an unrecognized status value          |
 
 **Other events:**
 
@@ -465,11 +522,12 @@ data: {"timestamp":"2026-01-01T12:00:00Z","level":"info","source":"httpapi","mes
 **Frame format:**
 
 ```
-data: {"type":"task.completed","taskId":"abc-123","status":"COMPLETED"}
+id: 42
+data: {"id":42,"type":"task.completed","taskId":"abc-123","status":"COMPLETED"}
 ```
 
-Slow clients are skipped rather than blocking the daemon, so a client that reconnects should re-read the
-state it cares about (for example `GET /api/tasks`) instead of relying on having seen every frame.
+Slow clients are skipped rather than blocking the daemon. Cursor subscribers catch up from retained
+status history; chunks and restarts remain lossy. After a replay gap, re-read task state.
 
 ---
 
@@ -948,11 +1006,12 @@ Base URL: `http://localhost:63988`
 
 ### Available Tools
 
-#### Tasks (15)
+#### Tasks (16)
 
 | Tool                   | Description                                                                                                                                                                                                                               | Parameters                                                                                                             |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `submit_task`          | Submit a code-generation task to the orchestrator; `captureOutput` opts in to a durable single-shot result (1,048,576 UTF-8 byte limit)                                                                                                  | `projectPath`, `targetFile?`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?`, `captureOutput?` |
+| `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput` opts in to a durable single-shot result                                                                                                                   | `projectPath`, `targetFile?`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?`, `captureOutput?`, `idempotencyKey?` |
+| `get_task_by_key`      | Resolve a submit or promotion result while its daemon-wide key is retained                                                                                                                                                               | `idempotencyKey`                                                                                                      |
 | `get_task`             | Get task status and execution logs by ID; result content is not embedded                                                                                                                                                                  | `id`, `compact?`, `truncateLogs?`                                                                                      |
 | `get_task_output`      | Return result metadata by default; exact content only with `includeContent=true` and a bounded `maxBytes` (no truncation)                                                                                                                 | `id`, `includeContent?`, `maxBytes?`                                                                                   |
 | `wait_for_task`        | Block until a task has finished and return it; streams the reply as `notifications/progress` when asked (see below)                                                                                                                       | `id`, `timeoutSeconds`                                                                                                 |
@@ -962,7 +1021,7 @@ Base URL: `http://localhost:63988`
 | `update_task`          | Update mutable fields on an existing task                                                                                                                                                                                                 | `id`, `instruction?`, `priority?`, `providerName?`, `modelId?`, `tags?`, `status?`                                     |
 | `create_draft`         | Create a draft idea without entering the execution queue                                                                                                                                                                                  | `projectPath`, `instruction`, `targetFile?`, `providerName?`, `modelId?`, `priority?`, `tags?`                         |
 | `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` summary and `limit`)                                                                                                                                  | `projectPath`, `compact?`, `limit?`                                                                                    |
-| `promote_task`         | Promote a draft, backlog, failed or cancelled task to the execution queue                                                                                                                                                                 | `id`                                                                                                                   |
+| `promote_task`         | Promote a task; optional `idempotencyKey` makes retries safe                                                                                                                                                                              | `id`, `idempotencyKey?`                                                                                                |
 | `claim_task`           | Claim a QUEUED task for execution by the specified AI session                                                                                                                                                                             | `task_id`, `session_id`                                                                                                |
 | `update_task_status`   | Report task completion or failure from executing AI session                                                                                                                                                                               | `task_id`, `session_id`, `status`, `logs?`                                                                             |
 | `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog failure)                                                                                                                                                                                  | `task_id`, `session_id`                                                                                                |
