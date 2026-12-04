@@ -131,6 +131,21 @@ type TaskRepository interface {
 	GetStaleProcessing(ctx context.Context, threshold time.Duration) ([]domain.Task, error)
 }
 
+// TaskOutputRepository persists and retrieves opt-in, immutable single-shot
+// task output snapshots. CompleteWithOutput must commit the snapshot and the
+// task's COMPLETED status atomically.
+type TaskOutputRepository interface {
+	CompleteWithOutput(ctx context.Context, output domain.TaskOutput) error
+	GetTaskOutput(ctx context.Context, taskID string) (domain.TaskOutput, error)
+}
+
+// TaskOutputReader is an optional inbound capability for explicit output
+// retrieval. It is separate from Orchestrator to keep existing client adapters
+// and test doubles source-compatible.
+type TaskOutputReader interface {
+	GetTaskOutput(taskID string) (domain.TaskOutput, error)
+}
+
 // FileWriter is the port for reading context from disk and writing generated code back.
 type FileWriter interface {
 	WriteCodeToFile(projectPath, targetFile, code string) error

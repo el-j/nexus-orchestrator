@@ -58,7 +58,7 @@ Submit a new code-generation task to the queue.
 | Field           | Required | Description                                                                                                 |
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | `projectPath`   | Yes      | Absolute path to the project directory                                                                      |
-| `targetFile`    | Yes      | Relative path for the generated output file                                                                 |
+| `targetFile`    | No       | Relative path for the generated output file; single-shot capture also works without a target file                |
 | `instruction`   | Yes      | Natural language prompt for the LLM                                                                         |
 | `contextFiles`  | No       | List of files to include as context                                                                         |
 | `modelId`       | No       | Constrain to a specific model                                                                               |
@@ -71,6 +71,7 @@ Submit a new code-generation task to the queue.
 | `dependsOn`     | No       | List of task IDs that must reach `COMPLETED` before this task can be claimed                                |
 | `agentic`       | No       | Run as a multi-turn tool loop (see below)                                                                   |
 | `maxAgentTurns` | No       | Upper bound on model turns when `agentic` (default 8, max 25)                                               |
+| `captureOutput` | No       | Opt in to durable retrieval of a single-shot result (default `false`; max 1,048,576 UTF-8 bytes)             |
 
 **Response:** `201 Created`
 
@@ -147,9 +148,67 @@ Retrieve a single task by ID.
 {
   "id": "a1b2c3d4-...",
   "status": "COMPLETED",
-  "logs": "generated code output..."
+  "logs": "completed via Ollama at ..."
 }
 ```
+
+---
+
+Task reads and lists contain task fields and operational logs, not captured result content.
+
+---
+
+### Get Captured Task Output
+
+```
+GET /api/tasks/{id}/output
+```
+
+Returns the immutable, versioned output snapshot only when the task was submitted with
+`"captureOutput": true` and reached `COMPLETED`. The endpoint accepts no body and never reads a
+client-supplied path.
+
+```json
+{
+  "taskId": "a1b2c3d4-...",
+  "version": 1,
+  "byteLength": 34,
+  "sha256": "<lowercase SHA-256 hex>",
+  "capturedAt": "2026-12-04T14:30:00Z",
+  "content": "package main\nfunc Answer() {}\n"
+}
+```
+
+`content` is the exact UTF-8 string produced by Nexus's code-fence extraction for the final successful
+single-shot generation, including a successful verification correction when one was needed. It is the
+same value written to `targetFile`; without a target file the same extraction is used as the result.
+Retrieval makes no model call. Agentic tasks (including no-target tasks automatically routed to agentic
+execution for verification) cannot request capture. Captured tasks are executed by Nexus's single-shot
+worker and cannot be claimed by an external AI session, because external status reports do not supply a
+result payload.
+
+The maximum is **1,048,576 UTF-8 bytes**, not characters. Content at the limit succeeds; content above
+the limit or invalid UTF-8 fails the task without truncation or a successful output snapshot. Snapshot
+insertion and the task's `COMPLETED` status are committed in one SQLite transaction. If a daemon stops
+before that transaction, no output is exposed; a task left `PROCESSING` is re-queued by startup recovery
+and may execute again. Once committed, the snapshot survives restart and later workspace edits or file
+deletion. Legacy tasks and tasks submitted without capture return no output; the endpoint never falls
+back to logs, SSE chunks or workspace files.
+
+| HTTP | `code` | Meaning |
+| ---- | ------ | ------- |
+| `404` | `task_not_found` | No task has this ID |
+| `404` | `output_unavailable` | Capture was not requested or no durable snapshot exists |
+| `409` | `task_not_terminal` | The task has not reached a terminal state |
+| `409` | `task_failed` | The task failed (including output-size or write/persistence failure) |
+| `409` | `task_cancelled` | The task was cancelled |
+| `500` | `output_storage_failure` | The snapshot could not be read or verified |
+
+Captured content may contain secrets or other sensitive generated material. Treat it as protected data:
+the configured `NEXUS_API_TOKEN` is a daemon-wide credential, not project-level authorization or tenant
+isolation. Keep the daemon network-restricted, use the existing Origin/Host guards, and secure database
+files and backups. Snapshots have no automatic TTL or task-output delete endpoint; they remain until the
+task/database is administratively deleted (task deletion cascades to its snapshot).
 
 ---
 
@@ -867,12 +926,13 @@ Base URL: `http://localhost:63988`
 
 ### Available Tools
 
-#### Tasks (14)
+#### Tasks (15)
 
 | Tool                   | Description                                                                                                                                                                                                                               | Parameters                                                                                                             |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `submit_task`          | Submit a code-generation task to the orchestrator                                                                                                                                                                                         | `projectPath`, `targetFile`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?` |
-| `get_task`             | Get task status and output by ID (supports `compact` view and `truncateLogs` to save tokens)                                                                                                                                              | `id`, `compact?`, `truncateLogs?`                                                                                      |
+| `submit_task`          | Submit a code-generation task to the orchestrator; `captureOutput` opts in to a durable single-shot result (1,048,576 UTF-8 byte limit)                                                                                                  | `projectPath`, `targetFile?`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?`, `captureOutput?` |
+| `get_task`             | Get task status and execution logs by ID; result content is not embedded                                                                                                                                                                  | `id`, `compact?`, `truncateLogs?`                                                                                      |
+| `get_task_output`      | Return result metadata by default; exact content only with `includeContent=true` and a bounded `maxBytes` (no truncation)                                                                                                                 | `id`, `includeContent?`, `maxBytes?`                                                                                   |
 | `wait_for_task`        | Block until a task has finished and return it; streams the reply as `notifications/progress` when asked (see below)                                                                                                                       | `id`, `timeoutSeconds`                                                                                                 |
 | `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` summary and `limit`)                                                                                                                                                    | `projectPath?`, `compact?`, `limit?`                                                                                   |
 | `get_all_tasks`        | Return every task regardless of status (supports `compact` summary and `limit`)                                                                                                                                                           | `projectPath?`, `compact?`, `limit?`                                                                                   |
@@ -885,6 +945,11 @@ Base URL: `http://localhost:63988`
 | `update_task_status`   | Report task completion or failure from executing AI session                                                                                                                                                                               | `task_id`, `session_id`, `status`, `logs?`                                                                             |
 | `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog failure)                                                                                                                                                                                  | `task_id`, `session_id`                                                                                                |
 | `terminate_ai_session` | Disconnect a session and stop its agent process (SIGTERM or SIGKILL) — the process is only signalled when Nexus itself discovered it running (never PID ≤ 1, the daemon or its parent); otherwise the session is just marked disconnected | `session_id`, `force?`                                                                                                 |
+
+**MCP result retrieval.** `get_task_output` defaults to metadata only. To explicitly fetch content,
+pass `includeContent: true` and `maxBytes` from 1 through 1,048,576; a bound smaller than the stored
+byte length returns an error and never truncates. `get_task` and `wait_for_task` never include captured
+content. Live `wait_for_task` progress is lossy and is not the durable output.
 
 **Live progress from `wait_for_task`.** Send `_meta.progressToken` in the `tools/call` request and
 `Accept: text/event-stream`: the response then is an event stream. Each piece of the model's reply

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"nexus-orchestrator/internal/core/domain"
@@ -15,9 +16,14 @@ import (
 // and initiates a self-healing correction loop if verification fails. It returns the final code produced.
 func (o *OrchestratorService) writeAndVerifyTaskOutput(run *runHandle, task domain.Task, code string, llm ports.LLMClient, sessionHistory []domain.Message) string {
 	providerName := llm.ProviderName() // the engine always passes the provider that answered
+	finalOutput, captureErr := extractedCaptureOutput(task, code)
+	if captureErr != nil {
+		o.failCapturedOutput(task, captureErr)
+		return ""
+	}
 
 	if o.fileWriter != nil && task.TargetFile != "" {
-		if err := o.fileWriter.WriteCodeToFile(task.ProjectPath, task.TargetFile, extractCode(code)); err != nil {
+		if err := o.fileWriter.WriteCodeToFile(task.ProjectPath, task.TargetFile, finalOutput); err != nil {
 			o.failOutputWrite(task, providerName, err)
 			return code
 		}
@@ -26,7 +32,7 @@ func (o *OrchestratorService) writeAndVerifyTaskOutput(run *runHandle, task doma
 	// If no verification command is configured or command runner is nil, complete normally.
 	if strings.TrimSpace(task.VerificationCommand) == "" || o.commandRunner == nil {
 		o.markCompleted(task, fmt.Sprintf("completed via %s at %s", providerName, time.Now().UTC().Format(time.RFC3339)),
-			fmt.Sprintf("task %s completed via %s", task.ID, providerName))
+			fmt.Sprintf("task %s completed via %s", task.ID, providerName), finalOutput)
 		return code
 	}
 
@@ -44,7 +50,7 @@ func (o *OrchestratorService) writeAndVerifyTaskOutput(run *runHandle, task doma
 	if runErr == nil { // verification passed on the first attempt
 		_ = o.repo.Update(o.dbCtx(), task)
 		o.markCompleted(task, fmt.Sprintf("verification passed (%s) — completed via %s at %s", task.VerificationCommand, providerName, time.Now().UTC().Format(time.RFC3339)),
-			fmt.Sprintf("task %s verification passed, completed via %s", task.ID, providerName))
+			fmt.Sprintf("task %s verification passed, completed via %s", task.ID, providerName), finalOutput)
 		return code
 	}
 
@@ -54,6 +60,22 @@ func (o *OrchestratorService) writeAndVerifyTaskOutput(run *runHandle, task doma
 	}
 	h := &healer{o: o, rh: run, ctx: ctx, task: task, history: sessionHistory, current: llm, latest: code, output: output, runErr: runErr, maxTurns: maxTurns}
 	return h.heal()
+}
+
+// failCapturedOutput fails opted-in capture without logging the generated content.
+func (o *OrchestratorService) failCapturedOutput(task domain.Task, err error) {
+	message := "captured task output could not be accepted"
+	switch {
+	case errors.Is(err, domain.ErrTaskOutputTooLarge):
+		message = fmt.Sprintf("captured task output exceeds the %d-byte limit", domain.MaxTaskOutputBytes)
+	case errors.Is(err, domain.ErrTaskOutputInvalidUTF8):
+		message = "captured task output is not valid UTF-8"
+	}
+	o.appendTaskLog(task.ID, message)
+	if statusErr := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); statusErr != nil {
+		log.Printf("orchestrator: mark task %s failed after output validation", task.ID)
+	}
+	o.emit(task.ID, domain.StatusFailed)
 }
 
 // failOutputWrite records that the generated code could not be written and fails the task.
@@ -69,13 +91,37 @@ func (o *OrchestratorService) failOutputWrite(task domain.Task, providerName str
 }
 
 // markCompleted appends the entry to the task log, sets the status to completed and announces it.
-func (o *OrchestratorService) markCompleted(task domain.Task, logEntry, logLine string) {
+func (o *OrchestratorService) markCompleted(task domain.Task, logEntry, logLine string, output ...string) {
 	o.appendTaskLog(task.ID, logEntry)
+	if task.CaptureOutput {
+		if len(output) == 0 || o.outputRepo == nil {
+			o.failOutputPersistence(task)
+			return
+		}
+		if err := o.outputRepo.CompleteWithOutput(o.dbCtx(), makeTaskOutput(task.ID, output[0])); err != nil {
+			if !errors.Is(err, domain.ErrTaskStateChanged) && !errors.Is(err, domain.ErrNotFound) {
+				o.failOutputPersistence(task)
+			}
+			return
+		}
+		o.emit(task.ID, domain.StatusCompleted)
+		log.Printf("orchestrator: %s", logLine)
+		return
+	}
 	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCompleted); err != nil {
 		log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
 	}
 	o.emit(task.ID, domain.StatusCompleted)
 	log.Printf("orchestrator: %s", logLine)
+}
+
+// failOutputPersistence does not expose storage errors or generated content in task logs.
+func (o *OrchestratorService) failOutputPersistence(task domain.Task) {
+	o.appendTaskLog(task.ID, "failed to persist captured task output")
+	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
+		log.Printf("orchestrator: mark task %s failed after output persistence error", task.ID)
+	}
+	o.emit(task.ID, domain.StatusFailed)
 }
 
 // healer is the self-healing loop of one task whose verification failed: it asks a model for a corrected
@@ -110,9 +156,14 @@ func (h *healer) heal() string {
 			return ""
 		}
 		h.latest = corrected
+		finalOutput, captureErr := extractedCaptureOutput(task, corrected)
+		if captureErr != nil {
+			o.failCapturedOutput(task, captureErr)
+			return ""
+		}
 
 		if o.fileWriter != nil && task.TargetFile != "" {
-			if err := o.fileWriter.WriteCodeToFile(task.ProjectPath, task.TargetFile, extractCode(corrected)); err != nil {
+			if err := o.fileWriter.WriteCodeToFile(task.ProjectPath, task.TargetFile, finalOutput); err != nil {
 				o.appendTaskLog(task.ID, fmt.Sprintf("failed writing corrected output via %s: %v", h.current.ProviderName(), err))
 				_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed)
 				o.emit(task.ID, domain.StatusFailed)
@@ -133,7 +184,7 @@ func (h *healer) heal() string {
 		if h.runErr == nil {
 			_ = o.repo.Update(o.dbCtx(), task)
 			o.markCompleted(task, fmt.Sprintf("verification passed on correction turn %d/%d (%s) — completed via %s at %s", turn, h.maxTurns, task.VerificationCommand, h.current.ProviderName(), time.Now().UTC().Format(time.RFC3339)),
-				fmt.Sprintf("task %s verification passed on correction turn %d via %s", task.ID, turn, h.current.ProviderName()))
+				fmt.Sprintf("task %s verification passed on correction turn %d via %s", task.ID, turn, h.current.ProviderName()), finalOutput)
 			return h.latest
 		}
 	}

@@ -31,9 +31,11 @@ QUICK START (AI PLANNER)
 QUICK START (AI ORCHESTRATOR)
 1. call submit_task        — queue a task directly for LLM execution
 2. call get_queue          — monitor progress
-3. call get_task           — inspect a specific task (or wait_for_task to block until it ends)
+3. call get_task           — inspect status/logs (or wait_for_task to block until it ends)
 4. call cancel_task        — abort if needed
 5. call get_providers      — see which LLM backends are available
+6. For exact single-shot output, submit with captureOutput=true and call
+   get_task_output with includeContent=true and a bounded maxBytes.
 
 ALL AVAILABLE TOOLS
 - howto              this guide
@@ -42,7 +44,8 @@ ALL AVAILABLE TOOLS
 - discover_providers scan the local system for AI providers
 - promote_provider   activate a discovered provider
 - submit_task        queue a task for LLM execution
-- get_task           get task status and output
+- get_task           get task status and execution logs
+- get_task_output    retrieve captured output metadata; content is explicitly bounded
 - wait_for_task      wait until a task ends; streams progress if asked
 - get_queue          list queued/processing tasks
 - get_all_tasks      list every task regardless of status
@@ -128,6 +131,7 @@ KEY TOOLS:
   get_focused_context — task implementation bundle
   get_queue          — list queued tasks (compact, prefer over get_all_tasks)
   submit_task        — queue a new task for an LLM
+  get_task_output    — opt-in result metadata; content needs includeContent=true and bounded maxBytes
   health             — ping daemon
   get_brain_status    — get project knowledge base status
   ingest_knowledge    — ingest a markdown file into project brain

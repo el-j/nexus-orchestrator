@@ -52,6 +52,8 @@ func argValue(name, typ, itemType string) any {
 		return "24h"
 	case "base_url", "baseUrl":
 		return "http://127.0.0.1:1"
+	case "maxBytes":
+		return 1_048_576
 	}
 	switch typ {
 	case "integer", "number":
@@ -222,7 +224,7 @@ func allOrchOps() map[string]bool {
 		"ListProviderConfigs", "GetDiscoveredProviders", "TriggerScan", "PromoteProvider", "RegisterAISession",
 		"ListAISessions", "DeregisterAISession", "HeartbeatAISession", "HeartbeatTask", "ClaimTask", "UpdateTaskStatus",
 		"PurgeDisconnectedSessions", "GetDiscoveredAgents", "DelegateToNexus", "TerminateAISession",
-		"GetDiscoveredPlanFiles", "GetRuntimeConfig", "UpdateRuntimeConfig", "GetUsage", "GetUsageForProject", "RecordUsage", "PreviewRouting"}
+		"GetDiscoveredPlanFiles", "GetRuntimeConfig", "UpdateRuntimeConfig", "GetUsage", "GetUsageForProject", "RecordUsage", "PreviewRouting", "GetTaskOutput"}
 	m := map[string]bool{}
 	for _, o := range ops {
 		m[o] = true

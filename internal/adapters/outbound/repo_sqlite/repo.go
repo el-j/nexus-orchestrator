@@ -52,7 +52,7 @@ func New(dbPath string) (*Repository, error) {
 	return &Repository{db: db}, nil
 }
 
-const taskColumns = `id, project_path, target_file, instruction, context_files, status, created_at, updated_at, logs, model_id, provider_hint, command, provider_name, priority, tags, retry_count, ai_session_id, verification_command, max_correction_turns, verification_output, role, agentic, max_agent_turns, wait_until, depends_on`
+const taskColumns = `id, project_path, target_file, instruction, context_files, status, created_at, updated_at, logs, model_id, provider_hint, command, provider_name, priority, tags, retry_count, ai_session_id, verification_command, max_correction_turns, verification_output, role, agentic, max_agent_turns, wait_until, depends_on, capture_output`
 
 // Save inserts a new Task record.
 func (r *Repository) Save(ctx context.Context, t domain.Task) error {
@@ -62,14 +62,14 @@ func (r *Repository) Save(ctx context.Context, t domain.Task) error {
 	depsJSON := marshalTags(t.DependsOn)
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO tasks (`+taskColumns+`)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, t.ProjectPath, t.TargetFile, t.Instruction,
 		string(ctxJSON), string(t.Status),
 		t.CreatedAt.UnixMilli(), t.UpdatedAt.UnixMilli(),
 		t.Logs, t.ModelID, t.ProviderHint, string(t.Command),
 		t.ProviderName, t.Priority, string(tagsJSON), t.RetryCount, t.AISessionID,
 		t.VerificationCommand, t.MaxCorrectionTurns, t.VerificationOutput,
-		t.Role, t.Agentic, t.MaxAgentTurns, waitMillis(t.WaitUntil), string(depsJSON),
+		t.Role, t.Agentic, t.MaxAgentTurns, waitMillis(t.WaitUntil), string(depsJSON), t.CaptureOutput,
 	)
 	if err != nil {
 		return fmt.Errorf("sqlite: insert task: %w", err)
@@ -279,8 +279,8 @@ func (r *Repository) Update(ctx context.Context, t domain.Task) error {
 	}
 	depsJSON := marshalTags(t.DependsOn)
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE tasks SET instruction=?, target_file=?, provider_name=?, model_id=?, priority=?, tags=?, status=?, retry_count=?, ai_session_id=?, verification_command=?, max_correction_turns=?, verification_output=?, wait_until=?, depends_on=?, updated_at=? WHERE id=?`,
-		t.Instruction, t.TargetFile, t.ProviderName, t.ModelID, t.Priority, string(tagsJSON), string(t.Status), t.RetryCount, t.AISessionID, t.VerificationCommand, t.MaxCorrectionTurns, t.VerificationOutput, waitMillis(t.WaitUntil), string(depsJSON), t.UpdatedAt.UnixMilli(), t.ID,
+		`UPDATE tasks SET instruction=?, target_file=?, provider_name=?, model_id=?, priority=?, tags=?, status=?, retry_count=?, ai_session_id=?, verification_command=?, max_correction_turns=?, verification_output=?, wait_until=?, depends_on=?, capture_output=?, updated_at=? WHERE id=?`,
+		t.Instruction, t.TargetFile, t.ProviderName, t.ModelID, t.Priority, string(tagsJSON), string(t.Status), t.RetryCount, t.AISessionID, t.VerificationCommand, t.MaxCorrectionTurns, t.VerificationOutput, waitMillis(t.WaitUntil), string(depsJSON), t.CaptureOutput, t.UpdatedAt.UnixMilli(), t.ID,
 	)
 	if err != nil {
 		return fmt.Errorf("sqlite: update task: %w", err)
@@ -344,7 +344,7 @@ func scanTask(s scanner) (domain.Task, error) {
 		&ctxJSON, &status, &createdRaw, &updatedRaw, &t.Logs,
 		&t.ModelID, &t.ProviderHint, &command, &t.ProviderName, &t.Priority, &tagsJSON, &t.RetryCount, &t.AISessionID,
 		&t.VerificationCommand, &t.MaxCorrectionTurns, &t.VerificationOutput,
-		&t.Role, &t.Agentic, &t.MaxAgentTurns, &waitRaw, &depsJSON,
+		&t.Role, &t.Agentic, &t.MaxAgentTurns, &waitRaw, &depsJSON, &t.CaptureOutput,
 	); err != nil {
 		return t, fmt.Errorf("sqlite: scan task: %w", err)
 	}

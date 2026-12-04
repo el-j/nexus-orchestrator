@@ -22,6 +22,14 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	taskID, err := s.orch.SubmitTask(req)
 	if err != nil {
+		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			writeJSONError(w, domain.ErrTaskOutputUnsupported.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, domain.ErrTaskOutputStorage) {
+			writeJSONError(w, "durable task output storage is unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		if errors.Is(err, domain.ErrNoPlan) {
 			writeJSONError(w, "planning required before execution; submit a 'plan' task first", http.StatusUnprocessableEntity)
 			return

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -18,6 +19,14 @@ func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
 	// Command validation
 	if !task.Command.IsValid() {
 		return "", fmt.Errorf("orchestrator: submit task: invalid command type %q", task.Command)
+	}
+	if task.CaptureOutput {
+		if task.Agentic || (strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "") {
+			return "", fmt.Errorf("orchestrator: submit task: %w", domain.ErrTaskOutputUnsupported)
+		}
+		if o.outputRepo == nil {
+			return "", fmt.Errorf("orchestrator: submit task: %w", domain.ErrTaskOutputStorage)
+		}
 	}
 	if task.Command == "" {
 		task.Command = domain.CommandAuto
@@ -320,6 +329,9 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	if sess.ProjectPath != "" && filepath.Clean(task.ProjectPath) != filepath.Clean(sess.ProjectPath) {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: session project %q does not match task project %q",
 			sess.ProjectPath, task.ProjectPath)
+	}
+	if task.CaptureOutput {
+		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", domain.ErrTaskOutputUnsupported)
 	}
 
 	// Atomically transition QUEUED → PROCESSING. A task the engine could not place on any provider

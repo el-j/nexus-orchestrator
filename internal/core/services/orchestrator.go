@@ -116,6 +116,7 @@ type OrchestratorService struct {
 	discovery   *DiscoveryService
 	fileWriter  ports.FileWriter
 	repo        ports.TaskRepository
+	outputRepo  ports.TaskOutputRepository
 	sessionRepo ports.SessionRepository
 	runtimeCfg  ports.RuntimeConfigRepository
 	broadcaster ports.EventBroadcaster // optional; nil = no event publishing
@@ -188,6 +189,7 @@ func NewOrchestrator(
 	svc := &OrchestratorService{
 		discovery:         discovery,
 		repo:              repo,
+		outputRepo:        outputRepository(repo),
 		fileWriter:        writer,
 		sessionRepo:       sessionRepo,
 		workCh:            make(chan struct{}, 1),
@@ -213,6 +215,12 @@ func NewOrchestrator(
 		go svc.runTaskWatchdog()
 	}
 	return svc
+}
+
+// outputRepository returns the durable output capability implemented by the task store.
+func outputRepository(repo ports.TaskRepository) ports.TaskOutputRepository {
+	r, _ := repo.(ports.TaskOutputRepository)
+	return r
 }
 
 // Stop signals the worker goroutine to exit and waits for it to finish.
