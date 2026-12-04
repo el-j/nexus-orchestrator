@@ -3,12 +3,26 @@
 package httperr
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"time"
 
 	"nexus-orchestrator/internal/core/domain"
 )
+
+// Detail extracts a bounded OpenAI-style error message from a response body.
+func Detail(body io.Reader) string {
+	var e struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&e); err != nil || e.Error.Message == "" {
+		return ""
+	}
+	return ": " + e.Error.Message
+}
 
 // snippetLimit is how much of an error body is read to tell a quota from a short rate limit.
 const snippetLimit = 2048

@@ -42,6 +42,12 @@ secrets or tenant isolation; an OS sandbox is needed for untrusted commands.
   - [Ollama](https://ollama.ai/) running on `127.0.0.1:11434`, or
   - Cloud API keys for OpenAI, Anthropic, or GitHub Copilot
 
+LM Studio's available model list can include downloaded models that are not loaded.
+Nexus reports a loaded LLM instance as active; if none is loaded, it selects an
+available LLM for a request so LM Studio can load it when just-in-time loading is enabled.
+When native metadata is unavailable, the compatible model list does not identify
+loaded models or model types, so Nexus cannot verify either before selecting one.
+
 ## Installation
 
 ```sh

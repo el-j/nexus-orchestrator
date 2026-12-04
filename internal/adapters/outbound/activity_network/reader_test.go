@@ -39,11 +39,11 @@ func TestProbeOpenAIModels_ReturnsActivities(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	// Route only lmStudioURL to the test server; others set to closed ports.
+	// Route only the OpenAI-compatible Antigravity URL to the test server.
 	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	closedURL := unreachableURL(closed)
 
-	reader := activity_network.NewNetworkProbeReaderWithURLs(ts.URL, closedURL, closedURL)
+	reader := activity_network.NewNetworkProbeReaderWithURLs(closedURL, closedURL, ts.URL)
 	acts, err := reader.ReadActivities(context.Background(), time.Time{})
 
 	if err != nil {
@@ -54,8 +54,8 @@ func TestProbeOpenAIModels_ReturnsActivities(t *testing.T) {
 	}
 
 	for _, a := range acts {
-		if a.AgentName != "lm-studio" {
-			t.Errorf("expected AgentName lm-studio, got %q", a.AgentName)
+		if a.AgentName != "antigravity" {
+			t.Errorf("expected AgentName antigravity, got %q", a.AgentName)
 		}
 		if a.ActivityType != domain.ActivityTypeGeneration {
 			t.Errorf("expected ActivityTypeGeneration, got %q", a.ActivityType)
@@ -63,8 +63,8 @@ func TestProbeOpenAIModels_ReturnsActivities(t *testing.T) {
 		if a.Model == "" {
 			t.Error("expected non-empty Model")
 		}
-		if a.Metadata["provider"] != "lm-studio" {
-			t.Errorf("expected metadata provider=lm-studio, got %q", a.Metadata["provider"])
+		if a.Metadata["provider"] != "antigravity" {
+			t.Errorf("expected metadata provider=antigravity, got %q", a.Metadata["provider"])
 		}
 		if a.ID == "" {
 			t.Error("expected non-empty ID")
@@ -88,7 +88,7 @@ func TestProbeOpenAIModels_NormalisesModelIDInActivityID(t *testing.T) {
 	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	closedURL := unreachableURL(closed)
 
-	reader := activity_network.NewNetworkProbeReaderWithURLs(ts.URL, closedURL, closedURL)
+	reader := activity_network.NewNetworkProbeReaderWithURLs(closedURL, closedURL, ts.URL)
 	acts, err := reader.ReadActivities(context.Background(), time.Time{})
 
 	if err != nil {
@@ -98,7 +98,7 @@ func TestProbeOpenAIModels_NormalisesModelIDInActivityID(t *testing.T) {
 		t.Fatalf("expected 1 activity, got %d", len(acts))
 	}
 	// slashes and colons must be replaced with dashes in ID
-	const wantID = "network-probe-lm-studio-org-model-v1"
+	const wantID = "network-probe-antigravity-org-model-v1"
 	if acts[0].ID != wantID {
 		t.Errorf("ID = %q, want %q", acts[0].ID, wantID)
 	}
