@@ -18,6 +18,7 @@ import (
 	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
 	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 	"nexus-orchestrator/internal/core/services"
 )
 
@@ -235,6 +236,127 @@ func TestIdempotentPromotionReplaysOriginalResult(t *testing.T) {
 	task, err := fixture.orch.GetTask(taskID)
 	if err != nil || task.Status != domain.StatusQueued {
 		t.Fatalf("promoted task status=%q err=%v", task.Status, err)
+	}
+}
+
+// stalePromotionRepo forces a real SQLite state-change failure after the
+// service reads the draft, then holds that failure until another call commits.
+type stalePromotionRepo struct {
+	*repo_sqlite.Repository
+	failed  chan error
+	release chan struct{}
+}
+
+func (r *stalePromotionRepo) PromoteWithIdempotency(
+	ctx context.Context, taskID, expectedStatus, key, hash, result string, expiry time.Time,
+) (ports.IdempotencyRecord, bool, error) {
+	ok, err := r.UpdateStatusIfCurrent(ctx, taskID, domain.TaskStatus(expectedStatus), domain.StatusBacklog)
+	if err != nil || !ok {
+		r.failed <- errors.New("failed to arrange stale task status")
+		<-r.release
+		return ports.IdempotencyRecord{}, false, errors.New("failed to arrange stale task status")
+	}
+	record, replayed, err := r.Repository.PromoteWithIdempotency(ctx, taskID, expectedStatus, key, hash, result, expiry)
+	r.failed <- err
+	<-r.release
+	return record, replayed, err
+}
+
+func TestIdempotentPromotionConcurrentFailureRechecksCommittedRecord(t *testing.T) {
+	for _, scenario := range []string{"same request", "different request", "no committed record"} {
+		t.Run(scenario, func(t *testing.T) {
+			fixture := newIdempotencyFixture(t, filepath.Join(t.TempDir(), "promotion-race.db"))
+			taskID, err := fixture.orch.CreateDraft(domain.Task{ProjectPath: t.TempDir(), Instruction: "concurrent promotion"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			otherID, err := fixture.orch.CreateDraft(domain.Task{ProjectPath: t.TempDir(), Instruction: "other promotion"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			repo := &stalePromotionRepo{Repository: fixture.repo, failed: make(chan error, 1), release: make(chan struct{})}
+			loser := services.NewOrchestrator(services.NewDiscoveryService(), repo, fs_writer.New(), nil, services.WithDisableBackgroundWorkers())
+			t.Cleanup(loser.Stop)
+			type outcome struct {
+				result ports.PromoteResult
+				replay bool
+				err    error
+			}
+			done := make(chan outcome, 1)
+			go func() {
+				result, replay, err := loser.PromoteTaskWithIdempotency(taskID, "concurrent-promotion")
+				done <- outcome{result, replay, err}
+			}()
+			// Always release the blocked call even if an assertion fails.
+			t.Cleanup(func() {
+				select {
+				case <-repo.release:
+				default:
+					close(repo.release)
+				}
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					t.Error("promotion did not finish")
+				}
+			})
+			select {
+			case err := <-repo.failed:
+				if err == nil || !strings.Contains(err.Error(), "task state changed during promotion") {
+					t.Fatalf("expected SQLite state-change failure, got %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for stale promotion")
+			}
+
+			var original ports.PromoteResult
+			if scenario != "no committed record" {
+				winnerID := taskID
+				if scenario == "different request" {
+					winnerID = otherID
+				}
+				var replayed bool
+				original, replayed, err = fixture.orch.PromoteTaskWithIdempotency(winnerID, "concurrent-promotion")
+				if err != nil || replayed || !original.Promoted {
+					t.Fatalf("winning promotion: result=%+v replay=%t err=%v", original, replayed, err)
+				}
+			}
+			close(repo.release)
+			var got outcome
+			select {
+			case got = <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for promotion replay")
+			}
+			// Return the received result for the cleanup's join.
+			done <- got
+			switch scenario {
+			case "same request":
+				if got.err != nil || !got.replay || got.result != original {
+					t.Fatalf("concurrent replay: result=%+v replay=%t err=%v; want %+v", got.result, got.replay, got.err, original)
+				}
+			case "different request":
+				if !errors.Is(got.err, domain.ErrIdempotencyConflict) || got.replay {
+					t.Fatalf("concurrent conflict: replay=%t err=%v", got.replay, got.err)
+				}
+			case "no committed record":
+				if got.err == nil || !strings.Contains(got.err.Error(), "task state changed during promotion") || got.replay {
+					t.Fatalf("original promotion failure: replay=%t err=%v", got.replay, got.err)
+				}
+			}
+			tasks, err := fixture.orch.GetAllTasks()
+			if err != nil || len(tasks) != 2 {
+				t.Fatalf("stored tasks=%d err=%v; want 2", len(tasks), err)
+			}
+			task, err := fixture.orch.GetTask(taskID)
+			wantStatus := domain.StatusBacklog
+			if scenario == "same request" {
+				wantStatus = domain.StatusQueued
+			}
+			if err != nil || task.Status != wantStatus {
+				t.Fatalf("task status=%s err=%v; want %s", task.Status, err, wantStatus)
+			}
+		})
 	}
 }
 

@@ -218,6 +218,12 @@ func (o *OrchestratorService) PromoteTaskWithIdempotency(id, key string) (ports.
 		o.dbCtx(), id, string(task.Status), key, requestHash, string(resultJSON), time.Now().Add(o.idemRetention),
 	)
 	if err != nil {
+		if record, replayed, lookupErr := o.findIdempotency(idemRepo, key, "promote", requestHash); lookupErr != nil {
+			return ports.PromoteResult{}, false, lookupErr
+		} else if replayed {
+			result, decodeErr := decodePromoteResult(record.ResultJSON)
+			return result, true, decodeErr
+		}
 		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	if replayed {
