@@ -28,17 +28,19 @@ import (
 
 // Defaults for Config fields left empty or invalid.
 const (
-	DefaultListenAddr   = "127.0.0.1:63987"
-	DefaultMCPAddr      = "127.0.0.1:63988"
-	DefaultScanInterval = 30 * time.Second
+	DefaultListenAddr           = "127.0.0.1:63987"
+	DefaultMCPAddr              = "127.0.0.1:63988"
+	DefaultScanInterval         = 30 * time.Second
+	DefaultIdempotencyRetention = 7 * 24 * time.Hour
 )
 
 // Config holds the startup parameters shared by every nexus entry point.
 type Config struct {
-	DBPath       string        // SQLite file (NEXUS_DB_PATH)
-	ListenAddr   string        // REST API address (NEXUS_LISTEN_ADDR)
-	MCPAddr      string        // MCP server address (NEXUS_MCP_ADDR)
-	ScanInterval time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	DBPath               string        // SQLite file (NEXUS_DB_PATH)
+	ListenAddr           string        // REST API address (NEXUS_LISTEN_ADDR)
+	MCPAddr              string        // MCP server address (NEXUS_MCP_ADDR)
+	ScanInterval         time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	IdempotencyRetention time.Duration // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
 }
 
 // ConfigFromEnv reads the configuration from the environment. A scan interval
@@ -46,14 +48,20 @@ type Config struct {
 // non-positive interval would panic time.NewTicker).
 func ConfigFromEnv() Config {
 	cfg := Config{
-		DBPath:       os.Getenv("NEXUS_DB_PATH"),
-		ListenAddr:   os.Getenv("NEXUS_LISTEN_ADDR"),
-		MCPAddr:      os.Getenv("NEXUS_MCP_ADDR"),
-		ScanInterval: DefaultScanInterval,
+		DBPath:               os.Getenv("NEXUS_DB_PATH"),
+		ListenAddr:           os.Getenv("NEXUS_LISTEN_ADDR"),
+		MCPAddr:              os.Getenv("NEXUS_MCP_ADDR"),
+		ScanInterval:         DefaultScanInterval,
+		IdempotencyRetention: DefaultIdempotencyRetention,
 	}
 	if v := os.Getenv("NEXUS_SCAN_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			cfg.ScanInterval = d
+		}
+	}
+	if v := os.Getenv("NEXUS_IDEMPOTENCY_RETENTION"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cfg.IdempotencyRetention = d
 		}
 	}
 	return cfg.withDefaults()
@@ -91,6 +99,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.ScanInterval <= 0 {
 		c.ScanInterval = DefaultScanInterval
+	}
+	if c.IdempotencyRetention <= 0 {
+		c.IdempotencyRetention = DefaultIdempotencyRetention
 	}
 	return c
 }
@@ -150,7 +161,8 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	brain := services.NewBrainService(repo_sqlite.NewKnowledgeRepo(repo), repo)
 	configureEmbedding(brain)
 	orch := services.NewOrchestrator(discoverySvc, repo, fs_writer.New(), sessionRepo,
-		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain))
+		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain),
+		services.WithIdempotencyRetention(cfg.IdempotencyRetention))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
 

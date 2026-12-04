@@ -9,19 +9,51 @@ import (
 	"strings"
 
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 
 	"github.com/go-chi/chi/v5"
 )
 
 // handleCreateTask queues a task for the workers.
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
+	key, hasKey, keyErr := requestIdempotencyKey(r)
+	if keyErr != nil {
+		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+		return
+	}
 	var req domain.Task
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	taskID, err := s.orch.SubmitTask(req)
+	var (
+		taskID   string
+		replayed bool
+		err      error
+	)
+	if hasKey {
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		taskID, replayed, err = ops.SubmitTaskWithIdempotency(req, key)
+	} else {
+		taskID, err = s.orch.SubmitTask(req)
+	}
 	if err != nil {
+		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
+			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, domain.ErrIdempotencyConflict) {
+			writeJSONError(w, domain.ErrIdempotencyConflict.Error(), http.StatusConflict)
+			return
+		}
+		if errors.Is(err, domain.ErrIdempotencyUnsupported) {
+			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
 			writeJSONError(w, domain.ErrTaskOutputUnsupported.Error(), http.StatusBadRequest)
 			return
@@ -42,10 +74,27 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{
+	status := http.StatusCreated
+	if replayed {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, map[string]string{
 		"task_id": taskID,
 		"status":  string(domain.StatusQueued),
 	})
+}
+
+// requestIdempotencyKey distinguishes an absent header (legacy request) from
+// an explicitly empty or duplicated header (invalid key).
+func requestIdempotencyKey(r *http.Request) (string, bool, error) {
+	values := r.Header.Values("Idempotency-Key")
+	if len(values) == 0 {
+		return "", false, nil
+	}
+	if len(values) != 1 || domain.ValidateIdempotencyKey(values[0]) != nil {
+		return "", true, domain.ErrInvalidIdempotencyKey
+	}
+	return values[0], true, nil
 }
 
 // computeTaskDurations sets the DurationMs field on each task in the slice.
@@ -156,6 +205,36 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, task)
 }
 
+// handleGetTaskByIdempotencyKey resolves an outcome while its key is retained.
+func (s *Server) handleGetTaskByIdempotencyKey(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "key")
+	if err := domain.ValidateIdempotencyKey(key); err != nil {
+		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+		return
+	}
+	ops, ok := s.orch.(ports.IdempotentTaskOperations)
+	if !ok {
+		writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	task, err := ops.GetTaskByIdempotencyKey(key)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			writeJSONError(w, "task not found for idempotency key", http.StatusNotFound)
+			return
+		}
+		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
+			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+			return
+		}
+		log.Printf("httpapi: get task by idempotency key: %v", err)
+		writeJSONError(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	task.ComputeDuration()
+	writeJSON(w, http.StatusOK, task)
+}
+
 // handleCancelTask cancels a task that has not finished.
 func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
@@ -209,8 +288,39 @@ func (s *Server) handleGetBacklog(w http.ResponseWriter, r *http.Request) {
 // handlePromoteTask moves a draft into the queue.
 func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	result, err := s.orch.PromoteTask(id)
+	key, hasKey, keyErr := requestIdempotencyKey(r)
+	if keyErr != nil {
+		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+		return
+	}
+	var (
+		result   ports.PromoteResult
+		replayed bool
+		err      error
+	)
+	if hasKey {
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		result, replayed, err = ops.PromoteTaskWithIdempotency(id, key)
+	} else {
+		result, err = s.orch.PromoteTask(id)
+	}
 	if err != nil {
+		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
+			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, domain.ErrIdempotencyConflict) {
+			writeJSONError(w, domain.ErrIdempotencyConflict.Error(), http.StatusConflict)
+			return
+		}
+		if errors.Is(err, domain.ErrIdempotencyUnsupported) {
+			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task not found", http.StatusNotFound)
 			return
@@ -222,6 +332,7 @@ func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	_ = replayed // Both initial and replayed promotions use the documented 200 result.
 	writeJSON(w, http.StatusOK, result)
 }
 

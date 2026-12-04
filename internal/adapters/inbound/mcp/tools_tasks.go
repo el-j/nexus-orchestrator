@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 )
 
 // ----- Task Handlers -----
@@ -30,6 +31,7 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		Agentic             bool     `json:"agentic"`
 		MaxAgentTurns       int      `json:"maxAgentTurns"`
 		CaptureOutput       bool     `json:"captureOutput"`
+		IdempotencyKey      *string  `json:"idempotencyKey"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: invalid arguments: %w", err)
@@ -53,8 +55,26 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		MaxAgentTurns:       p.MaxAgentTurns,
 		CaptureOutput:       p.CaptureOutput,
 	}
-	id, err := s.orch.SubmitTask(t)
+	var (
+		id  string
+		err error
+	)
+	if p.IdempotencyKey != nil {
+		if err := domain.ValidateIdempotencyKey(*p.IdempotencyKey); err != nil {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+		}
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+		}
+		id, _, err = ops.SubmitTaskWithIdempotency(t, *p.IdempotencyKey)
+	} else {
+		id, err = s.orch.SubmitTask(t)
+	}
 	if err != nil {
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
 		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
 			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrTaskOutputUnsupported.Error()}
 		}
@@ -65,6 +85,52 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 	}
 	b, _ := json.Marshal(map[string]string{"id": id})
 	return textResult(string(b)), nil
+}
+
+// toolGetTaskByKey resolves a submit or promotion result while its key is retained.
+func (s *Server) toolGetTaskByKey(args json.RawMessage) (callToolResult, error) {
+	var p struct {
+		IdempotencyKey string `json:"idempotencyKey"`
+	}
+	if err := json.Unmarshal(args, &p); err != nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid get_task_by_key arguments"}
+	}
+	if err := domain.ValidateIdempotencyKey(p.IdempotencyKey); err != nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+	}
+	ops, ok := s.orch.(ports.IdempotentTaskOperations)
+	if !ok {
+		return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+	}
+	task, err := ops.GetTaskByIdempotencyKey(p.IdempotencyKey)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return callToolResult{}, &mcpError{code: codeTaskNotFound, msg: "task not found for idempotency key"}
+		}
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
+		return callToolResult{}, fmt.Errorf("mcp: get_task_by_key: %w", err)
+	}
+	b, err := json.Marshal(task)
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("mcp: get_task_by_key: marshal: %w", err)
+	}
+	return textResult(string(b)), nil
+}
+
+// mapIdempotencyError converts stable domain failures to JSON-RPC task errors.
+func mapIdempotencyError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrInvalidIdempotencyKey):
+		return &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+	case errors.Is(err, domain.ErrIdempotencyConflict):
+		return &mcpError{code: codeConflict, msg: domain.ErrIdempotencyConflict.Error()}
+	case errors.Is(err, domain.ErrIdempotencyUnsupported):
+		return &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+	default:
+		return nil
+	}
 }
 
 // toolGetTask serves get_task.
@@ -263,13 +329,32 @@ func (s *Server) toolGetBacklog(args json.RawMessage) (callToolResult, error) {
 // toolPromoteTask serves promote_task: a draft moves into the queue.
 func (s *Server) toolPromoteTask(args json.RawMessage) (callToolResult, error) {
 	var p struct {
-		ID string `json:"id"`
+		ID             string  `json:"id"`
+		IdempotencyKey *string `json:"idempotencyKey"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: promote_task: invalid arguments: %w", err)
 	}
-	result, err := s.orch.PromoteTask(p.ID)
+	var (
+		result ports.PromoteResult
+		err    error
+	)
+	if p.IdempotencyKey != nil {
+		if err := domain.ValidateIdempotencyKey(*p.IdempotencyKey); err != nil {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+		}
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+		}
+		result, _, err = ops.PromoteTaskWithIdempotency(p.ID, *p.IdempotencyKey)
+	} else {
+		result, err = s.orch.PromoteTask(p.ID)
+	}
 	if err != nil {
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
 		return callToolResult{}, fmt.Errorf("mcp: promote_task: %w", err)
 	}
 	resp := map[string]any{"promoted": result.Promoted}
@@ -338,6 +423,7 @@ func taskToolDefs() []toolDef {
 					"agentic":             {Type: "boolean", Description: "Run as a multi-turn tool loop: the model reads/writes project files and re-verifies before finishing (optional)."},
 					"maxAgentTurns":       {Type: "integer", Description: "Upper bound on model turns for an agentic task (default 8, max 25)."},
 					"captureOutput":       {Type: "boolean", Description: "Opt in to durable retrieval of the final extracted single-shot output (max 1,048,576 UTF-8 bytes)."},
+					"idempotencyKey":      {Type: "string", Description: "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."},
 					"providerName":        {Type: "string", Description: "Exact provider name to lock routing to (optional)."},
 					"providerHint":        {Type: "string", Description: "Preferred provider when several serve the model (optional)."},
 					"modelId":             {Type: "string", Description: "Model that must process the task (optional)."},
@@ -346,6 +432,15 @@ func taskToolDefs() []toolDef {
 					"tags":                {Type: "array", Description: "Labels (optional).", Items: &propertyItems{Type: "string"}},
 				},
 				Required: []string{"projectPath", "instruction"},
+			},
+		},
+		{
+			Name:        "get_task_by_key",
+			Description: "Resolve a submit_task or promote_task outcome by its live daemon-wide idempotency key.",
+			InputSchema: inputSchema{
+				Type:       "object",
+				Properties: map[string]property{"idempotencyKey": {Type: "string", Description: "The 1-128 character client key used on submit_task or promote_task."}},
+				Required:   []string{"idempotencyKey"},
 			},
 		},
 		{
@@ -432,7 +527,8 @@ func taskToolDefs() []toolDef {
 			InputSchema: inputSchema{
 				Type: "object",
 				Properties: map[string]property{
-					"id": {Type: "string", Description: "Task ID to promote."},
+					"id":             {Type: "string", Description: "Task ID to promote."},
+					"idempotencyKey": {Type: "string", Description: "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."},
 				},
 				Required: []string{"id"},
 			},

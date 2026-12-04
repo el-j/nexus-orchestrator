@@ -43,6 +43,27 @@ func (f *failOrch) SubmitTask(t domain.Task) (string, error) {
 	return "task-1", nil
 }
 
+func (f *failOrch) SubmitTaskWithIdempotency(t domain.Task, _ string) (string, bool, error) {
+	if err := f.op("SubmitTask", t); err != nil {
+		return "", false, err
+	}
+	return "task-1", false, nil
+}
+
+func (f *failOrch) PromoteTaskWithIdempotency(id, _ string) (ports.PromoteResult, bool, error) {
+	if err := f.op("PromoteTask", id); err != nil {
+		return ports.PromoteResult{}, false, err
+	}
+	return ports.PromoteResult{Promoted: true}, false, nil
+}
+
+func (f *failOrch) GetTaskByIdempotencyKey(key string) (domain.Task, error) {
+	if err := f.op("GetTask", key); err != nil {
+		return domain.Task{}, err
+	}
+	return domain.Task{ID: "task-1", Status: domain.StatusQueued}, nil
+}
+
 func (f *failOrch) GetTask(id string) (domain.Task, error) {
 	if err := f.op("GetTask", id); err != nil {
 		return domain.Task{}, err

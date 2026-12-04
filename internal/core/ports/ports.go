@@ -146,6 +146,34 @@ type TaskOutputReader interface {
 	GetTaskOutput(taskID string) (domain.TaskOutput, error)
 }
 
+// IdempotencyRecord is the durable result associated with one daemon-wide
+// client key. ResultJSON is operation-specific (currently used for promotion).
+type IdempotencyRecord struct {
+	Operation     string
+	RequestSHA256 string
+	TaskID        string
+	ResultJSON    string
+}
+
+// IdempotencyRepository provides atomic task/key persistence. Implementations
+// must treat an expired key as absent and commit the task mutation and record
+// together.
+type IdempotencyRepository interface {
+	FindIdempotency(ctx context.Context, key string) (IdempotencyRecord, error)
+	SaveTaskWithIdempotency(ctx context.Context, task domain.Task, operation, key, requestSHA256 string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	PromoteWithIdempotency(ctx context.Context, taskID, expectedStatus, key, requestSHA256, resultJSON string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	GetTaskByIdempotencyKey(ctx context.Context, key string) (domain.Task, error)
+	CleanupExpiredIdempotency(ctx context.Context, now time.Time) error
+}
+
+// IdempotentTaskOperations is an optional inbound capability for clients that
+// supply a key. It keeps existing Orchestrator implementations source-compatible.
+type IdempotentTaskOperations interface {
+	SubmitTaskWithIdempotency(task domain.Task, key string) (taskID string, replayed bool, err error)
+	PromoteTaskWithIdempotency(id, key string) (result PromoteResult, replayed bool, err error)
+	GetTaskByIdempotencyKey(key string) (domain.Task, error)
+}
+
 // FileWriter is the port for reading context from disk and writing generated code back.
 type FileWriter interface {
 	WriteCodeToFile(projectPath, targetFile, code string) error

@@ -35,22 +35,36 @@ func isolate(t *testing.T) {
 }
 
 func TestConfigFromEnv(t *testing.T) {
-	for _, k := range []string{"NEXUS_DB_PATH", "NEXUS_LISTEN_ADDR", "NEXUS_MCP_ADDR", "NEXUS_SCAN_INTERVAL"} {
+	for _, k := range []string{"NEXUS_DB_PATH", "NEXUS_LISTEN_ADDR", "NEXUS_MCP_ADDR", "NEXUS_SCAN_INTERVAL", "NEXUS_IDEMPOTENCY_RETENTION"} {
 		t.Setenv(k, "")
 	}
 	isolate(t)
 	t.Chdir(t.TempDir())
 	d := bootstrap.ConfigFromEnv()
-	if d.DBPath != bootstrap.DefaultDBPath() || d.ListenAddr != "127.0.0.1:63987" || d.MCPAddr != "127.0.0.1:63988" || d.ScanInterval != 30*time.Second {
+	if d.DBPath != bootstrap.DefaultDBPath() || d.ListenAddr != "127.0.0.1:63987" || d.MCPAddr != "127.0.0.1:63988" || d.ScanInterval != 30*time.Second || d.IdempotencyRetention != 7*24*time.Hour {
 		t.Errorf("defaults: %+v", d)
 	}
 	t.Setenv("NEXUS_DB_PATH", "/tmp/x.db")
 	t.Setenv("NEXUS_LISTEN_ADDR", "0.0.0.0:8080")
 	t.Setenv("NEXUS_MCP_ADDR", "0.0.0.0:8081")
+	t.Setenv("NEXUS_IDEMPOTENCY_RETENTION", "48h")
+	retentionOnly := bootstrap.ConfigFromEnv()
+	if retentionOnly.IdempotencyRetention != 48*time.Hour || retentionOnly.ScanInterval != 30*time.Second {
+		t.Errorf("retention without custom scan interval: %+v", retentionOnly)
+	}
 	t.Setenv("NEXUS_SCAN_INTERVAL", "15s")
 	c := bootstrap.ConfigFromEnv()
-	if c.DBPath != "/tmp/x.db" || c.ListenAddr != "0.0.0.0:8080" || c.MCPAddr != "0.0.0.0:8081" || c.ScanInterval != 15*time.Second {
+	if c.DBPath != "/tmp/x.db" || c.ListenAddr != "0.0.0.0:8080" || c.MCPAddr != "0.0.0.0:8081" || c.ScanInterval != 15*time.Second || c.IdempotencyRetention != 48*time.Hour {
 		t.Errorf("custom: %+v", c)
+	}
+}
+
+func TestConfigFromEnv_IdempotencyRetentionFallsBackWhenInvalid(t *testing.T) {
+	for _, value := range []string{"0s", "-5s", "garbage"} {
+		t.Setenv("NEXUS_IDEMPOTENCY_RETENTION", value)
+		if got := bootstrap.ConfigFromEnv().IdempotencyRetention; got != 7*24*time.Hour {
+			t.Errorf("NEXUS_IDEMPOTENCY_RETENTION=%q: %v, want 7-day default", value, got)
+		}
 	}
 }
 

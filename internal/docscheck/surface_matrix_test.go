@@ -53,6 +53,11 @@ var (
 // this table, which is the point.
 var matrix = []row{
 	{"submit a task", has(`"/api/tasks"`), has("'submit_task'"), has("/api/tasks"), has("SubmitTask("), has("submitTask"), has("/api/tasks")},
+	{"resolve a task by idempotency key", has(`"/api/tasks/by-key/{key}"`), has("'get_task_by_key'"),
+		without("the CLI does not offer keyed task submission or lookup"),
+		without("served over HTTP by the same daemon; Wails clients can use the keyed REST endpoint"),
+		without("the UI submits work through Wails; keyed retries are an API integration capability"),
+		without("the extension is not a task-submit client; keyed retries are an API integration capability")},
 	{"read a task", has(`"/api/tasks/{id}"`), has("'get_task'"), has("get <task-id>"), has("GetTask("), has("getTask"), noExt},
 	{"retrieve captured single-shot output",
 		has(`"/api/tasks/{id}/output"`), has("'get_task_output'"),
