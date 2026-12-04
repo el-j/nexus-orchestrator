@@ -73,6 +73,17 @@ var schemaBase = []schemaStep{
 
 // schemaMore creates the tables that were added later; the knowledge tables are in knowledge_repo.go.
 var schemaMore = []schemaStep{
+	{"task idempotency", `
+		CREATE TABLE IF NOT EXISTS task_idempotency (
+			key             TEXT    PRIMARY KEY,
+			operation       TEXT    NOT NULL,
+			request_sha256  TEXT    NOT NULL,
+			task_id         TEXT    NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+			result_json     TEXT    NOT NULL DEFAULT '',
+			expires_at      INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_task_idempotency_expires_at ON task_idempotency(expires_at);
+	`},
 	{"task output snapshots", `
 		CREATE TABLE IF NOT EXISTS task_outputs (
 			task_id      TEXT    PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,

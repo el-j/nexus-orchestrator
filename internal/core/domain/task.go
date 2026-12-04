@@ -7,10 +7,36 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ErrNotFound is returned when a task cannot be found by its ID.
 var ErrNotFound = errors.New("task not found")
+
+// ErrIdempotencyConflict means a client reused a live idempotency key for a
+// different operation or canonical request.
+var ErrIdempotencyConflict = errors.New("idempotency key was already used for a different request")
+
+// ErrIdempotencyUnsupported means the configured task repository cannot
+// persist idempotency records.
+var ErrIdempotencyUnsupported = errors.New("task idempotency is not supported by this repository")
+
+// ErrInvalidIdempotencyKey means a supplied key is outside the documented format.
+var ErrInvalidIdempotencyKey = errors.New("idempotency key must be 1-128 ASCII letters, digits, '.', '_', '~' or '-'")
+
+// MaxIdempotencyKeyLength is the maximum UTF-8 byte length of a client key.
+const MaxIdempotencyKeyLength = 128
+
+var idempotencyKeyRe = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
+
+// ValidateIdempotencyKey accepts non-empty, visible URL-safe ASCII keys only.
+// The empty string is reserved to mean that the caller did not supply a key.
+func ValidateIdempotencyKey(key string) error {
+	if key == "" || !utf8.ValidString(key) || len(key) > MaxIdempotencyKeyLength || !idempotencyKeyRe.MatchString(key) {
+		return ErrInvalidIdempotencyKey
+	}
+	return nil
+}
 
 // ErrQueueFull is returned when a task cannot be queued because the number of
 // QUEUED tasks has reached the configured queue cap. It is transient: callers
