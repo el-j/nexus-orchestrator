@@ -25,6 +25,7 @@ BINARY_SUBMIT := nexus-submit
 BINARY_BRAIN  := nexus-brain
 BINARY_ROUTER := nexus-router
 BINARY_RUNNER := nexus-runner
+BINARY_MODEL  := nexus-model
 DIST          := build
 DIST_DESKTOP  := $(DIST)/desktop
 DIST_VSCODE   := $(DIST)/vscode
@@ -75,7 +76,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-gui build-gui-windows-amd64 build-all test vet lint clean help \
+.PHONY: bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-model build-gui build-gui-windows-amd64 build-all test vet lint clean help \
         build-linux-amd64 build-linux-arm64 \
         build-darwin-amd64 build-darwin-arm64 \
         build-windows-amd64 \
@@ -101,7 +102,14 @@ build: vet
 		-o $(DIST)/native/$(BINARY_RUNNER) ./cmd/nexus-runner/...
 	CGO_ENABLED=1 go build $(BUILD_FLAGS) -ldflags "$(LDFLAGS)" \
 		-o $(DIST)/native/$(BINARY_DAEMON) ./cmd/nexus-daemon/...
+	CGO_ENABLED=0 go build $(BUILD_FLAGS) -ldflags "$(LDFLAGS)" \
+		-o $(DIST)/native/$(BINARY_MODEL) ./cmd/nexus-model/...
 	@echo "Built → $(DIST)/native/"
+
+build-model:
+	@mkdir -p $(DIST)/native
+	CGO_ENABLED=0 go build $(BUILD_FLAGS) -ldflags "$(LDFLAGS)" \
+		-o $(DIST)/native/$(BINARY_MODEL) ./cmd/nexus-model/...
 
 # ---------------------------------------------------------------------------
 # Use the orchestrator (one daemon for all your projects)

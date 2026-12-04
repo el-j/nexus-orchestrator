@@ -52,6 +52,13 @@ var (
 // matrix is the audit behind issue #54. Extending the product means extending
 // this table, which is the point.
 var matrix = []row{
+	{"standalone local model service",
+		without("model lifecycle is managed by the separate nexus-model process; the daemon connects via provider configuration"),
+		without("model lifecycle is managed by the separate nexus-model process; MCP configures the provider"),
+		without("nexus-model is a standalone command rather than a nexus-cli subcommand"),
+		without("the desktop connects via provider configuration; it does not manage the model process"),
+		without("the UI configures the provider; it does not manage the model process"),
+		without("the extension does not manage the model process")},
 	{"workspace discovery and mount probe", has(`"/api/workspaces"`), has("'list_workspaces'"),
 		without("workspace discovery and probe are performed over REST or MCP"), noWails,
 		without("the UI does not configure shared mounts"), noExt},
