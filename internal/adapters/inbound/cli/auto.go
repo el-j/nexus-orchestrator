@@ -172,6 +172,9 @@ func printAutoRun(w io.Writer, run domain.AutoModeRun, asJSON bool) error {
 		}
 	} else {
 		extra := ""
+		if run.ActiveRole != "" {
+			extra += " role=" + run.ActiveRole
+		}
 		if run.ProviderName != "" {
 			extra += " provider=" + run.ProviderName
 		}

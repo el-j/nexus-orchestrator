@@ -120,12 +120,14 @@ func agentTurnLimit(task domain.Task) int {
 
 // agentRun is the mutable state of one loop.
 type agentRun struct {
-	o            *OrchestratorService
-	task         domain.Task
-	policy       domain.ProjectPolicy
-	written      []string
-	wroteTest    bool // a test file has been written in this run (tests-first rule)
-	verifyFailed bool
+	o             *OrchestratorService
+	task          domain.Task
+	policy        domain.ProjectPolicy
+	written       []string
+	wroteTest     bool // a test file has been written in this run (tests-first rule)
+	verifyFailed  bool
+	lastVerifyErr string
+	forks         errorTracker
 
 	run      *runHandle
 	chain    []ports.LLMClient // the candidates, best first
@@ -154,6 +156,7 @@ func (a *agentRun) verify(run *runHandle) (string, bool) {
 	a.task.VerificationOutput = out
 	if err != nil {
 		a.verifyFailed = true
+		a.lastVerifyErr = out
 		return fmt.Sprintf("verification FAILED (%v):\n%s", err, truncateObservation(out)), false
 	}
 	return "verification passed:\n" + truncateObservation(out), true
@@ -261,6 +264,8 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 	userPrompt := prompt
 	if task.TargetFile != "" {
 		userPrompt = userPrompt + "\n\nPrimary target file: " + task.TargetFile
+	} else if scoutBrief := o.runRepoScout(run.ctx, task); scoutBrief != "" {
+		userPrompt = userPrompt + "\n\nRepository scout brief:\n" + scoutBrief
 	}
 	a.msgs = []domain.Message{
 		{Role: domain.RoleSystem, Content: agentSystemPrompt(a.canVerify(), canExplore)},
@@ -283,7 +288,17 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 		}
 		if a.verifyFailed {
 			a.verifyFailed = false
-			a.stepUpProvider(turn)
+			switch a.forks.Record(a.lastVerifyErr) {
+			case forkRetry:
+				a.stepUpProvider(turn)
+			case forkEscalateAdvisor:
+				if advice := o.consultAdvisor(run.ctx, task, a.lastVerifyErr, a.written); advice != "" {
+					results = append(results, "Advisor guidance (same error repeated twice):\n"+advice)
+				}
+				a.stepUpProvider(turn)
+			case forkStop:
+				return a.fail("agent stopped: same verification error repeated after advisor intervention")
+			}
 		}
 		a.msgs = append(a.msgs, domain.Message{Role: domain.RoleUser, Content: strings.Join(results, "\n\n")})
 	}

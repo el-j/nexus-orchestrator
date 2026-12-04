@@ -241,6 +241,15 @@ func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoMo
 		}
 	}
 
+	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off (Opus Moment #3).
+	if failed == 0 && verifyErr == "" {
+		verifyErr = o.autoReviewAndSignOff(ctx, state, req, verifyCmd)
+		if ctx.Err() != nil {
+			o.markAutoStopped(state)
+			return
+		}
+	}
+
 	// Phase 5: Continuous learning digestion into project brain.
 	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseLearning })
 	learnings := o.autoDigestLearnings(ctx, state.snapshot().TaskIDs)
@@ -362,6 +371,9 @@ func (o *OrchestratorService) autoWaitTasks(ctx context.Context, state *autoRunS
 			r.CompletedTasks = c
 			r.FailedTasks = f
 			if activeProv != "" || activeModel != "" {
+				if r.ActiveRole == "" || r.ActiveRole == "planner" {
+					r.ActiveRole = "coder"
+				}
 				r.ProviderName = activeProv
 				r.ModelID = activeModel
 			}
@@ -413,6 +425,48 @@ func (o *OrchestratorService) autoVerifyAndRepair(ctx context.Context, state *au
 			return "stopped"
 		}
 	}
+}
+
+// autoReviewAndSignOff runs a cheap Haiku/Flash diff audit followed by final frontier advisor
+// sign-off (Opus Moment #3). If the advisor requests a revision and repair budget remains, it
+// dispatches one targeted repair task on the coding workhorse and re-runs verification.
+func (o *OrchestratorService) autoReviewAndSignOff(ctx context.Context, state *autoRunState, req domain.AutoModeRequest, verifyCmd string) string {
+	diffSummary, hasDiff := o.auditProjectDiff(ctx, req.ProjectPath, state)
+	if !hasDiff {
+		return ""
+	}
+	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseReviewing })
+	revise := o.reviewDiffWithAdvisor(ctx, state, req, diffSummary)
+	if revise == "" {
+		return ""
+	}
+	snap := state.snapshot()
+	if snap.RepairAttempts >= req.MaxRepairAttempts {
+		return "final review requested revision: " + revise
+	}
+	state.update(func(r *domain.AutoModeRun) {
+		r.Phase = domain.AutoPhaseRepairing
+		r.ActiveRole = "coder"
+		r.RepairAttempts++
+	})
+	repairID, err := o.SubmitTask(domain.Task{
+		ProjectPath:         req.ProjectPath,
+		Instruction:         "Apply final advisor review feedback:\n" + revise,
+		Role:                "coder",
+		Agentic:             true,
+		MaxAgentTurns:       req.MaxAgentTurns,
+		VerificationCommand: verifyCmd,
+		Tags:                []string{"auto-mode", "review-fix"},
+	})
+	if err != nil {
+		return fmt.Sprintf("automode: submit review-fix task: %v", err)
+	}
+	state.update(func(r *domain.AutoModeRun) { r.TaskIDs = append(r.TaskIDs, repairID) })
+	_, _, stopped := o.autoWaitTasks(ctx, state, state.snapshot().TaskIDs)
+	if stopped {
+		return "stopped"
+	}
+	return ""
 }
 
 // autoDigestLearnings feeds settled tasks into the project brain for continuous memory.

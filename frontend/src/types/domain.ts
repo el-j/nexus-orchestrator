@@ -355,6 +355,7 @@ export type AutoPhase =
   | 'executing'
   | 'verifying'
   | 'repairing'
+  | 'reviewing'
   | 'learning'
   | 'completed'
   | 'failed'
@@ -376,6 +377,7 @@ export interface AutoModeRun {
   projectPath: string;
   goal?: string;
   phase: AutoPhase;
+  activeRole?: string;
   providerName?: string;
   modelId?: string;
   taskIds: string[];

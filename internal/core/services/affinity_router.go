@@ -67,10 +67,10 @@ var lowComplexityKeywords = []string{
 // EstimateTaskComplexity determines the reasoning tier required for a task.
 func EstimateTaskComplexity(task domain.Task) TaskComplexity {
 	role := strings.ToLower(task.Role)
-	if role == "architect" || role == "techlead" || task.Command == domain.CommandPlan {
+	if role == "architect" || role == "techlead" || role == "advisor" || role == "reviewer" || task.Command == domain.CommandPlan {
 		return ComplexityHigh
 	}
-	if role == "linter" {
+	if role == "linter" || role == "scout" || role == "auditor" {
 		return ComplexityLow
 	}
 
