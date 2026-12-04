@@ -155,6 +155,7 @@ func TestBlackboxHTTPDraftPromoteCancel_NoProvider(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("expected 201 from draft create, got %d: %s", resp.StatusCode, string(body))
 	}
+
 	var created map[string]string
 	if err := json.Unmarshal(body, &created); err != nil {
 		t.Fatalf("decode create draft response: %v", err)
@@ -286,5 +287,53 @@ func TestBlackboxMCPCreateDraftAndReadBacklog(t *testing.T) {
 	}
 	if len(howtoPayload.Content) == 0 || howtoPayload.Content[0].Text == "" {
 		t.Fatal("expected non-empty howto_brief content")
+	}
+}
+
+func TestBlackboxHTTPIdempotencyKeyLookup(t *testing.T) {
+	stack := newBlackboxStack(t)
+	client := stack.httpSrv.Client()
+	key := "e2e-submit-42"
+	payload := map[string]any{
+		"projectPath": t.TempDir(),
+		"instruction": "idempotency lookup e2e",
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, stack.httpSrv.URL+"/api/tasks", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", key)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct {
+		TaskID string `json:"task_id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
+		resp.Body.Close()
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated || created.TaskID == "" {
+		t.Fatalf("submit: status=%d task_id=%q", resp.StatusCode, created.TaskID)
+	}
+
+	// GET /api/tasks/by-key/{key} recovers the submitted task after an uncertain response.
+	resp, bodyBytes := httpJSON(t, client, http.MethodGet, stack.httpSrv.URL+"/api/tasks/by-key/"+key, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("lookup: status=%d body=%s", resp.StatusCode, bodyBytes)
+	}
+	var found domain.Task
+	if err := json.Unmarshal(bodyBytes, &found); err != nil {
+		t.Fatal(err)
+	}
+	if found.ID != created.TaskID {
+		t.Fatalf("lookup task ID %q, want %q", found.ID, created.TaskID)
 	}
 }

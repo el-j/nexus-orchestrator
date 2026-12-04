@@ -30,6 +30,7 @@ func (s *Server) routeTasks(r chi.Router) {
 	r.Post("/api/tasks", s.handleCreateTask)
 	r.Get("/api/tasks", s.handleListTasks)
 	r.Get("/api/tasks/all", s.handleGetAllTasks)
+	r.Get("/api/tasks/by-key/{key}", s.handleGetTaskByIdempotencyKey)
 	r.Post("/api/tasks/draft", s.handleCreateDraft)
 	r.Get("/api/tasks/backlog", s.handleGetBacklog)
 	r.Get("/api/tasks/{id}/output", s.handleGetTaskOutput)

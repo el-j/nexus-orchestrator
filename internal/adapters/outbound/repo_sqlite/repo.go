@@ -49,7 +49,12 @@ func New(dbPath string) (*Repository, error) {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Repository{db: db}, nil
+	repo := &Repository{db: db}
+	if err := repo.CleanupExpiredIdempotency(context.Background(), time.Now()); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite: cleanup expired idempotency keys: %w", err)
+	}
+	return repo, nil
 }
 
 const taskColumns = `id, project_path, target_file, instruction, context_files, status, created_at, updated_at, logs, model_id, provider_hint, command, provider_name, priority, tags, retry_count, ai_session_id, verification_command, max_correction_turns, verification_output, role, agentic, max_agent_turns, wait_until, depends_on, capture_output`
