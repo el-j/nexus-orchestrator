@@ -49,6 +49,10 @@ func New(dbPath string) (*Repository, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := configureStatusEventRetention(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &Repository{db: db}, nil
 }
 

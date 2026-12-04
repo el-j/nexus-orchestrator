@@ -81,6 +81,7 @@ func (s *Server) routeSystem(r chi.Router) {
 	r.Get("/api/logs", s.handleGetLogs)
 	r.Get("/api/config", s.handleGetConfig)
 	r.Put("/api/config", s.handlePutConfig)
+	r.Get("/api/events/latest", s.handleLatestEventID)
 	r.Get("/api/events", s.handleEvents)
 
 	r.Get("/api/usage", s.handleUsage)

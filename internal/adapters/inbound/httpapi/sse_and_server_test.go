@@ -64,8 +64,8 @@ func TestSSEStreamsTaskSessionActivityAndLogEvents(t *testing.T) {
 	br := bufio.NewReader(resp.Body)
 	readUntil(t, br, `"type":"connected"`)
 
-	hub.Broadcast(ports.TaskEvent{Type: ports.EventTaskQueued, TaskID: "t1", Status: domain.StatusQueued})
-	if got := readUntil(t, br, "t1"); !strings.Contains(got, "task.queued") {
+	hub.Broadcast(ports.TaskEvent{ID: 12, Type: ports.EventTaskQueued, TaskID: "t1", Status: domain.StatusQueued})
+	if got := readUntil(t, br, `"id":12`); !strings.Contains(got, "id: 12\ndata:") || !strings.Contains(got, "task.queued") {
 		t.Errorf("task event: %q", got)
 	}
 	hub.BroadcastAISessionEvent(domain.AISessionEvent{Type: "ai_session_changed", AISessionID: "s9"})

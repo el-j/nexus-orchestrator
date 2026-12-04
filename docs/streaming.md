@@ -15,6 +15,27 @@ A restart is sent before **every** attempt: the first try, a retry, the next pro
 fallback chain after a failure, and each turn of an agentic task. So a client needs only one rule:
 on `task.restart` clear the buffer, on `task.chunk` append `text`.
 
+## Replaying task statuses
+
+Task status transitions have an increasing numeric SSE `id:` and JSON `id`. To start at the
+current position, get `{"id": N}` from `GET /api/events/latest`, then subscribe with
+`GET /api/events?since=N`. On reconnect, send the last processed ID as `Last-Event-ID`;
+the header takes precedence over `since`. Cursors must be non-negative integers. Both
+endpoints use the existing API authentication and origin policy.
+
+Replay returns retained status transitions after the cursor in ID order, then follows live
+events. Delivery is at least once: save the last processed ID and deduplicate by ID. If the
+cursor is older than retained history, a named `replay-gap` event reports `since`, `oldestId`
+and `latestId`; reconcile affected tasks using `GET /api/tasks/{id}` rather than assuming
+the replay is complete. `oldestId` is zero when no events remain. The high-water mark
+survives a restart, including when all retained events have expired.
+
+Retention defaults to 10,000 status events or 24 hours, whichever limit is reached first.
+Set `NEXUS_EVENT_REPLAY_MAX_EVENTS` to a positive integer and
+`NEXUS_EVENT_REPLAY_MAX_AGE` to a Go duration of at least `1ms`, such as `24h`, to configure it.
+Without a cursor the stream remains a live feed. `task.chunk` and `task.restart` are never
+replayed and have no replayable ID.
+
 ## Where you see it
 
 - **VS Code**: the `Nexus Live Output` channel (command `Nexus: Show Live Task Output`) prints each

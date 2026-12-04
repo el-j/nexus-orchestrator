@@ -64,6 +64,25 @@ func (o *OrchestratorService) emit(taskID string, status domain.TaskStatus) {
 	}
 }
 
+// ReplayTaskEvents exposes the repository's durable status-event window to
+// inbound adapters without coupling the core service to SQLite.
+func (o *OrchestratorService) ReplayTaskEvents(ctx context.Context, since int64) (ports.TaskEventReplay, error) {
+	source, ok := o.repo.(ports.TaskEventReplaySource)
+	if !ok {
+		return ports.TaskEventReplay{}, fmt.Errorf("orchestrator: replay task events: durable event replay unavailable")
+	}
+	return source.ReplayTaskEvents(ctx, since)
+}
+
+// LatestTaskEventID returns the durable task status-event sequence high-water mark.
+func (o *OrchestratorService) LatestTaskEventID(ctx context.Context) (int64, error) {
+	source, ok := o.repo.(ports.TaskEventReplaySource)
+	if !ok {
+		return 0, fmt.Errorf("orchestrator: latest task event ID: durable event replay unavailable")
+	}
+	return source.LatestTaskEventID(ctx)
+}
+
 // failBlockedDependents marks any QUEUED task that depends on failedID as FAILED so dependency
 // chains never deadlock when an upstream task fails or is cancelled.
 func (o *OrchestratorService) failBlockedDependents(failedID string, depStatus domain.TaskStatus) {

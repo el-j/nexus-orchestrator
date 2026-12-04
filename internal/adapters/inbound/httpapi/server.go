@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,7 @@ type Server struct {
 	hub         *Hub
 	logHub      *LogHub
 	activitySvc activityQuerier
+	eventReplay ports.TaskEventReplaySource
 	brain       ports.BrainService
 	guard       *httpguard.Policy
 	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
@@ -40,7 +42,18 @@ type Server struct {
 
 // NewServer constructs a Server. hub may be nil to disable SSE.
 func NewServer(orch ports.Orchestrator, brain ports.BrainService, hub *Hub) *Server {
-	return &Server{orch: orch, brain: brain, hub: hub}
+	s := &Server{orch: orch, brain: brain, hub: hub}
+	if source, ok := orch.(ports.TaskEventReplaySource); ok {
+		s.eventReplay = source
+	}
+	return s
+}
+
+// WithEventReplaySource configures durable task-status replay independently of
+// the live broadcast hub.
+func (s *Server) WithEventReplaySource(source ports.TaskEventReplaySource) *Server {
+	s.eventReplay = source
+	return s
 }
 
 // WithGuard sets the Origin/Host policy applied to every request. Without it
@@ -358,9 +371,45 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "streaming not supported", http.StatusInternalServerError)
 		return
 	}
-
+	cursor, hasCursor, err := eventCursor(r)
+	if err != nil {
+		writeJSONError(w, "invalid event cursor", http.StatusBadRequest)
+		return
+	}
+	var replay ports.TaskEventReplay
+	eventBaselineAvailable := false
+	if hasCursor {
+		if s.eventReplay == nil {
+			writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
+			return
+		}
+	} else if s.eventReplay != nil {
+		// Capture the high-water mark before subscribing: without an explicit
+		// cursor, events that predate the connection remain intentionally absent.
+		cursor, err = s.eventReplay.LatestTaskEventID(r.Context())
+		if err != nil {
+			// Preserve the legacy live stream if the optional replay store is
+			// temporarily unavailable.
+			cursor = 0
+		} else {
+			eventBaselineAvailable = true
+		}
+	}
 	taskCh := s.hub.Subscribe()
 	defer s.hub.Unsubscribe(taskCh)
+	if hasCursor {
+		// Subscribe before reading the durable window so transitions racing the
+		// query appear in replay, the live channel, or both.
+		replay, err = s.eventReplay.ReplayTaskEvents(r.Context(), cursor)
+		if err != nil {
+			writeJSONError(w, "could not read task event replay", http.StatusInternalServerError)
+			return
+		}
+	} else if eventBaselineAvailable {
+		// Close the latest-ID/subscribe race while keeping the legacy contract:
+		// only events after the starting high-water mark are sent.
+		replay, _ = s.eventReplay.ReplayTaskEvents(r.Context(), cursor)
+	}
 
 	var logCh chan domain.LogEntry
 	if s.logHub != nil {
@@ -375,12 +424,69 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "data: {\"type\":\"connected\"}\n\n")
 	flusher.Flush()
 
+	lastID := cursor
+	deliverReplay := func(batch ports.TaskEventReplay) bool {
+		if batch.Gap {
+			writeReplayGap(w, lastID, batch, flusher)
+			if batch.OldestID > 0 {
+				lastID = batch.OldestID - 1
+			} else {
+				lastID = batch.LatestID
+			}
+		}
+		for _, event := range batch.Events {
+			if event.ID <= lastID {
+				continue
+			}
+			if _, err := w.Write(taskEventSSE(event)); err != nil {
+				return false
+			}
+			lastID = event.ID
+			flusher.Flush()
+		}
+		return true
+	}
+	if hasCursor || len(replay.Events) > 0 || replay.Gap {
+		if !deliverReplay(replay) {
+			return
+		}
+	}
+
+	// Hub notifications are deliberately lossy. Cursor subscribers periodically
+	// catch up even when the last notification was dropped by a full queue.
+	var tick <-chan time.Time
+	if hasCursor {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		tick = ticker.C
+	}
 	for {
 		select {
+		case <-tick:
+			batch, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
+			if replayErr != nil || !deliverReplay(batch) {
+				return
+			}
 		case msg, ok := <-taskCh:
 			if !ok {
 				return
 			}
+			if eventReplayableStatus(msg) && s.eventReplay != nil && (hasCursor || eventBaselineAvailable) {
+				newEvents, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
+				if replayErr != nil || !deliverReplay(newEvents) {
+					return
+				}
+				continue
+			}
+			if hasCursor {
+				if eventID := sseEventID(msg); eventID > 0 {
+					if eventID <= lastID {
+						continue
+					}
+					lastID = eventID
+				}
+			}
+
 			if _, err := w.Write(msg); err != nil {
 				return
 			}
@@ -399,4 +505,82 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// eventReplayableStatus reports whether a hub message is a persisted status transition.
+func eventReplayableStatus(message []byte) bool {
+	for _, line := range strings.Split(string(message), "\n") {
+		if strings.HasPrefix(line, "data: ") {
+			var event ports.TaskEvent
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event); err != nil {
+				return false
+			}
+			return isReplayableStatusType(event.Type)
+		}
+	}
+	return false
+}
+
+// writeReplayGap tells clients the requested cursor predates the retained event range.
+func writeReplayGap(w http.ResponseWriter, cursor int64, replay ports.TaskEventReplay, flusher http.Flusher) {
+	gap, _ := json.Marshal(struct {
+		Type     string `json:"type"`
+		Since    int64  `json:"since"`
+		OldestID int64  `json:"oldestId"`
+		LatestID int64  `json:"latestId"`
+	}{"replay-gap", cursor, replay.OldestID, replay.LatestID})
+	fmt.Fprintf(w, "event: replay-gap\ndata: %s\n\n", gap)
+	flusher.Flush()
+}
+
+// eventCursor parses Last-Event-ID or the additive ?since cursor.
+func eventCursor(r *http.Request) (int64, bool, error) {
+	raw, present := r.URL.Query()["since"]
+	value := ""
+	hasCursor := false
+	if header := strings.TrimSpace(r.Header.Get("Last-Event-ID")); header != "" {
+		value, hasCursor = header, true
+	} else if present {
+		if len(raw) != 1 {
+			return 0, true, fmt.Errorf("httpapi: multiple since cursors")
+		}
+		value, hasCursor = raw[0], true
+	}
+	if !hasCursor {
+		return 0, false, nil
+	}
+	cursor, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || cursor < 0 {
+		return 0, true, fmt.Errorf("httpapi: invalid event cursor")
+	}
+	return cursor, true, nil
+}
+
+// sseEventID reads a numeric SSE id field from a queued message.
+func sseEventID(message []byte) int64 {
+	line, _, ok := strings.Cut(string(message), "\n")
+	if !ok || !strings.HasPrefix(line, "id: ") {
+		return 0
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(line, "id: "), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+
+// handleLatestEventID returns the durable task status-event sequence high-water mark.
+func (s *Server) handleLatestEventID(w http.ResponseWriter, r *http.Request) {
+	if s.eventReplay == nil {
+		writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
+		return
+	}
+	id, err := s.eventReplay.LatestTaskEventID(r.Context())
+	if err != nil {
+		writeJSONError(w, "could not read latest task event ID", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		ID int64 `json:"id"`
+	}{ID: id})
 }

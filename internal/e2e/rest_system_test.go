@@ -60,6 +60,13 @@ func TestDaemonDescribesItselfInTheBeaconAndTheHowTo(t *testing.T) {
 	d := startDaemon(t, nil, daemonOpts{})
 	d.waitHealthy()
 
+	var eventCursor struct {
+		ID int64 `json:"id"`
+	}
+	if code := d.do(http.MethodGet, "/api/events/latest", nil, &eventCursor); code != http.StatusOK || eventCursor.ID < 0 {
+		t.Errorf("GET /api/events/latest: HTTP %d, cursor %d", code, eventCursor.ID)
+	}
+
 	var beacon struct {
 		API struct {
 			BaseURL string `json:"base_url"`
