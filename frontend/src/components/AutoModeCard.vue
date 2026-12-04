@@ -115,8 +115,13 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 
+const emit = defineEmits<{
+  'update:latestRun': [run: AutoModeRun | null];
+}>();
+
 const TERMINAL = new Set<AutoPhase>(['completed', 'failed', 'stopped']);
 const latestRun = computed(() => runs.value[0] ?? null);
+watch(latestRun, (r) => emit('update:latestRun', r), { immediate: true });
 const activeRun = computed(() => runs.value.find((r) => !TERMINAL.has(r.phase)) ?? null);
 const selectionLabel = computed(() => {
   const run = activeRun.value ?? latestRun.value;

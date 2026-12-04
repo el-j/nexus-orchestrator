@@ -233,6 +233,13 @@ describe('ProjectActivityView', () => {
     expect(w.text()).toContain('work/proj');
   });
 
+  it('opens a project workspace in Mission Control when clicking Open workspace', async () => {
+    respond([act({ projectPath: '/work/proj' })]);
+    const w = await mountView();
+    await w.get('[data-testid=open-project-workspace]').trigger('click');
+    expect(h.push).toHaveBeenCalledWith('/');
+  });
+
   it('starts no polling when unmounted before the first load finishes', async () => {
     respond([act()]);
     const w = mount(ProjectActivityView);
