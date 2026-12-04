@@ -137,12 +137,28 @@ describe('ProjectWorkflowPanel', () => {
     await w.find('[data-testid="workflow-select-scout"]').setValue('');
     await flushPromises();
     expect(h.setPolicy).toHaveBeenLastCalledWith('/work/demo', { verify: 'go test ./...' });
+
+    // Auto-Configure 4-Tier assigns local/cheap -> scout, sonnet -> builder, and saves
+    await w.find('[data-testid="workflow-auto-configure"]').trigger('click');
+    await flushPromises();
+    expect(w.find('[data-testid="workflow-status-note"]').text()).toBe('Saved');
+
+    // Auto-Configure with cloud-only haiku + opus (covers non-local cheap & opus frontier branches)
+    const origProviders = h.providers.value;
+    h.providers.value = [
+      { name: 'HaikuProv', active: true, activeModel: 'claude-haiku-5.5', baseURL: '' },
+      { name: 'OpusProv', active: true, activeModel: 'claude-opus-5.5', baseURL: '' },
+    ];
+    await nextTick();
+    await w.find('[data-testid="workflow-auto-configure"]').trigger('click');
+    await flushPromises();
+    h.providers.value = origProviders;
     w.unmount();
   });
 
   it('reflects live pipeline phases (executing, completed, failed, stopped) and surfaces errors cleanly', async () => {
     h.project.value = '/work/demo';
-    h.listAutoModeRuns.mockResolvedValueOnce([
+    h.listAutoModeRuns.mockResolvedValue([
       {
         id: 'r1',
         projectPath: '/work/demo',

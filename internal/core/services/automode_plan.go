@@ -52,13 +52,20 @@ func (o *OrchestratorService) autoPlanTasks(ctx context.Context, state *autoRunS
 			stepVerify = verifyCmd
 		}
 		role := strings.TrimSpace(st.Role)
-		if role == "" {
+		if req.Playbook == domain.PlaybookInvestigate {
+			role = "scout"
+			stepVerify = ""
+		} else if role == "" {
 			role = "coder"
+		}
+		instr := strings.TrimSpace(st.Instruction)
+		if guide := playbookPromptGuidance(req.Playbook); guide != "" {
+			instr = guide + "\n\n" + instr
 		}
 		id, err := o.SubmitTask(domain.Task{
 			ProjectPath:         req.ProjectPath,
 			TargetFile:          strings.TrimSpace(st.TargetFile),
-			Instruction:         strings.TrimSpace(st.Instruction),
+			Instruction:         instr,
 			Role:                role,
 			Agentic:             true,
 			MaxAgentTurns:       req.MaxAgentTurns,
@@ -95,6 +102,11 @@ func (o *OrchestratorService) decomposeGoal(ctx context.Context, state *autoRunS
 	prompt.WriteString("Decompose the following project goal into at most ")
 	fmt.Fprintf(&prompt, "%d small, dependency-ordered engineering tasks.\n", req.MaxTasks)
 	prompt.WriteString("Reply ONLY with a JSON array of objects: [{\"instruction\":\"...\",\"targetFile\":\"...\",\"role\":\"coder|tester|architect\",\"verifyCommand\":\"...\",\"dependsOn\":[0]}].\n")
+	if guide := playbookPromptGuidance(req.Playbook); guide != "" {
+		prompt.WriteString("\n")
+		prompt.WriteString(guide)
+		prompt.WriteString("\n")
+	}
 	if ragContext != "" {
 		prompt.WriteString("\nProject Context:\n")
 		prompt.WriteString(ragContext)

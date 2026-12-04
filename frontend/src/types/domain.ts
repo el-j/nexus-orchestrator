@@ -361,10 +361,15 @@ export type AutoPhase =
   | 'failed'
   | 'stopped';
 
+/** Engineering workflow playbook for Project Auto-Mode. */
+export type AutoPlaybook = 'feature' | 'bug-fix' | 'refactor' | 'investigate';
+
 /** Request payload to start Project Auto-Mode. */
 export interface AutoModeRequest {
   projectPath: string;
   goal?: string;
+  playbook?: AutoPlaybook;
+  reviewPanel?: boolean;
   verifyCommand?: string;
   maxTasks?: number;
   maxAgentTurns?: number;
@@ -376,6 +381,8 @@ export interface AutoModeRun {
   id: string;
   projectPath: string;
   goal?: string;
+  playbook?: AutoPlaybook;
+  reviewPanel?: boolean;
   phase: AutoPhase;
   activeRole?: string;
   providerName?: string;

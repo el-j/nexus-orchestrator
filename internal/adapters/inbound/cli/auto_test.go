@@ -149,4 +149,29 @@ func TestAutoCmd(t *testing.T) {
 	if err := cmdErr.Execute(); err == nil {
 		t.Fatal("expected JSON encode write error")
 	}
+
+	// nexus-runner verify --proof emits structured proof levels 4 (passed cmd), 3 (static), and 1 (failed).
+	proj := t.TempDir()
+	for _, tc := range []struct {
+		args      []string
+		wantLevel string
+		wantErr   bool
+	}{
+		{[]string{"verify", "--project", proj, "--cmd", "true", "--proof"}, `"proofLevel":4`, false},
+		{[]string{"verify", "--project", proj, "--proof"}, `"proofLevel":3`, false},
+		{[]string{"verify", "--project", proj, "--cmd", "false", "--proof"}, `"proofLevel":1`, true},
+	} {
+		var outBuf bytes.Buffer
+		rc := cli.NewRunnerStandaloneCmd(nil, proj)
+		rc.SetOut(&outBuf)
+		rc.SetErr(&outBuf)
+		rc.SetArgs(tc.args)
+		err := rc.Execute()
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("%v: err=%v wantErr=%v out=%s", tc.args, err, tc.wantErr, outBuf.String())
+		}
+		if !strings.Contains(outBuf.String(), tc.wantLevel) {
+			t.Fatalf("%v: expected %s in %s", tc.args, tc.wantLevel, outBuf.String())
+		}
+	}
 }

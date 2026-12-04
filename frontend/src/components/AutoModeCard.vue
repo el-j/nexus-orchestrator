@@ -48,14 +48,36 @@
 
     <template v-else>
       <div v-if="!activeRun" class="flex items-center gap-2 flex-wrap">
+        <select
+          v-model="playbook"
+          data-testid="automode-playbook-select"
+          class="px-2 py-1.5 text-xs text-slate-200 bg-[#0d0d16] border border-white/10 rounded-lg focus:outline-none focus:border-violet-500/50"
+        >
+          <option value="feature">Feature</option>
+          <option value="bug-fix">Bug Fix</option>
+          <option value="refactor">Refactor</option>
+          <option value="investigate">Investigate (read-only)</option>
+        </select>
         <input
           v-model="goalInput"
           data-testid="automode-goal-input"
           type="text"
           placeholder="Describe a goal (or leave blank to execute backlog)…"
-          class="flex-1 min-w-[200px] px-3 py-1.5 text-xs text-white bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-violet-500/50 placeholder:text-slate-600"
+          class="flex-1 min-w-[180px] px-3 py-1.5 text-xs text-white bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-violet-500/50 placeholder:text-slate-600"
           @keydown.enter="handleStart"
         />
+        <label
+          class="flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer select-none"
+          title="Fan out final diff review to up to 3 distinct model families in parallel"
+        >
+          <input
+            v-model="reviewPanel"
+            data-testid="automode-panel-checkbox"
+            type="checkbox"
+            class="accent-violet-500"
+          />
+          Review panel
+        </label>
         <button
           data-testid="automode-start-btn"
           :disabled="busy"
@@ -104,13 +126,15 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import type { AutoModeRun, AutoPhase } from '../types/domain';
+import type { AutoModeRun, AutoPhase, AutoPlaybook } from '../types/domain';
 import { startAutoMode, listAutoModeRuns, stopAutoMode } from '../types/wails';
 import { currentProject } from '../composables/useProjectState';
 import { baseName } from '../utils/path';
 
 const runs = ref<AutoModeRun[]>([]);
 const goalInput = ref('');
+const playbook = ref<AutoPlaybook>('feature');
+const reviewPanel = ref(false);
 const busy = ref(false);
 const error = ref<string | null>(null);
 let pollTimer: ReturnType<typeof setInterval> | undefined;
@@ -157,6 +181,8 @@ async function handleStart() {
     const started = await startAutoMode({
       projectPath: currentProject.value as string,
       goal: goalInput.value.trim() || undefined,
+      playbook: playbook.value,
+      reviewPanel: reviewPanel.value || undefined,
     });
     runs.value = [started, ...runs.value.filter((r) => r.id !== started.id)];
     goalInput.value = '';

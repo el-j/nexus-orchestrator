@@ -98,18 +98,22 @@ func (o *OrchestratorService) runRepoScout(ctx context.Context, task domain.Task
 	return strings.TrimSpace(reply)
 }
 
-// consultAdvisor implements Opus Moment #2: when the exact same verification error appears twice,
-// it asks the frontier advisor (role="advisor") for a concise root-cause diagnosis and fix plan
-// that the coding workhorse (Sonnet) then applies.
-func (o *OrchestratorService) consultAdvisor(ctx context.Context, task domain.Task, repeatedErr string, written []string) string {
+// consultAdvisor implements Opus Moment #2 ("Attack the Premise"): when the exact same
+// verification error appears twice, it asks the frontier advisor (role="advisor") to state and
+// challenge the shared assumption behind both failed attempts and provide a concrete fix strategy.
+func (o *OrchestratorService) consultAdvisor(ctx context.Context, task domain.Task, repeatedErr string, written []string, failedAttempts []string) string {
 	advisor := o.resolveRoleClient(ctx, task.ProjectPath, "advisor")
 	if advisor == nil {
 		return ""
 	}
 	o.appendTaskLog(task.ID, fmt.Sprintf("advisor [%s/%s] consulted after repeated verification error", advisor.ProviderName(), advisor.ActiveModel()))
+	attemptsBlock := ""
+	if len(failedAttempts) > 0 {
+		attemptsBlock = "\n\nPrevious failed attempts:\n- " + strings.Join(failedAttempts, "\n- ")
+	}
 	reply, err := advisor.Chat(ctx, []domain.Message{
-		{Role: domain.RoleSystem, Content: "You are a principal engineering advisor. Give a concise root-cause diagnosis and exact fix strategy in <= 150 words. Do not rewrite entire files."},
-		{Role: domain.RoleUser, Content: fmt.Sprintf("Task: %s\nFiles edited: %s\n\nRepeated failure output:\n%s", task.Instruction, strings.Join(written, ", "), truncateObservation(repeatedErr))},
+		{Role: domain.RoleSystem, Content: "You are a principal engineering advisor applying Attack the Premise. Two fixes failed the same check. In <= 150 words: (1) name the shared flawed premise both attempts assumed, (2) explain how to falsify it, and (3) give a concrete alternative fix strategy. Do not rewrite entire files."},
+		{Role: domain.RoleUser, Content: fmt.Sprintf("Task: %s\nFiles edited: %s%s\n\nRepeated failure output:\n%s", task.Instruction, strings.Join(written, ", "), attemptsBlock, truncateObservation(repeatedErr))},
 	})
 	if err != nil {
 		return ""
