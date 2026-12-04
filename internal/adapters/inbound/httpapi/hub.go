@@ -43,7 +43,11 @@ func (h *Hub) Unsubscribe(ch chan []byte) {
 
 // Broadcast sends event to all active subscribers. Slow clients are skipped
 // (non-blocking channel send) to prevent one slow browser from stalling others.
-func (h *Hub) Broadcast(event ports.TaskEvent) { h.broadcastJSON(event) }
+func (h *Hub) Broadcast(event ports.TaskEvent) {
+	if msg := taskEventSSE(event); msg != nil {
+		h.broadcastRaw(string(msg))
+	}
+}
 
 // BroadcastAISessionEvent sends an AI session lifecycle event to all active
 // subscribers. Slow clients are skipped to prevent blocking.
@@ -75,6 +79,37 @@ func (h *Hub) broadcastJSON(v any) {
 		return
 	}
 	h.broadcastRaw(fmt.Sprintf("data: %s\n\n", data))
+}
+
+// taskEventSSE formats a task event. Only persisted status events carry an SSE
+// id; chunks and restart markers are intentionally live-only and unnumbered.
+func taskEventSSE(event ports.TaskEvent) []byte {
+	replayable := event.ID > 0 && event.Type != ports.EventTaskChunk &&
+		event.Type != ports.EventTaskRestart && event.Type != ports.EventTaskUpdated
+	if !replayable {
+		event.ID = 0
+	}
+	data, err := json.Marshal(event)
+	if err != nil {
+		return nil
+	}
+	if replayable {
+		return []byte(fmt.Sprintf("id: %d\ndata: %s\n\n", event.ID, data))
+	}
+	return []byte(fmt.Sprintf("data: %s\n\n", data))
+}
+
+// isReplayableStatusType reports whether eventType represents a persisted task status transition.
+func isReplayableStatusType(eventType ports.EventType) bool {
+	switch eventType {
+	case ports.EventTaskQueued, ports.EventTaskProcessing, ports.EventTaskCompleted,
+		ports.EventTaskFailed, ports.EventTaskCancelled, ports.EventTaskTooLarge,
+		ports.EventTaskNoProvider, ports.EventTaskWaiting, ports.EventTaskDraft,
+		ports.EventTaskBacklog, ports.EventTaskStatus:
+		return true
+	default:
+		return false
+	}
 }
 
 // broadcastRaw fans a pre-encoded SSE message out to every subscriber without blocking.

@@ -8,9 +8,8 @@ import (
 	"nexus-orchestrator/internal/core/domain"
 )
 
-// When the database refuses every write after a task was claimed, the engine must
-// keep going: it logs, still announces the outcome to subscribers, and never
-// panics. The row stays PROCESSING (the next start's stale-task sweep recovers it).
+// When persistence fails after a claim, the engine logs the failure and must not
+// announce an outcome that was never committed. The row stays PROCESSING.
 func TestEngine_SurvivesPersistenceFailuresWhileSettlingATask(t *testing.T) {
 	pass := &mockCommandRunner{}
 	fail := &mockCommandRunner{runFunc: func(context.Context, string, string) (string, error) {
@@ -53,14 +52,10 @@ func TestEngine_SurvivesPersistenceFailuresWhileSettlingATask(t *testing.T) {
 			}
 			e.bcast.mu.Lock()
 			defer e.bcast.mu.Unlock()
-			var last domain.TaskStatus
 			for _, ev := range e.bcast.events {
-				if ev.TaskID == id {
-					last = ev.Status
+				if ev.TaskID == id && ev.Status == tc.want {
+					t.Errorf("announced uncommitted outcome %q", tc.want)
 				}
-			}
-			if last != tc.want {
-				t.Errorf("announced %q, want %q", last, tc.want)
 			}
 		})
 	}

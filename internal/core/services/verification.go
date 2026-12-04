@@ -72,10 +72,7 @@ func (o *OrchestratorService) failCapturedOutput(task domain.Task, err error) {
 		message = "captured task output is not valid UTF-8"
 	}
 	o.appendTaskLog(task.ID, message)
-	if statusErr := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); statusErr != nil {
-		log.Printf("orchestrator: mark task %s failed after output validation", task.ID)
-	}
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 }
 
 // failOutputWrite records that the generated code could not be written and fails the task.
@@ -84,10 +81,7 @@ func (o *OrchestratorService) failOutputWrite(task domain.Task, providerName str
 	if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, fmt.Sprintf("failed writing output via %s: %v", providerName, err)); err2 != nil {
 		log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 	}
-	if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-		log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-	}
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 }
 
 // markCompleted appends the entry to the task log, sets the status to completed and announces it.
@@ -113,10 +107,9 @@ func (o *OrchestratorService) markCompleted(task domain.Task, logEntry, logLine 
 		return true
 	}
 	o.appendTaskLog(task.ID, logEntry)
-	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCompleted); err != nil {
-		log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
+	if !o.updateStatusAndEmit(task.ID, domain.StatusCompleted) {
+		return false
 	}
-	o.emit(task.ID, domain.StatusCompleted)
 	log.Printf("orchestrator: %s", logLine)
 	return true
 }
@@ -124,10 +117,7 @@ func (o *OrchestratorService) markCompleted(task domain.Task, logEntry, logLine 
 // failOutputPersistence does not expose storage errors or generated content in task logs.
 func (o *OrchestratorService) failOutputPersistence(task domain.Task) {
 	o.appendTaskLog(task.ID, "failed to persist captured task output")
-	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
-		log.Printf("orchestrator: mark task %s failed after output persistence error", task.ID)
-	}
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 }
 
 // healer is the self-healing loop of one task whose verification failed: it asks a model for a corrected
@@ -167,8 +157,7 @@ func (h *healer) heal() string {
 		if o.fileWriter != nil && task.TargetFile != "" {
 			if err := o.fileWriter.WriteCodeToFile(task.ProjectPath, task.TargetFile, finalOutput); err != nil {
 				o.appendTaskLog(task.ID, fmt.Sprintf("failed writing corrected output via %s: %v", h.current.ProviderName(), err))
-				_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed)
-				o.emit(task.ID, domain.StatusFailed)
+				o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 				return h.latest
 			}
 		}
@@ -202,8 +191,7 @@ func (h *healer) heal() string {
 	log.Printf("orchestrator: task %s: %s", task.ID, logEntry)
 	_ = o.repo.Update(o.dbCtx(), task)
 	o.appendTaskLog(task.ID, logEntry)
-	_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed)
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 	return h.latest
 }
 

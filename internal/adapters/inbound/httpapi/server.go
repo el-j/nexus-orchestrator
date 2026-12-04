@@ -4,20 +4,17 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
-	"nexus-orchestrator/internal/adapters/inbound/webui"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
 
@@ -31,6 +28,7 @@ type Server struct {
 	hub         *Hub
 	logHub      *LogHub
 	activitySvc activityQuerier
+	eventReplay ports.TaskEventReplaySource
 	brain       ports.BrainService
 	guard       *httpguard.Policy
 	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
@@ -40,7 +38,18 @@ type Server struct {
 
 // NewServer constructs a Server. hub may be nil to disable SSE.
 func NewServer(orch ports.Orchestrator, brain ports.BrainService, hub *Hub) *Server {
-	return &Server{orch: orch, brain: brain, hub: hub}
+	s := &Server{orch: orch, brain: brain, hub: hub}
+	if source, ok := orch.(ports.TaskEventReplaySource); ok {
+		s.eventReplay = source
+	}
+	return s
+}
+
+// WithEventReplaySource configures durable task-status replay independently of
+// the live broadcast hub.
+func (s *Server) WithEventReplaySource(source ports.TaskEventReplaySource) *Server {
+	s.eventReplay = source
+	return s
 }
 
 // WithGuard sets the Origin/Host policy applied to every request. Without it
@@ -192,114 +201,6 @@ func (s *Server) Handler() http.Handler {
 	return r
 }
 
-// shutdownGrace is how long in-flight requests get to finish on shutdown before
-// the remaining connections are closed.
-const shutdownGrace = 2 * time.Second
-
-// StartServer starts the HTTP API on addr and blocks until ctx is cancelled.
-// An optional *LogHub may be passed as the final argument to capture log output via SSE.
-func StartServer(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, logHub ...*LogHub) error {
-	hub := NewHub()
-	// Wire broadcaster if orch exposes SetBroadcaster (avoids importing services).
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/"))
-	if len(logHub) > 0 && logHub[0] != nil {
-		s.WithLogHub(logHub[0])
-	}
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
-// runHTTP serves handler on addr until ctx is cancelled, then gives in-flight requests grace to
-// finish before closing the rest.
-func runHTTP(ctx context.Context, addr string, handler http.Handler, grace time.Duration) error {
-	// Cancelled when shutdown starts so long-lived /api/events streams end
-	// promptly (http.Server.Shutdown does not cancel request contexts itself).
-	baseCtx, cancelBase := context.WithCancel(context.Background())
-	defer cancelBase()
-	srv := &http.Server{
-		Addr:         addr,
-		BaseContext:  func(net.Listener) context.Context { return baseCtx },
-		Handler:      handler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 0, // no write timeout — required for long-lived SSE connections
-		IdleTimeout:  60 * time.Second,
-	}
-
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		<-ctx.Done()
-		cancelBase()
-		shutCtx, cancel := context.WithTimeout(context.Background(), grace)
-		defer cancel()
-		if err := srv.Shutdown(shutCtx); err != nil {
-			log.Printf("httpapi: shutdown grace period elapsed, closing remaining connections: %v", err)
-			_ = srv.Close()
-		}
-	}()
-
-	log.Printf("httpapi: listening on %s", addr)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err // the address could not be served; nothing is shutting down
-	}
-	<-drained // ListenAndServe returns as soon as Shutdown starts: wait until the in-flight requests are done
-	return nil
-}
-
-// activityBroadcasterSetter is satisfied by *services.ActivityService.
-// Defined as a local interface to avoid importing the services package from an inbound adapter.
-type activityBroadcasterSetter interface {
-	SetBroadcaster(ports.ActivityBroadcaster)
-}
-
-// StartServerFull is like StartServer but also wires an activity service for
-// the activity observatory endpoints and SSE broadcasting of activity events.
-func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, actSvc activityQuerier, logHub ...*LogHub) error {
-	extras := Extras{Activity: actSvc}
-	if len(logHub) > 0 {
-		extras.LogHub = logHub[0]
-	}
-	return StartServerWith(ctx, orch, brain, addr, extras)
-}
-
-// Extras are the optional collaborators of StartServerWith.
-type Extras struct {
-	Activity activityQuerier // activity timeline service; nil disables /api/activities
-	LogHub   *LogHub         // log capture for /api/logs; nil disables it
-	Gateway  http.Handler    // OpenAI-compatible gateway mounted under /v1; nil disables it
-	MCPAddr  string          // companion MCP server address, advertised by /.well-known/nexus.json
-}
-
-// StartServerWith starts the REST API with every optional collaborator in
-// Extras. It blocks until ctx is cancelled.
-func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, extras Extras) error {
-	actSvc, logHub := extras.Activity, extras.LogHub
-	hub := NewHub()
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	if actSvc != nil {
-		if abs, ok := actSvc.(activityBroadcasterSetter); ok {
-			abs.SetBroadcaster(hub)
-		}
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
-	if extras.Gateway != nil {
-		s.WithGateway(extras.Gateway)
-	}
-	if logHub != nil {
-		s.WithLogHub(logHub)
-	}
-	if actSvc != nil {
-		s.WithActivityService(actSvc)
-	}
-	// Start periodic background plan discovery scans.
-	StartPlanScanWorker(ctx, orch, 5*time.Minute)
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
 // writeJSONError sets Content-Type to application/json, writes the HTTP status
 // code, and encodes {"error":"<msg>"} as the response body.
 func writeJSONError(w http.ResponseWriter, msg string, code int) {
@@ -358,9 +259,38 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "streaming not supported", http.StatusInternalServerError)
 		return
 	}
-
+	cursor, hasCursor, err := eventCursor(r)
+	if err != nil {
+		writeJSONError(w, "invalid event cursor", http.StatusBadRequest)
+		return
+	}
+	var replay ports.TaskEventReplay
+	if hasCursor {
+		if s.eventReplay == nil {
+			writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
+			return
+		}
+	} else if s.eventReplay != nil {
+		// Capture the high-water mark before subscribing: without an explicit
+		// cursor, events that predate the connection remain intentionally absent.
+		cursor, err = s.eventReplay.LatestTaskEventID(r.Context())
+		if err != nil {
+			log.Printf("httpapi: establish task event cursor: %v", err)
+			writeJSONError(w, "could not read latest task event ID", http.StatusServiceUnavailable)
+			return
+		}
+	}
 	taskCh := s.hub.Subscribe()
 	defer s.hub.Unsubscribe(taskCh)
+	if s.eventReplay != nil {
+		// Subscribe before draining so transitions racing the initial high-water
+		// mark or replay query appear in the journal, the live channel, or both.
+		replay, err = s.eventReplay.ReplayTaskEvents(r.Context(), cursor)
+		if err != nil {
+			writeJSONError(w, "could not read task event replay", http.StatusInternalServerError)
+			return
+		}
+	}
 
 	var logCh chan domain.LogEntry
 	if s.logHub != nil {
@@ -375,12 +305,92 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "data: {\"type\":\"connected\"}\n\n")
 	flusher.Flush()
 
+	lastID := cursor
+	deliverReplay := func(batch ports.TaskEventReplay) bool {
+		if batch.Gap {
+			writeReplayGap(w, lastID, batch, flusher)
+			if batch.OldestID > lastID+1 {
+				lastID = batch.OldestID - 1
+			} else if batch.OldestID == 0 {
+				lastID = batch.LatestID
+			}
+		}
+		for _, event := range batch.Events {
+			if event.ID <= lastID {
+				continue
+			}
+			if _, err := w.Write(taskEventSSE(event)); err != nil {
+				return false
+			}
+			lastID = event.ID
+			flusher.Flush()
+		}
+		// Once the gap has been reported and all retained events delivered, a
+		// pruned tail must not cause the same gap on every subsequent poll.
+		if batch.Gap && batch.LatestID > lastID {
+			lastID = batch.LatestID
+		}
+		return true
+	}
+	if hasCursor || len(replay.Events) > 0 || replay.Gap {
+		if !deliverReplay(replay) {
+			return
+		}
+	}
+
+	// Hub notifications are deliberately lossy. Durable subscribers periodically
+	// catch up even when the last notification was dropped by a full queue.
+	var tick <-chan time.Time
+	if s.eventReplay != nil {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		tick = ticker.C
+	}
 	for {
 		select {
+		case <-tick:
+			batch, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
+			if replayErr != nil {
+				log.Printf("httpapi: poll task status events: %v", replayErr)
+				return
+			}
+			if !deliverReplay(batch) {
+				return
+			}
 		case msg, ok := <-taskCh:
 			if !ok {
 				return
 			}
+			if event, status := eventStatus(msg); status && s.eventReplay != nil {
+				newEvents, replayErr := s.eventReplay.ReplayTaskEvents(r.Context(), lastID)
+				if replayErr != nil {
+					log.Printf("httpapi: read task status events: %v", replayErr)
+					return
+				}
+				matched := false
+				for _, stored := range newEvents.Events {
+					if stored.TaskID == event.TaskID && stored.Status == event.Status && stored.Type == event.Type {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					log.Printf("httpapi: ignored status wakeup for task %s (%s): no new committed transition (possibly already delivered or before subscription)", event.TaskID, event.Status)
+				}
+				if !deliverReplay(newEvents) {
+					return
+				}
+				continue
+			}
+			if hasCursor {
+				if eventID := sseEventID(msg); eventID > 0 {
+					if eventID <= lastID {
+						continue
+					}
+					lastID = eventID
+				}
+			}
+
 			if _, err := w.Write(msg); err != nil {
 				return
 			}
@@ -399,4 +409,82 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// eventStatus extracts a task status notification from a hub message.
+func eventStatus(message []byte) (ports.TaskEvent, bool) {
+	for _, line := range strings.Split(string(message), "\n") {
+		if strings.HasPrefix(line, "data: ") {
+			var event ports.TaskEvent
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event); err != nil {
+				return ports.TaskEvent{}, false
+			}
+			return event, isReplayableStatusType(event.Type)
+		}
+	}
+	return ports.TaskEvent{}, false
+}
+
+// writeReplayGap tells clients the requested cursor predates the retained event range.
+func writeReplayGap(w http.ResponseWriter, cursor int64, replay ports.TaskEventReplay, flusher http.Flusher) {
+	gap, _ := json.Marshal(struct {
+		Type     string `json:"type"`
+		Since    int64  `json:"since"`
+		OldestID int64  `json:"oldestId"`
+		LatestID int64  `json:"latestId"`
+	}{"replay-gap", cursor, replay.OldestID, replay.LatestID})
+	fmt.Fprintf(w, "event: replay-gap\ndata: %s\n\n", gap)
+	flusher.Flush()
+}
+
+// eventCursor parses Last-Event-ID or the additive ?since cursor.
+func eventCursor(r *http.Request) (int64, bool, error) {
+	raw, present := r.URL.Query()["since"]
+	value := ""
+	hasCursor := false
+	if header := strings.TrimSpace(r.Header.Get("Last-Event-ID")); header != "" {
+		value, hasCursor = header, true
+	} else if present {
+		if len(raw) != 1 {
+			return 0, true, fmt.Errorf("httpapi: multiple since cursors")
+		}
+		value, hasCursor = raw[0], true
+	}
+	if !hasCursor {
+		return 0, false, nil
+	}
+	cursor, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || cursor < 0 {
+		return 0, true, fmt.Errorf("httpapi: invalid event cursor")
+	}
+	return cursor, true, nil
+}
+
+// sseEventID reads a numeric SSE id field from a queued message.
+func sseEventID(message []byte) int64 {
+	line, _, ok := strings.Cut(string(message), "\n")
+	if !ok || !strings.HasPrefix(line, "id: ") {
+		return 0
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(line, "id: "), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+
+// handleLatestEventID returns the durable task status-event sequence high-water mark.
+func (s *Server) handleLatestEventID(w http.ResponseWriter, r *http.Request) {
+	if s.eventReplay == nil {
+		writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
+		return
+	}
+	id, err := s.eventReplay.LatestTaskEventID(r.Context())
+	if err != nil {
+		writeJSONError(w, "could not read latest task event ID", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		ID int64 `json:"id"`
+	}{ID: id})
 }

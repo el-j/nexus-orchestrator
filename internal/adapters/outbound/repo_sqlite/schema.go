@@ -73,6 +73,68 @@ var schemaBase = []schemaStep{
 
 // schemaMore creates the tables that were added later; the knowledge tables are in knowledge_repo.go.
 var schemaMore = []schemaStep{
+	{"task status event replay", `
+		CREATE TABLE IF NOT EXISTS task_status_events (
+			id         INTEGER PRIMARY KEY AUTOINCREMENT,
+			task_id    TEXT    NOT NULL,
+			status     TEXT    NOT NULL,
+			created_at INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_task_status_events_created_at ON task_status_events(created_at);
+		CREATE TABLE IF NOT EXISTS task_status_event_config (
+			id              INTEGER PRIMARY KEY CHECK(id = 1),
+			max_events      INTEGER NOT NULL,
+			retention_millis INTEGER NOT NULL
+		);
+		INSERT OR IGNORE INTO task_status_event_config (id, max_events, retention_millis) VALUES (1, 10000, 86400000);
+		CREATE TRIGGER IF NOT EXISTS task_status_events_after_insert
+		AFTER INSERT ON tasks
+		BEGIN
+			INSERT INTO task_status_events (task_id, status, created_at)
+			VALUES (NEW.id, NEW.status, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER));
+			DELETE FROM task_status_events WHERE created_at <
+				CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) -
+				(SELECT retention_millis FROM task_status_event_config WHERE id = 1);
+			DELETE FROM task_status_events WHERE id NOT IN (
+				SELECT id FROM task_status_events ORDER BY id DESC
+				LIMIT (SELECT max_events FROM task_status_event_config WHERE id = 1)
+			);
+		END;
+		CREATE TRIGGER IF NOT EXISTS task_status_events_after_status_update
+		AFTER UPDATE OF status ON tasks
+		WHEN OLD.status IS NOT NEW.status
+		BEGIN
+			INSERT INTO task_status_events (task_id, status, created_at)
+			VALUES (NEW.id, NEW.status, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER));
+			DELETE FROM task_status_events WHERE created_at <
+				CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) -
+				(SELECT retention_millis FROM task_status_event_config WHERE id = 1);
+			DELETE FROM task_status_events WHERE id NOT IN (
+				SELECT id FROM task_status_events ORDER BY id DESC
+				LIMIT (SELECT max_events FROM task_status_event_config WHERE id = 1)
+			);
+		END;
+	`},
+	{"task status event pruning watermark", `
+		BEGIN IMMEDIATE;
+		CREATE TABLE IF NOT EXISTS task_status_event_pruning (
+			id INTEGER PRIMARY KEY CHECK(id = 1),
+			last_pruned_id INTEGER NOT NULL
+		);
+		INSERT OR IGNORE INTO task_status_event_pruning (id, last_pruned_id)
+		SELECT 1, CASE
+			WHEN COUNT(*) = 0 THEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), 0)
+			WHEN COUNT(*) < MAX(id) - MIN(id) + 1 THEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), MAX(id))
+			ELSE MIN(id) - 1
+		END FROM task_status_events;
+		CREATE TRIGGER IF NOT EXISTS task_status_event_after_delete
+		AFTER DELETE ON task_status_events
+		BEGIN
+			UPDATE task_status_event_pruning
+			SET last_pruned_id = MAX(last_pruned_id, OLD.id) WHERE id = 1;
+		END;
+		COMMIT;
+	`},
 	{"task idempotency", `
 		CREATE TABLE IF NOT EXISTS task_idempotency (
 			key             TEXT    PRIMARY KEY,

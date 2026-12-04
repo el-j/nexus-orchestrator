@@ -468,11 +468,21 @@ List available models from a specific provider.
 
 ```
 GET /api/events
+GET /api/events/latest
 ```
 
-Server-Sent Events stream for real-time updates. Every frame is a plain `data:` line carrying a JSON object
-whose `type` field says what happened (there is no SSE `event:` field, except for `log` frames, see below).
+Server-Sent Events stream for real-time updates. Frames carry a JSON object whose `type` field says what
+happened. Status frames also carry a numeric SSE `id:` and JSON `id`; `log` and `replay-gap` use named
+SSE events.
 The first frame is `{"type":"connected"}`.
+
+`GET /api/events/latest` returns `{"id": N}` (zero before the first status event).
+Use `?since=N` or `Last-Event-ID: N` to replay retained status notifications after N, in order,
+before following live events; the header takes precedence. Invalid cursors return 400.
+Successful metadata edits retain the existing status-type notification and receive a replay ID.
+An `event: replay-gap` means history was discarded; reconcile via `GET /api/tasks/{id}`.
+The bounded retention, delivery guarantees and configuration are described in
+[streaming.md](streaming.md#replaying-task-statuses).
 
 **Task events** (`{"type": "...", "taskId": "...", "status": "..."}`):
 
@@ -490,7 +500,8 @@ The first frame is `{"type":"connected"}`.
 | `task.restart`     | The attempt starts over (a fallback or a correction): clear the buffer |
 | `task.draft`       | A draft was created                                                    |
 | `task.backlog`     | A task was moved to the backlog                                        |
-| `task.updated`     | A task's fields were edited                                            |
+| `task.updated`     | Non-status update notification (when used; not replayed)             |
+| `task.status`      | A foreign database writer stored an unrecognized status value          |
 
 **Other events:**
 
@@ -511,11 +522,12 @@ data: {"timestamp":"2026-01-01T12:00:00Z","level":"info","source":"httpapi","mes
 **Frame format:**
 
 ```
-data: {"type":"task.completed","taskId":"abc-123","status":"COMPLETED"}
+id: 42
+data: {"id":42,"type":"task.completed","taskId":"abc-123","status":"COMPLETED"}
 ```
 
-Slow clients are skipped rather than blocking the daemon, so a client that reconnects should re-read the
-state it cares about (for example `GET /api/tasks`) instead of relying on having seen every frame.
+Slow clients are skipped rather than blocking the daemon. Cursor subscribers catch up from retained
+status history; chunks and restarts remain lossy. After a replay gap, re-read task state.
 
 ---
 
