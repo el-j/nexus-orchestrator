@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -28,6 +29,7 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		DependsOn           []string `json:"dependsOn"`
 		Agentic             bool     `json:"agentic"`
 		MaxAgentTurns       int      `json:"maxAgentTurns"`
+		CaptureOutput       bool     `json:"captureOutput"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: invalid arguments: %w", err)
@@ -49,9 +51,16 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		DependsOn:           p.DependsOn,
 		Agentic:             p.Agentic,
 		MaxAgentTurns:       p.MaxAgentTurns,
+		CaptureOutput:       p.CaptureOutput,
 	}
 	id, err := s.orch.SubmitTask(t)
 	if err != nil {
+		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrTaskOutputUnsupported.Error()}
+		}
+		if errors.Is(err, domain.ErrTaskOutputStorage) {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: "durable task output storage is unavailable"}
+		}
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: %w", err)
 	}
 	b, _ := json.Marshal(map[string]string{"id": id})
@@ -328,6 +337,7 @@ func taskToolDefs() []toolDef {
 					"maxCorrectionTurns":  {Type: "integer", Description: "Max self-healing attempts if verification fails (default: 2)."},
 					"agentic":             {Type: "boolean", Description: "Run as a multi-turn tool loop: the model reads/writes project files and re-verifies before finishing (optional)."},
 					"maxAgentTurns":       {Type: "integer", Description: "Upper bound on model turns for an agentic task (default 8, max 25)."},
+					"captureOutput":       {Type: "boolean", Description: "Opt in to durable retrieval of the final extracted single-shot output (max 1,048,576 UTF-8 bytes)."},
 					"providerName":        {Type: "string", Description: "Exact provider name to lock routing to (optional)."},
 					"providerHint":        {Type: "string", Description: "Preferred provider when several serve the model (optional)."},
 					"modelId":             {Type: "string", Description: "Model that must process the task (optional)."},
@@ -335,12 +345,12 @@ func taskToolDefs() []toolDef {
 					"priority":            {Type: "integer", Description: "Priority 1=high, 2=medium, 3=low (default 2)."},
 					"tags":                {Type: "array", Description: "Labels (optional).", Items: &propertyItems{Type: "string"}},
 				},
-				Required: []string{"projectPath", "targetFile", "instruction"},
+				Required: []string{"projectPath", "instruction"},
 			},
 		},
 		{
 			Name:        "get_task",
-			Description: "Get the current status and output of a task by ID.",
+			Description: "Get task status and execution logs by ID. Captured result content is available separately through get_task_output.",
 			InputSchema: inputSchema{
 				Type: "object",
 				Properties: map[string]property{

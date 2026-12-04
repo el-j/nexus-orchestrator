@@ -86,6 +86,9 @@ func TestCreateDraft_ValidationAndPersistenceErrors(t *testing.T) {
 	if _, err := orch.CreateDraft(domain.Task{Instruction: "x"}); err == nil || !strings.Contains(err.Error(), "project path is required") {
 		t.Errorf("missing project: %v", err)
 	}
+	if _, err := orch.CreateDraft(domain.Task{Instruction: "x", ProjectPath: "/p", CaptureOutput: true, Agentic: true}); !errors.Is(err, domain.ErrTaskOutputUnsupported) {
+		t.Errorf("unsupported captured draft: %v", err)
+	}
 	repo.set("Save", true)
 	if _, err := orch.CreateDraft(domain.Task{Instruction: "x", ProjectPath: "/p"}); !errors.Is(err, errInjected) {
 		t.Errorf("save failure: %v", err)
@@ -151,6 +154,26 @@ func TestPromoteTask_ErrorsAndProviderWarning(t *testing.T) {
 	repo.set("UpdateStatusIfCurrent", true)
 	if _, err := orch.PromoteTask("d5"); !errors.Is(err, errInjected) {
 		t.Errorf("update failure: %v", err)
+	}
+}
+
+func TestPromoteTask_RejectsUnsupportedCapturedDraft(t *testing.T) {
+	orch, repo, _ := newFaultyOrch(t)
+	ctx := context.Background()
+	for _, task := range []domain.Task{
+		{ID: "agentic-capture", ProjectPath: "/proj", Instruction: "x", Status: domain.StatusDraft, CaptureOutput: true, Agentic: true},
+		{ID: "verify-without-target", ProjectPath: "/proj", Instruction: "x", Status: domain.StatusDraft, CaptureOutput: true, VerificationCommand: "true"},
+	} {
+		if err := repo.memRepo.Save(ctx, task); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := orch.PromoteTask(task.ID); !errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			t.Errorf("%s: PromoteTask error = %v, want unsupported capture", task.ID, err)
+		}
+		got, err := repo.GetByID(ctx, task.ID)
+		if err != nil || got.Status != domain.StatusDraft {
+			t.Errorf("%s: task after rejected promotion = %s, %v; want DRAFT", task.ID, got.Status, err)
+		}
 	}
 }
 

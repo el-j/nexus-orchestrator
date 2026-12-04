@@ -32,6 +32,7 @@ func (s *Server) routeTasks(r chi.Router) {
 	r.Get("/api/tasks/all", s.handleGetAllTasks)
 	r.Post("/api/tasks/draft", s.handleCreateDraft)
 	r.Get("/api/tasks/backlog", s.handleGetBacklog)
+	r.Get("/api/tasks/{id}/output", s.handleGetTaskOutput)
 	r.Get("/api/tasks/{id}", s.handleGetTask)
 	r.Delete("/api/tasks/{id}", s.handleCancelTask)
 	r.Post("/api/tasks/{id}/promote", s.handlePromoteTask)

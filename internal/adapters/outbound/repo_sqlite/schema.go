@@ -73,6 +73,16 @@ var schemaBase = []schemaStep{
 
 // schemaMore creates the tables that were added later; the knowledge tables are in knowledge_repo.go.
 var schemaMore = []schemaStep{
+	{"task output snapshots", `
+		CREATE TABLE IF NOT EXISTS task_outputs (
+			task_id      TEXT    PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+			version      INTEGER NOT NULL,
+			content      TEXT    NOT NULL,
+			byte_length  INTEGER NOT NULL,
+			sha256       TEXT    NOT NULL,
+			captured_at  INTEGER NOT NULL
+		);
+	`},
 	{"discovered_plan_files", `
 		CREATE TABLE IF NOT EXISTS discovered_plan_files (
 			id            TEXT    PRIMARY KEY,

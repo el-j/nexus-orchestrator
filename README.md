@@ -42,7 +42,7 @@ Editing `.claude/orchestrator.json`, plan files or the database by hand is **not
 
 - Full web UI served by the daemon at `http://localhost:63987/app/` (Mission Control, Agents, Providers, Projects with Activity, Plans, History, Backlog and Brain tabs, Settings); a light dashboard stays at `/ui`
 - Desktop app (Wails) for macOS, Windows and Linux
-- REST API on `:63987` with an SSE event stream; MCP server on `:63988` (44 tools) for Claude Code, Claude Desktop, Cursor, Antigravity, VS Code Copilot; `nexus-mcp-stdio` for agents that start MCP servers as commands
+- REST API on `:63987` with an SSE event stream; MCP server on `:63988` (45 tools) for Claude Code, Claude Desktop, Cursor, Antigravity, VS Code Copilot; `nexus-mcp-stdio` for agents that start MCP servers as commands
 - CLI (`nexus-cli`, `nexus-submit`), GitHub Action
 - [VS Code extension](vscode-extension/README.md): task queue, live output, plan view, brain commands, editor models as providers, and it connects the editor's own agent to Nexus (VS Code 1.101+ through its MCP support; Antigravity through its MCP config)
 
@@ -132,16 +132,20 @@ Claude Desktop (`claude_desktop_config.json`):
 { "mcpServers": { "nexusOrchestrator": { "url": "http://localhost:63988/mcp" } } }
 ```
 
-### MCP tools (44)
+### MCP tools (45)
 
 | Group          | Tools                                                                                                                                                                                                                         |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tasks          | `submit_task`, `get_task`, `wait_for_task` (blocks until done; streams the model's text as progress notifications), `get_queue`, `get_all_tasks`, `cancel_task`, `create_draft`, `get_backlog`, `promote_task`, `update_task` |
+| Tasks          | `submit_task`, `get_task`, `get_task_output` (explicit captured-result retrieval), `wait_for_task` (blocks until done; streams the model's text as progress notifications), `get_queue`, `get_all_tasks`, `cancel_task`, `create_draft`, `get_backlog`, `promote_task`, `update_task` |
 | Agent sessions | `register_session`, `claim_task`, `update_task_status`, `heartbeat_task`, `get_ai_sessions`, `delegate_to_nexus`, ...                                                                                                         |
 | Providers      | `get_providers`, `health`, `discover_providers`, `promote_provider`, `add_provider_config`, ...                                                                                                                               |
 | Brain          | `get_onboarding_context`, `get_project_context`, `get_focused_context`, `search_knowledge`, `ingest_knowledge`, `init_project`, ...                                                                                           |
 
 Every tool with its arguments: [docs/api-reference.md](docs/api-reference.md).
+
+Single-shot task output capture is opt-in (`captureOutput: true`) and limited to 1,048,576 UTF-8 bytes.
+Use `GET /api/tasks/{id}/output` or `get_task_output` with `includeContent: true` and a bounded
+`maxBytes` to retrieve it explicitly; ordinary task reads and CLI `get` remain status/log views.
 
 ## Environment variables
 
