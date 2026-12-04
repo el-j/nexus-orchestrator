@@ -16,6 +16,8 @@ const (
 	AutoPhaseVerifying AutoPhase = "verifying"
 	// AutoPhaseRepairing dispatches a targeted repair task when final verification fails.
 	AutoPhaseRepairing AutoPhase = "repairing"
+	// AutoPhaseReviewing audits the synthesized git diff and runs final advisor sign-off before completion.
+	AutoPhaseReviewing AutoPhase = "reviewing"
 	// AutoPhaseLearning digests task outcomes back into the project knowledge base.
 	AutoPhaseLearning AutoPhase = "learning"
 	// AutoPhaseCompleted indicates the auto-mode run succeeded end to end.
@@ -48,6 +50,7 @@ type AutoModeRun struct {
 	ProjectPath    string    `json:"projectPath"`
 	Goal           string    `json:"goal,omitempty"`
 	Phase          AutoPhase `json:"phase"`
+	ActiveRole     string    `json:"activeRole,omitempty"`
 	ProviderName   string    `json:"providerName,omitempty"`
 	ModelID        string    `json:"modelId,omitempty"`
 	TaskIDs        []string  `json:"taskIds"`

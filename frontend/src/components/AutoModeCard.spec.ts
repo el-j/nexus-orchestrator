@@ -61,6 +61,7 @@ describe('AutoModeCard', () => {
     h.project.value = '/work/demo';
     const running = makeRun({
       phase: 'executing',
+      activeRole: 'coder',
       providerName: 'vscode-copilot',
       modelId: 'claude-sonnet-5.5',
       repairAttempts: 1,
@@ -77,7 +78,7 @@ describe('AutoModeCard', () => {
     expect(h.startAutoMode).toHaveBeenCalledWith({ projectPath: '/work/demo', goal: 'Ship it' });
     expect(w.find('[data-testid="automode-phase"]').text()).toBe('executing');
     expect(w.find('[data-testid="automode-model"]').text()).toBe(
-      'vscode-copilot · claude-sonnet-5.5',
+      'coder · vscode-copilot · claude-sonnet-5.5',
     );
     expect(w.text()).toContain('repair #1');
 

@@ -121,7 +121,7 @@ const activeRun = computed(() => runs.value.find((r) => !TERMINAL.has(r.phase)) 
 const selectionLabel = computed(() => {
   const run = activeRun.value ?? latestRun.value;
   if (!run) return '';
-  return [run.providerName, run.modelId].filter(Boolean).join(' · ');
+  return [run.activeRole, run.providerName, run.modelId].filter(Boolean).join(' · ');
 });
 
 function phaseBadgeClass(phase: AutoPhase): string {

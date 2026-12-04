@@ -86,6 +86,7 @@ func (o *OrchestratorService) decomposeGoal(ctx context.Context, state *autoRunS
 	chain, _ = o.routeChain(chain, planTask)
 	if state != nil {
 		state.update(func(r *domain.AutoModeRun) {
+			r.ActiveRole = "planner"
 			r.ProviderName = chain[0].ProviderName()
 			r.ModelID = chain[0].ActiveModel()
 		})
