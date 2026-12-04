@@ -270,6 +270,10 @@ func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, err.Error(), http.StatusConflict)
 			return
 		}
+		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			writeJSONError(w, domain.ErrTaskOutputUnsupported.Error(), http.StatusConflict)
+			return
+		}
 		log.Printf("httpapi: claim task %s: %v", id, err)
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return

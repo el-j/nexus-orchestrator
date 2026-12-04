@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -20,13 +19,8 @@ func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
 	if !task.Command.IsValid() {
 		return "", fmt.Errorf("orchestrator: submit task: invalid command type %q", task.Command)
 	}
-	if task.CaptureOutput {
-		if task.Agentic || (strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "") {
-			return "", fmt.Errorf("orchestrator: submit task: %w", domain.ErrTaskOutputUnsupported)
-		}
-		if o.outputRepo == nil {
-			return "", fmt.Errorf("orchestrator: submit task: %w", domain.ErrTaskOutputStorage)
-		}
+	if err := o.validateOutputCapture(task); err != nil {
+		return "", fmt.Errorf("orchestrator: submit task: %w", err)
 	}
 	if task.Command == "" {
 		task.Command = domain.CommandAuto
@@ -168,6 +162,9 @@ func (o *OrchestratorService) CreateDraft(task domain.Task) (string, error) {
 	if task.ProjectPath == "" {
 		return "", fmt.Errorf("orchestrator: create draft: project path is required")
 	}
+	if err := o.validateOutputCapture(task); err != nil {
+		return "", fmt.Errorf("orchestrator: create draft: %w", err)
+	}
 	// Normalize ProjectPath to an absolute, cleaned path.
 	if abs, absErr := filepath.Abs(task.ProjectPath); absErr == nil {
 		task.ProjectPath = filepath.Clean(abs)
@@ -220,6 +217,9 @@ func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error
 	case domain.StatusDraft, domain.StatusBacklog, domain.StatusFailed, domain.StatusCancelled:
 	default:
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: cannot promote task with status %s", task.Status)
+	}
+	if err := o.validateOutputCapture(task); err != nil {
+		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	if err := o.validateQueueAdmission(task); err != nil {
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)

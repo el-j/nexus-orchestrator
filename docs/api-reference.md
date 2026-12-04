@@ -31,7 +31,8 @@ A public beacon (no token needed) that tells a tool or agent where everything is
 endpoint is built from `NEXUS_MCP_ADDR`; when that address has no host (`:63988`, `0.0.0.0:63988`) the host
 you used to reach the REST API is reused. `mcp.endpoint` is omitted when the daemon does not know the address.
 
-Error bodies are always `{"error": "<message>"}`. Server faults (`5xx`) never include internal details.
+Error bodies use `{"error": "<message>"}`. The captured task-output endpoint also includes a stable
+`code` field to distinguish its lifecycle and storage errors. Server faults (`5xx`) never include internal details.
 
 ### Submit Task
 

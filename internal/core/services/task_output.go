@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -48,20 +49,30 @@ func (o *OrchestratorService) GetTaskOutput(taskID string) (domain.TaskOutput, e
 	return output, nil
 }
 
-// extractedCaptureOutput applies the same code-fence extraction as the target
-// file writer, then enforces the capture contract in UTF-8 bytes.
-func extractedCaptureOutput(task domain.Task, modelReply string) (string, error) {
-	output := extractCode(modelReply)
+// validateOutputCapture rejects modes that cannot produce a durable single-shot result.
+func (o *OrchestratorService) validateOutputCapture(task domain.Task) error {
 	if !task.CaptureOutput {
-		return output, nil
+		return nil
 	}
+	if task.Agentic || (strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "") {
+		return domain.ErrTaskOutputUnsupported
+	}
+	if o.outputRepo == nil {
+		return domain.ErrTaskOutputStorage
+	}
+	return nil
+}
+
+// validateCapturedOutput checks the final extracted content at completion time,
+// after the target-file write and any verification/correction have finished.
+func validateCapturedOutput(output string) error {
 	if !utf8.ValidString(output) {
-		return "", domain.ErrTaskOutputInvalidUTF8
+		return domain.ErrTaskOutputInvalidUTF8
 	}
 	if len(output) > domain.MaxTaskOutputBytes {
-		return "", domain.ErrTaskOutputTooLarge
+		return domain.ErrTaskOutputTooLarge
 	}
-	return output, nil
+	return nil
 }
 
 // makeTaskOutput constructs the versioned snapshot and digest for persistence.

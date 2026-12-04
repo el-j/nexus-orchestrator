@@ -144,6 +144,28 @@ func TestDaemonPersistsExactOptInOutputAcrossRestart(t *testing.T) {
 	}
 }
 
+func TestDaemonCapturedOutputWithoutTargetUsesFenceExtraction(t *testing.T) {
+	llm := newFakeOllama(t)
+	llm.reply = func(string) string { return "```text\nexact answer\n```" }
+	d := startDaemon(t, llm, daemonOpts{})
+	d.waitHealthy()
+
+	var created map[string]string
+	if code := d.do(http.MethodPost, "/api/tasks", map[string]any{
+		"projectPath": t.TempDir(), "instruction": "return an answer", "captureOutput": true,
+	}, &created); code != http.StatusCreated {
+		t.Fatalf("submit no-target capture: HTTP %d", code)
+	}
+	d.waitStatus(created["task_id"], "COMPLETED")
+	var got taskOutputResponse
+	if code := d.do(http.MethodGet, "/api/tasks/"+created["task_id"]+"/output", nil, &got); code != http.StatusOK {
+		t.Fatalf("retrieve no-target output: HTTP %d", code)
+	}
+	if got.Content != "exact answer" {
+		t.Fatalf("no-target captured output = %q, want extracted answer", got.Content)
+	}
+}
+
 func TestDaemonCapturedOutputLimitCountsUTF8BytesWithoutTruncation(t *testing.T) {
 	const maxOutputBytes = 1_048_576
 	boundary := strings.Repeat("é", maxOutputBytes/2)
@@ -189,6 +211,36 @@ func TestDaemonCapturedOutputLimitCountsUTF8BytesWithoutTruncation(t *testing.T)
 	var result map[string]string
 	if code := d.do(http.MethodGet, "/api/tasks/"+largeID+"/output", nil, &result); code != http.StatusConflict || result["code"] != "task_failed" {
 		t.Fatalf("oversized output retrieval = HTTP %d (%q), want task_failed", code, result["code"])
+	}
+}
+
+func TestDaemonOversizeCaptureStillWritesAndVerifiesTarget(t *testing.T) {
+	skipOnWindows(t)
+	const maxOutputBytes = 1_048_576
+	oversized := strings.Repeat("x", maxOutputBytes+1)
+	llm := newFakeOllama(t)
+	llm.reply = func(string) string { return oversized }
+	d := startDaemon(t, llm, daemonOpts{})
+	d.waitHealthy()
+
+	project := t.TempDir()
+	var created map[string]string
+	if code := d.do(http.MethodPost, "/api/tasks", map[string]any{
+		"projectPath": project, "targetFile": "result.txt", "instruction": "write the result",
+		"verificationCommand": "test -s result.txt && touch verified.marker", "captureOutput": true,
+	}, &created); code != http.StatusCreated {
+		t.Fatalf("submit oversized output: HTTP %d", code)
+	}
+	failed := waitForTaskStatus(t, d, created["task_id"], "FAILED")
+	if !strings.Contains(failed.Logs, "exceeds the 1048576-byte limit") {
+		t.Fatalf("oversized capture failure was not explicit: %q", failed.Logs)
+	}
+	target, err := os.ReadFile(filepath.Join(project, "result.txt"))
+	if err != nil || len(target) != maxOutputBytes+1 {
+		t.Fatalf("target output was not preserved: bytes=%d error=%v", len(target), err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "verified.marker")); err != nil {
+		t.Fatalf("verification was skipped: %v", err)
 	}
 }
 
