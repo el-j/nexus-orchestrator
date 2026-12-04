@@ -54,6 +54,9 @@ func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
 	return task.ID, nil
 }
 
+// canonicalSubmitRequest is the caller-controlled portion of Task persisted on
+// submit. Server-assigned identity, status, and timestamps, plus derived duration
+// and provider data, are deliberately excluded.
 type canonicalSubmitRequest struct {
 	ProjectPath         string             `json:"projectPath"`
 	TargetFile          string             `json:"targetFile"`
@@ -72,6 +75,11 @@ type canonicalSubmitRequest struct {
 	Command             domain.CommandType `json:"command"`
 	VerificationCommand string             `json:"verificationCommand"`
 	MaxCorrectionTurns  int                `json:"maxCorrectionTurns"`
+	Logs                string             `json:"logs"`
+	RetryCount          int                `json:"retryCount"`
+	AISessionID         string             `json:"aiSessionId"`
+	VerificationOutput  string             `json:"verificationOutput"`
+	WaitUntil           time.Time          `json:"waitUntil"`
 }
 
 // SubmitTaskWithIdempotency atomically persists the new task and its client key.
@@ -99,6 +107,8 @@ func (o *OrchestratorService) SubmitTaskWithIdempotency(task domain.Task, key st
 		MaxAgentTurns: task.MaxAgentTurns, Priority: task.Priority, Tags: nonNilStrings(task.Tags),
 		DependsOn: nonNilStrings(task.DependsOn), Command: task.Command,
 		VerificationCommand: task.VerificationCommand, MaxCorrectionTurns: task.MaxCorrectionTurns,
+		Logs: task.Logs, RetryCount: task.RetryCount, AISessionID: task.AISessionID,
+		VerificationOutput: task.VerificationOutput, WaitUntil: canonicalSubmitTime(task.WaitUntil),
 	})
 	if err != nil {
 		return "", false, fmt.Errorf("orchestrator: submit task: canonicalize request: %w", err)
@@ -135,6 +145,15 @@ func (o *OrchestratorService) SubmitTaskWithIdempotency(task domain.Task, key st
 	o.emit(task.ID, domain.StatusQueued)
 	o.signalWorker()
 	return task.ID, false, nil
+}
+
+// canonicalSubmitTime matches the precision and representation persisted by SQLite.
+// Equivalent instants and sub-millisecond differences therefore share a fingerprint.
+func canonicalSubmitTime(value time.Time) time.Time {
+	if value.IsZero() {
+		return time.Time{}
+	}
+	return time.UnixMilli(value.UnixMilli()).UTC()
 }
 
 type canonicalPromoteRequest struct {

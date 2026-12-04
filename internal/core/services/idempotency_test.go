@@ -76,6 +76,43 @@ func TestIdempotentSubmitSequentialReplayAndConflict(t *testing.T) {
 	}
 }
 
+func TestIdempotentSubmitFingerprintIncludesAllPersistedFields(t *testing.T) {
+	fixture := newIdempotencyFixture(t, filepath.Join(t.TempDir(), "all-fields.db"))
+	request := testSubmitTask(t.TempDir(), "all persisted submit fields")
+	request.WaitUntil = time.Date(2026, time.December, 4, 15, 30, 0, 123_000_000, time.UTC)
+
+	firstID, replayed, err := fixture.orch.SubmitTaskWithIdempotency(request, "all-fields-key")
+	if err != nil || replayed {
+		t.Fatalf("first submit: id=%q replay=%t err=%v", firstID, replayed, err)
+	}
+	canonicalVariant := request
+	canonicalVariant.WaitUntil = request.WaitUntil.In(time.FixedZone("UTC+2", 2*60*60)).Add(500 * time.Microsecond)
+	replayID, replayed, err := fixture.orch.SubmitTaskWithIdempotency(canonicalVariant, "all-fields-key")
+	if err != nil || !replayed || replayID != firstID {
+		t.Fatalf("same payload replay: id=%q replay=%t err=%v; want %q, true", replayID, replayed, err, firstID)
+	}
+
+	changes := []struct {
+		name   string
+		change func(*domain.Task)
+	}{
+		{name: "logs", change: func(task *domain.Task) { task.Logs = "client logs" }},
+		{name: "retry count", change: func(task *domain.Task) { task.RetryCount = 1 }},
+		{name: "AI session ID", change: func(task *domain.Task) { task.AISessionID = "session-1" }},
+		{name: "verification output", change: func(task *domain.Task) { task.VerificationOutput = "PASS" }},
+		{name: "wait until", change: func(task *domain.Task) { task.WaitUntil = request.WaitUntil.Add(time.Second) }},
+	}
+	for _, change := range changes {
+		t.Run(change.name, func(t *testing.T) {
+			changed := request
+			change.change(&changed)
+			if _, _, err := fixture.orch.SubmitTaskWithIdempotency(changed, "all-fields-key"); !errors.Is(err, domain.ErrIdempotencyConflict) {
+				t.Fatalf("changed %s error = %v, want ErrIdempotencyConflict", change.name, err)
+			}
+		})
+	}
+}
+
 func TestIdempotentSubmitConcurrentDuplicatesCreateOneTask(t *testing.T) {
 	fixture := newIdempotencyFixture(t, filepath.Join(t.TempDir(), "concurrent.db"))
 	request := testSubmitTask(t.TempDir(), "concurrent duplicate")
