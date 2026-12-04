@@ -913,6 +913,27 @@ curl -s $OPENAI_BASE_URL/chat/completions -H "X-Nexus-Project: $PWD" -H 'Content
   -d '{"model":"coder","messages":[{"role":"user","content":"where are the routes registered?"}]}'
 ```
 
+## Workspaces
+
+`NEXUS_WORKSPACE_ROOTS` is an optional OS path-list of absolute daemon-side roots.
+Without it, existing project-path behavior is unchanged.
+
+- `GET /api/workspaces` returns an array of `{workspaceId, path, exists, writable}`.
+  The opaque ID is stable for the configured path; it is not an authorization token.
+- `POST /api/workspaces/probe` accepts `{"workspaceId":"…","nonceFile":"…","nonce":"…"}`.
+  The caller creates a file at `nonceFile`, relative to its own corresponding mount,
+  containing an unpredictable 32–256 byte nonce, then sends the file name and exact
+  contents. The daemon checks the file and independently writes, reads and deletes
+  its own probe file. A mismatch or read-only daemon mount fails. The caller must
+  delete its own nonce file in a finally/cleanup step.
+- On task submit or draft, supply `workspaceId` with a relative `projectPath`
+  (use `.` for the root), or omit it and use an absolute daemon-side project path.
+
+The probe proves that this nonce was visible to both sides at that instant; it is
+not a continuous mount guarantee. Workspace roots are not process or tenant isolation:
+verification commands and tools execute with the daemon user's operating-system
+permissions. Use containers and OS-level isolation for untrusted workloads.
+
 ## MCP Server
 
 Base URL: `http://localhost:63988`
@@ -946,6 +967,12 @@ Base URL: `http://localhost:63988`
 | `update_task_status`   | Report task completion or failure from executing AI session                                                                                                                                                                               | `task_id`, `session_id`, `status`, `logs?`                                                                             |
 | `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog failure)                                                                                                                                                                                  | `task_id`, `session_id`                                                                                                |
 | `terminate_ai_session` | Disconnect a session and stop its agent process (SIGTERM or SIGKILL) — the process is only signalled when Nexus itself discovered it running (never PID ≤ 1, the daemon or its parent); otherwise the session is just marked disconnected | `session_id`, `force?`                                                                                                 |
+
+#### Workspaces (1)
+
+| Tool | Description | Parameters |
+| ---- | ----------- | ---------- |
+| `list_workspaces` | List configured daemon roots and stable workspace IDs | none |
 
 **MCP result retrieval.** `get_task_output` defaults to metadata only. To explicitly fetch content,
 pass `includeContent: true` and `maxBytes` from 1 through 1,048,576; a bound smaller than the stored

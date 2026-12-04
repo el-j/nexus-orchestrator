@@ -52,6 +52,9 @@ var (
 // matrix is the audit behind issue #54. Extending the product means extending
 // this table, which is the point.
 var matrix = []row{
+	{"workspace discovery and mount probe", has(`"/api/workspaces"`), has("'list_workspaces'"),
+		without("workspace discovery and probe are performed over REST or MCP"), noWails,
+		without("the UI does not configure shared mounts"), noExt},
 	{"submit a task", has(`"/api/tasks"`), has("'submit_task'"), has("/api/tasks"), has("SubmitTask("), has("submitTask"), has("/api/tasks")},
 	{"read a task", has(`"/api/tasks/{id}"`), has("'get_task'"), has("get <task-id>"), has("GetTask("), has("getTask"), noExt},
 	{"retrieve captured single-shot output",

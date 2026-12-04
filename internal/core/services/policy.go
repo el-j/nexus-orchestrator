@@ -24,7 +24,17 @@ const maxPolicyBytes = 64 << 10
 // rule file would let agents run without the rules the project asked for.
 func LoadProjectPolicy(projectPath string) (domain.ProjectPolicy, bool, error) {
 	p := filepath.Join(projectPath, filepath.FromSlash(PolicyFile))
-	info, err := os.Lstat(p)
+	return loadProjectPolicy(p, os.Lstat, os.ReadFile)
+}
+
+// loadProjectPolicyRoot reads a policy using a confined project handle.
+func loadProjectPolicyRoot(root *os.Root) (domain.ProjectPolicy, bool, error) {
+	return loadProjectPolicy(filepath.FromSlash(PolicyFile), root.Lstat, root.ReadFile)
+}
+
+// loadProjectPolicy checks and decodes a policy using the supplied filesystem operations.
+func loadProjectPolicy(p string, stat func(string) (os.FileInfo, error), read func(string) ([]byte, error)) (domain.ProjectPolicy, bool, error) {
+	info, err := stat(p)
 	if errors.Is(err, os.ErrNotExist) {
 		return domain.ProjectPolicy{}, false, nil
 	}
@@ -34,7 +44,7 @@ func LoadProjectPolicy(projectPath string) (domain.ProjectPolicy, bool, error) {
 	if !info.Mode().IsRegular() || info.Size() > maxPolicyBytes {
 		return domain.ProjectPolicy{}, false, fmt.Errorf("policy: %s must be a regular file of at most %d bytes", PolicyFile, maxPolicyBytes)
 	}
-	data, err := os.ReadFile(p)
+	data, err := read(p)
 	if err != nil {
 		return domain.ProjectPolicy{}, false, fmt.Errorf("policy: %w", err)
 	}
@@ -104,6 +114,20 @@ func EnsureProjectPolicy(projectPath string) (bool, error) {
 	}
 	data, _ := json.MarshalIndent(DefaultPolicy(projectPath), "", "  ") // a struct of strings and numbers always encodes
 	if err := writePolicyFile(p, append(data, '\n')); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// ensureProjectPolicyRoot creates a default policy through a confined project handle.
+func ensureProjectPolicyRoot(projectPath string, root *os.Root) (bool, error) {
+	if _, err := root.Lstat(filepath.FromSlash(PolicyFile)); err == nil {
+		return false, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("policy: %w", err)
+	}
+	data, _ := json.MarshalIndent(DefaultPolicy(projectPath), "", "  ")
+	if err := writePolicyFileRoot(root, append(data, '\n')); err != nil {
 		return false, err
 	}
 	return true, nil

@@ -32,10 +32,17 @@ type Server struct {
 	logHub      *LogHub
 	activitySvc activityQuerier
 	brain       ports.BrainService
+	workspaces  ports.WorkspacePolicy
 	guard       *httpguard.Policy
 	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
 	mcpAddr     string       // listen address of the companion MCP server, advertised in discovery
 	ui          http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
+}
+
+// WithWorkspaces enables optional workspace root enforcement and discovery.
+func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
+	s.workspaces = policy
+	return s
 }
 
 // NewServer constructs a Server. hub may be nil to disable SSE.
@@ -179,6 +186,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(corsMiddleware)
 	r.Use(s.tokenAuthMiddleware)
 	r.Use(maxBodySize)
+	r.Use(s.workspaceMiddleware)
 	r.Use(securityHeaders)
 
 	s.routeUI(r)
@@ -266,10 +274,11 @@ func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.B
 
 // Extras are the optional collaborators of StartServerWith.
 type Extras struct {
-	Activity activityQuerier // activity timeline service; nil disables /api/activities
-	LogHub   *LogHub         // log capture for /api/logs; nil disables it
-	Gateway  http.Handler    // OpenAI-compatible gateway mounted under /v1; nil disables it
-	MCPAddr  string          // companion MCP server address, advertised by /.well-known/nexus.json
+	Activity   activityQuerier       // activity timeline service; nil disables /api/activities
+	LogHub     *LogHub               // log capture for /api/logs; nil disables it
+	Gateway    http.Handler          // OpenAI-compatible gateway mounted under /v1; nil disables it
+	MCPAddr    string                // companion MCP server address, advertised by /.well-known/nexus.json
+	Workspaces ports.WorkspacePolicy // configured workspace roots, nil for legacy behavior
 }
 
 // StartServerWith starts the REST API with every optional collaborator in
@@ -286,6 +295,7 @@ func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.B
 		}
 	}
 	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
+	s.WithWorkspaces(extras.Workspaces)
 	if extras.Gateway != nil {
 		s.WithGateway(extras.Gateway)
 	}

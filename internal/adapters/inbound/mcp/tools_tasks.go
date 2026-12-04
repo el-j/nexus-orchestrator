@@ -14,6 +14,7 @@ import (
 func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 	var p struct {
 		ProjectPath         string   `json:"projectPath"`
+		WorkspaceID         string   `json:"workspaceId"`
 		TargetFile          string   `json:"targetFile"`
 		Instruction         string   `json:"instruction"`
 		ContextFiles        []string `json:"contextFiles"`
@@ -33,6 +34,9 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: invalid arguments: %w", err)
+	}
+	if p.WorkspaceID != "" && s.workspaces == nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "workspace roots are not configured"}
 	}
 	t := domain.Task{
 		ProjectPath:         p.ProjectPath,
@@ -200,6 +204,7 @@ func (s *Server) toolCancelTask(args json.RawMessage) (callToolResult, error) {
 func (s *Server) toolCreateDraft(args json.RawMessage) (callToolResult, error) {
 	var p struct {
 		ProjectPath  string   `json:"projectPath"`
+		WorkspaceID  string   `json:"workspaceId"`
 		Instruction  string   `json:"instruction"`
 		TargetFile   string   `json:"targetFile"`
 		ProviderName string   `json:"providerName"`
@@ -212,6 +217,9 @@ func (s *Server) toolCreateDraft(args json.RawMessage) (callToolResult, error) {
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: create_draft: invalid arguments: %w", err)
+	}
+	if p.WorkspaceID != "" && s.workspaces == nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "workspace roots are not configured"}
 	}
 	t := domain.Task{
 		ProjectPath:  p.ProjectPath,
@@ -329,6 +337,7 @@ func taskToolDefs() []toolDef {
 				Type: "object",
 				Properties: map[string]property{
 					"projectPath":         {Type: "string", Description: "Absolute path to the project root."},
+					"workspaceId":         {Type: "string", Description: "Optional workspace ID; projectPath is relative to that workspace."},
 					"targetFile":          {Type: "string", Description: "Relative path of the file to generate or modify."},
 					"instruction":         {Type: "string", Description: "Natural-language instruction for the LLM."},
 					"contextFiles":        {Type: "array", Description: "Optional list of relative file paths to include as context.", Items: &propertyItems{Type: "string"}},
@@ -401,6 +410,7 @@ func taskToolDefs() []toolDef {
 				Type: "object",
 				Properties: map[string]property{
 					"projectPath":  {Type: "string", Description: "Absolute path to the project."},
+					"workspaceId":  {Type: "string", Description: "Optional workspace ID; projectPath is relative to that workspace."},
 					"instruction":  {Type: "string", Description: "What the task should do."},
 					"targetFile":   {Type: "string", Description: "File to write output to (optional)."},
 					"providerName": {Type: "string", Description: "Exact provider name for routing (optional)."},

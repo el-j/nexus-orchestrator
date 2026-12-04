@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"nexus-orchestrator/internal/core/ports"
@@ -32,6 +33,45 @@ var skippedDirs = map[string]bool{
 // ListDir returns sorted entry names in relDir under projectPath, suffixing directories with "/".
 // Paths escaping projectPath are blocked by safePath.
 func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
+	if len(w.roots) > 0 {
+		project, real, err := w.openConfinedProject(projectPath)
+		if err != nil {
+			return nil, err
+		}
+		defer project.Close()
+		if strings.TrimSpace(relDir) == "" {
+			relDir = "."
+		}
+		rel, err := confinedRelative(real, relDir)
+		if err != nil {
+			return nil, err
+		}
+		f, err := project.Open(rel)
+		if err != nil {
+			return nil, fmt.Errorf("fs_writer: open directory: %w", err)
+		}
+		entries, err := f.ReadDir(-1)
+		_ = f.Close()
+		if err != nil {
+			return nil, fmt.Errorf("fs_writer: list dir %q: %w", relDir, err)
+		}
+		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+		out := make([]string, 0, len(entries))
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() {
+				if skippedDirs[name] {
+					continue
+				}
+				name += "/"
+			}
+			out = append(out, name)
+			if len(out) >= maxListDirEntries {
+				break
+			}
+		}
+		return out, nil
+	}
 	if err := w.validateProject(projectPath); err != nil {
 		return nil, err
 	}
@@ -66,6 +106,49 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 // SearchFiles searches projectPath for files whose relative path or text lines match query
 // (case-insensitive substring), returning at most maxSearchMatches formatted hits.
 func (w *Writer) SearchFiles(projectPath, query string) ([]string, error) {
+	if len(w.roots) > 0 {
+		project, _, err := w.openConfinedProject(projectPath)
+		if err != nil {
+			return nil, err
+		}
+		defer project.Close()
+		needle := strings.ToLower(strings.TrimSpace(query))
+		if needle == "" {
+			return nil, fmt.Errorf("fs_writer: search query is required")
+		}
+		var matches []string
+		_ = fs.WalkDir(project.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() {
+				if path != "." && skippedDirs[d.Name()] {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if strings.Contains(strings.ToLower(path), needle) {
+				matches = append(matches, path)
+				if len(matches) >= maxSearchMatches {
+					return fs.SkipAll
+				}
+			}
+			info, err := d.Info()
+			if err != nil || info.Size() > maxSearchFileSize || !info.Mode().IsRegular() {
+				return nil
+			}
+			f, err := project.Open(path)
+			if err == nil {
+				matches = scanOpenFile(f, path, needle, matches)
+				_ = f.Close()
+			}
+			if len(matches) >= maxSearchMatches {
+				return fs.SkipAll
+			}
+			return nil
+		})
+		return matches, nil
+	}
 	if err := w.validateProject(projectPath); err != nil {
 		return nil, err
 	}
@@ -116,6 +199,11 @@ func scanFileForNeedle(fullPath, relSlash, needle string, matches []string) []st
 		return matches
 	}
 	defer f.Close()
+	return scanOpenFile(f, relSlash, needle, matches)
+}
+
+// scanOpenFile searches an already opened file for matching lines.
+func scanOpenFile(f *os.File, relSlash, needle string, matches []string) []string {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 16*1024), 256*1024)
 	lineNo := 0

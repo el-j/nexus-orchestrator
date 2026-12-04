@@ -80,6 +80,11 @@ func WithCommandRunner(runner ports.CommandRunner) Option {
 	return func(s *OrchestratorService) { s.commandRunner = runner }
 }
 
+// WithWorkspaces enables workspace admission checks.
+func WithWorkspaces(policy ports.WorkspacePolicy) Option {
+	return func(s *OrchestratorService) { s.workspaces = policy }
+}
+
 // runHandle lets CancelTask and Stop abort the generation of a task in flight.
 type runHandle struct {
 	ctx           context.Context
@@ -115,6 +120,7 @@ type OrchestratorService struct {
 	mu          sync.Mutex
 	discovery   *DiscoveryService
 	fileWriter  ports.FileWriter
+	workspaces  ports.WorkspacePolicy
 	repo        ports.TaskRepository
 	outputRepo  ports.TaskOutputRepository
 	sessionRepo ports.SessionRepository

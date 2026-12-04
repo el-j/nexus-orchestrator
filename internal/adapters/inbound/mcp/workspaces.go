@@ -1,0 +1,108 @@
+package mcp
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+
+	"nexus-orchestrator/internal/core/domain"
+)
+
+// workspaceToolDefs describes workspace discovery.
+func workspaceToolDefs() []toolDef {
+	return []toolDef{{
+		Name:        "list_workspaces",
+		Description: "List configured workspace roots and their stable IDs.",
+		InputSchema: inputSchema{Type: "object", Properties: map[string]property{}},
+	}}
+}
+
+// toolListWorkspaces returns the configured workspace roots.
+func (s *Server) toolListWorkspaces() (callToolResult, error) {
+	list := []domain.Workspace{}
+	if s.workspaces != nil {
+		list = s.workspaces.List()
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("mcp: list workspaces: %w", err)
+	}
+	return textResult(string(data)), nil
+}
+
+// validateWorkspaceArguments validates path-bearing MCP arguments.
+func (s *Server) validateWorkspaceArguments(tool string, args json.RawMessage) (json.RawMessage, error) {
+	if len(args) == 0 || string(args) == "null" {
+		return args, nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(args, &fields); err != nil {
+		return nil, fmt.Errorf("mcp: workspace arguments: %w", err)
+	}
+	var project, id string
+	for _, key := range []string{"projectPath", "project_path"} {
+		if raw, ok := fields[key]; ok {
+			if err := json.Unmarshal(raw, &project); err != nil {
+				return nil, fmt.Errorf("mcp: project path: %w", err)
+			}
+			if project != "" && project != "*" {
+				if rawID := fields["workspaceId"]; len(rawID) > 0 {
+					if err := json.Unmarshal(rawID, &id); err != nil {
+						return nil, fmt.Errorf("mcp: workspace ID: %w", err)
+					}
+				}
+				resolved, err := s.workspaces.Resolve(id, project)
+				if err != nil {
+					return nil, fmt.Errorf("mcp: resolve project: %w", err)
+				}
+				project = resolved
+				fields[key], _ = json.Marshal(project)
+			}
+		}
+	}
+	for _, key := range []string{"targetFile", "filePath", "claudeMDPath"} {
+		raw := fields[key]
+		if len(raw) == 0 {
+			continue
+		}
+		var file string
+		if err := json.Unmarshal(raw, &file); err != nil {
+			return nil, fmt.Errorf("mcp: decode file path: %w", err)
+		}
+		if file == "" {
+			continue
+		}
+		if project == "" || project == "*" {
+			if tool == "update_task" && key == "targetFile" {
+				continue
+			}
+			return nil, fmt.Errorf("mcp: project path required")
+		}
+		if filepath.IsAbs(file) && key != "targetFile" {
+			var err error
+			file, err = filepath.Rel(project, file)
+			if err != nil {
+				return nil, fmt.Errorf("mcp: relative file path: %w", err)
+			}
+		}
+		if err := s.workspaces.ValidateChild(project, file); err != nil {
+			return nil, fmt.Errorf("mcp: validate file path: %w", err)
+		}
+	}
+	if raw := fields["contextFiles"]; len(raw) > 0 {
+		var files []string
+		if err := json.Unmarshal(raw, &files); err != nil {
+			return nil, fmt.Errorf("mcp: context files: %w", err)
+		}
+		for _, file := range files {
+			if err := s.workspaces.ValidateChild(project, file); err != nil {
+				return nil, fmt.Errorf("mcp: context file: %w", err)
+			}
+		}
+	}
+	data, err := json.Marshal(fields)
+	if err != nil {
+		return nil, fmt.Errorf("mcp: encode arguments: %w", err)
+	}
+	return data, nil
+}

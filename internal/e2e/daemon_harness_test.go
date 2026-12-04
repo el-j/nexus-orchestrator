@@ -317,8 +317,11 @@ func (d *daemon) stop() error {
 }
 
 func (d *daemon) kill() {
-	if d.cmd.ProcessState == nil {
-		_ = d.cmd.Process.Kill()
+	_ = d.cmd.Process.Kill()
+	select {
+	case <-d.exited:
+	case <-time.After(20 * time.Second):
+		d.t.Errorf("daemon did not exit after kill")
 	}
 }
 

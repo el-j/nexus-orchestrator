@@ -212,7 +212,7 @@ func (h *healer) heal() string {
 // when the task was put on hold and the loop must stop.
 func (h *healer) chooseProvider() (hold bool) {
 	o, task, run := h.o, h.task, h.rh
-	if policy, ok, _ := LoadProjectPolicy(task.ProjectPath); ok {
+	if policy, ok, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath); ok {
 		o.enforceBudgets(run.chain, policy)
 	}
 	if cd, cooling := o.discovery.Cooldown(h.current, time.Now()); cooling {

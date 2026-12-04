@@ -19,6 +19,7 @@ import (
 	"nexus-orchestrator/internal/adapters/outbound/cmd_runner"
 	"nexus-orchestrator/internal/adapters/outbound/embedding_client"
 	"nexus-orchestrator/internal/adapters/outbound/fs_watcher"
+	"nexus-orchestrator/internal/adapters/outbound/fs_workspace"
 	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
 	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/adapters/outbound/sys_scanner"
@@ -35,10 +36,11 @@ const (
 
 // Config holds the startup parameters shared by every nexus entry point.
 type Config struct {
-	DBPath       string        // SQLite file (NEXUS_DB_PATH)
-	ListenAddr   string        // REST API address (NEXUS_LISTEN_ADDR)
-	MCPAddr      string        // MCP server address (NEXUS_MCP_ADDR)
-	ScanInterval time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	DBPath         string        // SQLite file (NEXUS_DB_PATH)
+	ListenAddr     string        // REST API address (NEXUS_LISTEN_ADDR)
+	MCPAddr        string        // MCP server address (NEXUS_MCP_ADDR)
+	ScanInterval   time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	WorkspaceRoots []string      // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
 }
 
 // ConfigFromEnv reads the configuration from the environment. A scan interval
@@ -55,6 +57,9 @@ func ConfigFromEnv() Config {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			cfg.ScanInterval = d
 		}
+	}
+	if v := os.Getenv("NEXUS_WORKSPACE_ROOTS"); v != "" {
+		cfg.WorkspaceRoots = filepath.SplitList(v)
 	}
 	return cfg.withDefaults()
 }
@@ -125,6 +130,21 @@ var newWatcher = fs_watcher.New
 func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, error) {
 	cfg = cfg.withDefaults()
 
+	var workspacePolicy ports.WorkspacePolicy
+	var writer ports.FileWriter = fs_writer.New()
+	if len(cfg.WorkspaceRoots) > 0 {
+		manager, err := fs_workspace.New(cfg.WorkspaceRoots)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
+		}
+		confinedWriter, err := fs_writer.NewWithRoots(cfg.WorkspaceRoots)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
+		}
+		workspacePolicy = manager
+		writer = confinedWriter
+	}
+
 	if cfg.DBPath == DefaultDBPath() && filepath.IsAbs(cfg.DBPath) {
 		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o700); err != nil {
 			return nil, fmt.Errorf("create data directory: %w", err)
@@ -148,9 +168,10 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	discoverySvc := services.NewDiscoveryService(BuildProviders()...)
 	sessionRepo := repo_sqlite.NewSessionRepo(repo)
 	brain := services.NewBrainService(repo_sqlite.NewKnowledgeRepo(repo), repo)
+	brain.SetWorkspaces(workspacePolicy)
 	configureEmbedding(brain)
-	orch := services.NewOrchestrator(discoverySvc, repo, fs_writer.New(), sessionRepo,
-		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain))
+	orch := services.NewOrchestrator(discoverySvc, repo, writer, sessionRepo,
+		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
 
@@ -210,17 +231,18 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
-			Activity: rt.Activity,
-			LogHub:   logHub,
-			MCPAddr:  cfg.MCPAddr,
-			Gateway:  gatewayHandler(discoverySvc, rt.Brain, orch),
+			Activity:   rt.Activity,
+			LogHub:     logHub,
+			MCPAddr:    cfg.MCPAddr,
+			Workspaces: workspacePolicy,
+			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
 		}
 	})
 	rt.goRun(func() {
-		if err := mcp.StartMCPServer(runCtx, orch, rt.Brain, cfg.MCPAddr); err != nil {
+		if err := mcp.StartMCPServerWithWorkspaces(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy); err != nil {
 			log.Printf("mcp: %v", err)
 			rt.fail(fmt.Errorf("mcp server: %w", err))
 		}

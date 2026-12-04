@@ -63,6 +63,9 @@ func (s *autoRunState) update(fn func(*domain.AutoModeRun)) {
 // StartAutoMode launches an autonomous end-to-end loop (Brain sync -> Plan -> Execute -> Verify/Repair -> Learn)
 // for req.ProjectPath and returns the initial run snapshot.
 func (o *OrchestratorService) StartAutoMode(_ context.Context, req domain.AutoModeRequest) (domain.AutoModeRun, error) {
+	if err := o.validateWorkspaceTask(domain.Task{ProjectPath: req.ProjectPath}); err != nil {
+		return domain.AutoModeRun{}, fmt.Errorf("automode: validate workspace: %w", err)
+	}
 	proj := strings.TrimSpace(req.ProjectPath)
 	if proj == "" {
 		return domain.AutoModeRun{}, fmt.Errorf("automode: projectPath is required")
@@ -189,7 +192,7 @@ func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoMo
 
 	// Phase 2: Plan (decompose goal or promote existing backlog).
 	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhasePlanning })
-	policy, _, policyErr := LoadProjectPolicy(proj)
+	policy, _, policyErr := loadWorkspacePolicy(o.workspaces, proj)
 	if policyErr != nil {
 		state.update(func(r *domain.AutoModeRun) {
 			r.Phase = domain.AutoPhaseFailed
@@ -474,25 +477,6 @@ func (o *OrchestratorService) autoReviewAndSignOff(ctx context.Context, state *a
 		return "stopped"
 	}
 	return ""
-}
-
-// autoDigestLearnings feeds settled tasks into the project brain for continuous memory.
-func (o *OrchestratorService) autoDigestLearnings(ctx context.Context, taskIDs []string) int {
-	o.mu.Lock()
-	brain := o.brain
-	o.mu.Unlock()
-	if brain == nil {
-		return 0
-	}
-	saved := 0
-	for _, id := range taskIDs {
-		t, err := o.GetTask(id)
-		if err != nil {
-			continue
-		}
-		saved += len(DigestTaskOutcome(ctx, brain, t, t.Status))
-	}
-	return saved
 }
 
 // Compile-time check that OrchestratorService implements ports.AutoModeManager.

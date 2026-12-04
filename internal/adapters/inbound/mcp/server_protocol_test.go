@@ -129,8 +129,8 @@ func TestMCP_ToolsList_Returns44Tools(t *testing.T) {
 	if err := json.Unmarshal(r.Result, &result); err != nil {
 		t.Fatalf("unmarshal result: %v", err)
 	}
-	if len(result.Tools) != 45 {
-		t.Errorf("expected 45 tools, got %d", len(result.Tools))
+	if len(result.Tools) != 46 {
+		t.Errorf("expected 46 tools, got %d", len(result.Tools))
 	}
 }
 

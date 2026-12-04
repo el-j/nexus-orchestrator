@@ -56,7 +56,7 @@ func (o *OrchestratorService) brainService() ports.BrainService {
 // model should actually get: the policy's verification command as the default, and
 // the briefing plus the rules ahead of the instruction. A broken policy is an error.
 func (o *OrchestratorService) applyProjectRules(ctx context.Context, task domain.Task, chain []ports.LLMClient, prompt string) (domain.Task, domain.ProjectPolicy, string, error) {
-	policy, hasPolicy, err := LoadProjectPolicy(task.ProjectPath)
+	policy, hasPolicy, err := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	if err != nil {
 		return task, policy, prompt, err
 	}
@@ -175,7 +175,7 @@ func (o *OrchestratorService) recordOutcome(taskID string, status domain.TaskSta
 	if err != nil {
 		return
 	}
-	policy, ok, err := LoadProjectPolicy(task.ProjectPath)
+	policy, ok, err := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	if err != nil || !ok || !policy.Remember {
 		return
 	}

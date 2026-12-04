@@ -18,7 +18,7 @@ func (o *OrchestratorService) PreviewRouting(ctx context.Context, projectPath, r
 	}
 	chain, ladder := o.routeChain(chain, task)
 	threshold := domain.DefaultQuotaThreshold
-	if policy, ok, perr := LoadProjectPolicy(projectPath); perr == nil && ok {
+	if policy, ok, perr := loadWorkspacePolicy(o.workspaces, projectPath); perr == nil && ok {
 		threshold = policy.QuotaLimit()
 	}
 	preview := domain.RoutingPreview{Role: role, Ladder: ladder, QuotaThreshold: threshold, Order: []domain.RoutingEntry{}}

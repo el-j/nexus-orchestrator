@@ -15,13 +15,24 @@ import (
 
 // handleCreateTask queues a task for the workers.
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
-	var req domain.Task
+	var req struct {
+		domain.Task
+		WorkspaceID string `json:"workspaceId"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	taskID, err := s.orch.SubmitTask(req)
+	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
+		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+		return
+	}
+	taskID, err := s.orch.SubmitTask(req.Task)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
 			writeJSONError(w, domain.ErrTaskOutputUnsupported.Error(), http.StatusBadRequest)
 			return
@@ -177,13 +188,24 @@ func (s *Server) handleCancelTask(w http.ResponseWriter, r *http.Request) {
 
 // handleCreateDraft stores a task in the backlog without running it.
 func (s *Server) handleCreateDraft(w http.ResponseWriter, r *http.Request) {
-	var task domain.Task
-	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
+	var req struct {
+		domain.Task
+		WorkspaceID string `json:"workspaceId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, "invalid JSON", http.StatusBadRequest)
 		return
 	}
-	id, err := s.orch.CreateDraft(task)
+	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
+		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+		return
+	}
+	id, err := s.orch.CreateDraft(req.Task)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -211,6 +233,10 @@ func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	result, err := s.orch.PromoteTask(id)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task not found", http.StatusNotFound)
 			return
@@ -235,6 +261,10 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.orch.UpdateTask(id, updates)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task not found", http.StatusNotFound)
 			return
@@ -258,6 +288,10 @@ func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := s.orch.ClaimTask(r.Context(), id, body.SessionID)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeJSONError(w, "task or session not found", http.StatusNotFound)
 			return

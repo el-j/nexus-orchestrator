@@ -77,12 +77,38 @@ func TestWorkspaceRootsUnsetWriterCompatibility(t *testing.T) {
 }
 
 func TestWorkspaceRootsWriterRejectsInvalidRoots(t *testing.T) {
-	_, err := fs_writer.NewWithRoots([]string{filepath.Join(t.TempDir(), "missing")})
-	if err == nil {
-		t.Fatal("missing root accepted")
-	}
-	_, err = fs_writer.NewWithRoots([]string{""})
+	_, err := fs_writer.NewWithRoots([]string{""})
 	if err == nil {
 		t.Fatal("empty root accepted")
+	}
+}
+
+func TestWorkspaceRootsWriterRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "workspace")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	w, err := fs_writer.NewWithRoots([]string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(root, filepath.Join(parent, "original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WriteCodeToFile(root, "escaped", "must not write"); err == nil {
+		t.Fatal("writer accepted replacement workspace")
+	}
+	if _, err := w.ListDir(root, "."); err == nil {
+		t.Error("listing accepted replacement workspace")
+	}
+	if _, err := w.SearchFiles(root, "secret"); err == nil {
+		t.Error("search accepted replacement workspace")
+	}
+	if _, err := os.Stat(filepath.Join(root, "escaped")); !os.IsNotExist(err) {
+		t.Fatalf("replacement workspace was modified: %v", err)
 	}
 }

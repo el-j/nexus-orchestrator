@@ -77,6 +77,8 @@ func (s *Server) routeSessions(r chi.Router) {
 // routeSystem registers health, logs, settings, the event stream, the observatory (usage, routing,
 // policy, activity), plan files and the discovery documents.
 func (s *Server) routeSystem(r chi.Router) {
+	r.Get("/api/workspaces", s.handleListWorkspaces)
+	r.Post("/api/workspaces/probe", s.handleProbeWorkspace)
 	r.Get("/api/health", s.handleHealth)
 	r.Get("/api/logs", s.handleGetLogs)
 	r.Get("/api/config", s.handleGetConfig)

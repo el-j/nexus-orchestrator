@@ -15,6 +15,9 @@ import (
 
 // SubmitTask enqueues a new Task and returns its generated ID.
 func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return "", fmt.Errorf("orchestrator: submit task: %w", err)
+	}
 	// Command validation
 	if !task.Command.IsValid() {
 		return "", fmt.Errorf("orchestrator: submit task: invalid command type %q", task.Command)
@@ -156,6 +159,9 @@ func (o *OrchestratorService) CancelTask(id string) error {
 
 // CreateDraft creates a task with StatusDraft without entering the execution queue.
 func (o *OrchestratorService) CreateDraft(task domain.Task) (string, error) {
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return "", fmt.Errorf("orchestrator: create draft: %w", err)
+	}
 	if task.Instruction == "" {
 		return "", fmt.Errorf("orchestrator: create draft: instruction is required")
 	}
@@ -213,6 +219,9 @@ func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error
 	if err != nil {
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
+	}
 	switch task.Status {
 	case domain.StatusDraft, domain.StatusBacklog, domain.StatusFailed, domain.StatusCancelled:
 	default:
@@ -264,6 +273,9 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	}
 	if updates.TargetFile != "" {
 		task.TargetFile = updates.TargetFile
+	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
 	if updates.ProviderName != "" {
 		task.ProviderName = updates.ProviderName
@@ -321,6 +333,9 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	task, err := repo.GetByID(ctx, taskID)
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: get task: %w", err)
+	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", err)
 	}
 
 	// Enforce project isolation: a session registered for project A must not claim

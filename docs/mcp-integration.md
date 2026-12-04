@@ -89,6 +89,12 @@ Reload the VS Code window after saving the configuration.
 | `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                     |
 | `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                 |
 
+### Workspaces (1)
+
+| Tool | Description |
+| ---- | ----------- |
+| `list_workspaces` | List daemon roots and stable workspace IDs |
+
 ### AI Sessions (5)
 
 | Tool                          | Description                                                            |
