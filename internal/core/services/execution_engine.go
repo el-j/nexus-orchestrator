@@ -43,7 +43,10 @@ var statusEventMap = map[domain.TaskStatus]ports.EventType{
 
 // statusEventType returns the event that announces a task status.
 func statusEventType(s domain.TaskStatus) ports.EventType {
-	return statusEventMap[s]
+	if eventType, ok := statusEventMap[s]; ok {
+		return eventType
+	}
+	return ports.EventTaskStatus
 }
 
 // emit publishes a TaskEvent if a broadcaster is configured.

@@ -259,7 +259,6 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
-	previousStatus := task.Status
 	if updates.Instruction != "" {
 		task.Instruction = updates.Instruction
 	}
@@ -290,14 +289,15 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 		task.Status = updates.Status
 	}
 	task.UpdatedAt = time.Now()
-	if err := o.repo.Update(o.dbCtx(), task); err != nil {
+	if writer, ok := o.repo.(ports.TaskUpdateEventWriter); ok {
+		err = writer.UpdateWithStatusEvent(o.dbCtx(), task)
+	} else {
+		err = o.repo.Update(o.dbCtx(), task)
+	}
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
-	if task.Status != previousStatus {
-		o.emit(task.ID, task.Status)
-	} else {
-		o.dispatch(ports.TaskEvent{Type: ports.EventTaskUpdated, TaskID: task.ID, Status: task.Status})
-	}
+	o.emit(task.ID, task.Status)
 	return task, nil
 }
 

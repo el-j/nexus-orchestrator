@@ -7,7 +7,7 @@ import (
 	"nexus-orchestrator/internal/core/ports"
 )
 
-func TestUpdateWithoutStatusTransitionEmitsTaskUpdated(t *testing.T) {
+func TestUpdateWithoutStatusTransitionPreservesLegacyStatusEvent(t *testing.T) {
 	orch, repo, _ := newFaultyOrch(t)
 	seedTask(t, repo, "unchanged-status", domain.StatusDraft)
 	b := &capturingBroadcaster{}
@@ -16,8 +16,8 @@ func TestUpdateWithoutStatusTransitionEmitsTaskUpdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	events := b.taskEvents()
-	if len(events) != 1 || events[0].Type != ports.EventTaskUpdated {
-		t.Fatalf("non-status edit emitted a status transition: %+v", events)
+	if len(events) != 1 || events[0].Type != ports.EventTaskDraft || events[0].Status != domain.StatusDraft {
+		t.Fatalf("metadata edit did not emit legacy draft notification: %+v", events)
 	}
 	if _, err := orch.UpdateTask("unchanged-status", domain.Task{Status: domain.StatusBacklog}); err != nil {
 		t.Fatal(err)

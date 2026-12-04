@@ -431,8 +431,9 @@ SSE events.
 The first frame is `{"type":"connected"}`.
 
 `GET /api/events/latest` returns `{"id": N}` (zero before the first status event).
-Use `?since=N` or `Last-Event-ID: N` to replay retained status transitions after N, in order,
+Use `?since=N` or `Last-Event-ID: N` to replay retained status notifications after N, in order,
 before following live events; the header takes precedence. Invalid cursors return 400.
+Successful metadata edits retain the existing status-type notification and receive a replay ID.
 An `event: replay-gap` means history was discarded; reconcile via `GET /api/tasks/{id}`.
 The bounded retention, delivery guarantees and configuration are described in
 [streaming.md](streaming.md#replaying-task-statuses).
@@ -453,7 +454,7 @@ The bounded retention, delivery guarantees and configuration are described in
 | `task.restart`     | The attempt starts over (a fallback or a correction): clear the buffer |
 | `task.draft`       | A draft was created                                                    |
 | `task.backlog`     | A task was moved to the backlog                                        |
-| `task.updated`     | A task's fields were edited                                            |
+| `task.updated`     | Non-status update notification (when used; not replayed)             |
 | `task.status`      | A foreign database writer stored an unrecognized status value          |
 
 **Other events:**

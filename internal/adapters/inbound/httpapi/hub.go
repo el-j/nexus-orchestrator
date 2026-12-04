@@ -105,7 +105,7 @@ func isReplayableStatusType(eventType ports.EventType) bool {
 	case ports.EventTaskQueued, ports.EventTaskProcessing, ports.EventTaskCompleted,
 		ports.EventTaskFailed, ports.EventTaskCancelled, ports.EventTaskTooLarge,
 		ports.EventTaskNoProvider, ports.EventTaskWaiting, ports.EventTaskDraft,
-		ports.EventTaskBacklog:
+		ports.EventTaskBacklog, ports.EventTaskStatus:
 		return true
 	default:
 		return false

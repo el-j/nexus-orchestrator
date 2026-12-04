@@ -327,6 +327,7 @@ const (
 	EventTaskDraft   EventType = "task.draft"
 	EventTaskBacklog EventType = "task.backlog"
 	EventTaskUpdated EventType = "task.updated"
+	EventTaskStatus  EventType = "task.status"
 	// EventTaskChunk carries a piece of the model's reply while it is being generated.
 	EventTaskChunk EventType = "task.chunk"
 	// EventTaskRestart tells subscribers to discard the text received so far: a new attempt

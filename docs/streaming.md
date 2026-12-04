@@ -17,13 +17,15 @@ on `task.restart` clear the buffer, on `task.chunk` append `text`.
 
 ## Replaying task statuses
 
-Task status transitions have an increasing numeric SSE `id:` and JSON `id`. To start at the
+Task status notifications have an increasing numeric SSE `id:` and JSON `id`. This includes
+the existing status-type notification emitted by a successful task metadata edit, even when
+the status is unchanged; it is recorded atomically with the edit. To start at the
 current position, get `{"id": N}` from `GET /api/events/latest`, then subscribe with
 `GET /api/events?since=N`. On reconnect, send the last processed ID as `Last-Event-ID`;
 the header takes precedence over `since`. Cursors must be non-negative integers. Both
 endpoints use the existing API authentication and origin policy.
 
-Replay returns retained status transitions after the cursor in ID order, then follows live
+Replay returns retained status notifications after the cursor in ID order, then follows live
 events. Delivery is at least once: save the last processed ID and deduplicate by ID. If the
 cursor is older than retained history, a named `replay-gap` event reports `since`, `oldestId`
 and `latestId`; reconcile affected tasks using `GET /api/tasks/{id}` rather than assuming

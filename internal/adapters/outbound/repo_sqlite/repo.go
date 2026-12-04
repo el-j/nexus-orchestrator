@@ -274,26 +274,7 @@ func (r *Repository) GetByProjectPathAndStatus(ctx context.Context, projectPath 
 // Update persists changes to an existing task's mutable fields.
 // Returns domain.ErrNotFound if no row with t.ID exists.
 func (r *Repository) Update(ctx context.Context, t domain.Task) error {
-	t.UpdatedAt = time.Now()
-	tagsJSON := []byte("[]")
-	if len(t.Tags) > 0 {
-		if b, mErr := json.Marshal(t.Tags); mErr == nil {
-			tagsJSON = b
-		}
-	}
-	depsJSON := marshalTags(t.DependsOn)
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE tasks SET instruction=?, target_file=?, provider_name=?, model_id=?, priority=?, tags=?, status=?, retry_count=?, ai_session_id=?, verification_command=?, max_correction_turns=?, verification_output=?, wait_until=?, depends_on=?, capture_output=?, updated_at=? WHERE id=?`,
-		t.Instruction, t.TargetFile, t.ProviderName, t.ModelID, t.Priority, string(tagsJSON), string(t.Status), t.RetryCount, t.AISessionID, t.VerificationCommand, t.MaxCorrectionTurns, t.VerificationOutput, waitMillis(t.WaitUntil), string(depsJSON), t.CaptureOutput, t.UpdatedAt.UnixMilli(), t.ID,
-	)
-	if err != nil {
-		return fmt.Errorf("sqlite: update task: %w", err)
-	}
-	n := affected(res)
-	if n == 0 {
-		return fmt.Errorf("sqlite: update task: %w", domain.ErrNotFound)
-	}
-	return nil
+	return updateTask(ctx, r.db, t)
 }
 
 // Close releases the underlying database connection.
