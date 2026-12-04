@@ -221,6 +221,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	// Provider discovery and agent detection.
 	scanner := sys_scanner.New()
+	scanner.SetWorkspaces(workspacePolicy)
 	orch.WithSystemScanner(scanner)
 	orch.SetAgentScanner(scanner)
 	orch.SetDiscoveredAgentRepo(repo_sqlite.NewDiscoveredAgentRepo(repo))
@@ -247,7 +248,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 			LogHub:     logHub,
 			MCPAddr:    cfg.MCPAddr,
 			Workspaces: workspacePolicy,
-			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch),
+			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
@@ -383,7 +384,10 @@ func configureEmbedding(brain *services.BrainServiceImpl) {
 // gatewayHandler builds the OpenAI-compatible gateway the REST API serves under /v1: it routes through
 // the daemon's own providers, puts the memory of the project named in X-Nexus-Project in front of the
 // conversation and enters what each call consumed in the usage ledger.
-func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger gateway.UsageRecorder) http.Handler {
+func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger *services.OrchestratorService, workspaces ports.WorkspacePolicy) http.Handler {
 	cfg := gateway.Config{Context: gateway.NewBrainContext(brain), Usage: ledger}
+	if workspaces != nil {
+		cfg.Policy = ledger
+	}
 	return gateway.NewServer(cfg, gateway.NewGateway(cfg, discovery)).Routes()
 }

@@ -15,7 +15,26 @@ import (
 // workspaceMiddleware rejects project and file paths outside configured roots.
 func (s *Server) workspaceMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.workspaces == nil || !strings.HasPrefix(r.URL.Path, "/api/") {
+		if s.workspaces == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/v1/") {
+			if project := strings.TrimSpace(r.Header.Get("X-Nexus-Project")); project != "" {
+				resolved, err := s.workspaces.Resolve("", project)
+				if err != nil {
+					writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+					return
+				}
+				if err := s.workspaces.ValidateChild(resolved, ".nexus/policy.json"); err != nil {
+					writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}

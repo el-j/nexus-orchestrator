@@ -80,6 +80,11 @@ var baselineRules = []string{
 // DefaultPolicy returns a starting policy for the stack found in projectPath.
 func DefaultPolicy(projectPath string) domain.ProjectPolicy {
 	has := func(name string) bool { _, err := os.Stat(filepath.Join(projectPath, name)); return err == nil }
+	return defaultPolicy(has)
+}
+
+// defaultPolicy builds a policy using the supplied stack-marker check.
+func defaultPolicy(has func(string) bool) domain.ProjectPolicy {
 	var verify []string
 	if has("go.mod") {
 		verify = append(verify, "go vet ./... && go test ./...")
@@ -120,13 +125,16 @@ func EnsureProjectPolicy(projectPath string) (bool, error) {
 }
 
 // ensureProjectPolicyRoot creates a default policy through a confined project handle.
-func ensureProjectPolicyRoot(projectPath string, root *os.Root) (bool, error) {
+func ensureProjectPolicyRoot(root *os.Root) (bool, error) {
 	if _, err := root.Lstat(filepath.FromSlash(PolicyFile)); err == nil {
 		return false, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return false, fmt.Errorf("policy: %w", err)
 	}
-	data, _ := json.MarshalIndent(DefaultPolicy(projectPath), "", "  ")
+	data, _ := json.MarshalIndent(defaultPolicy(func(name string) bool {
+		_, err := root.Stat(name)
+		return err == nil
+	}), "", "  ")
 	if err := writePolicyFileRoot(root, append(data, '\n')); err != nil {
 		return false, err
 	}

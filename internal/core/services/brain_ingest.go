@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"nexus-orchestrator/internal/core/domain"
 	"os"
@@ -31,21 +32,36 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 	if claudeMDPath != "" {
 		paths = []string{claudeMDPath}
 	} else {
+		stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
+		if policyRoot != nil {
+			stat = policyRoot.Stat
+		}
 		for _, group := range instructionFiles {
 			for _, rel := range group {
-				if _, err := os.Stat(filepath.Join(projectPath, rel)); err == nil {
+				if _, err := stat(rel); err == nil {
 					paths = append(paths, filepath.Join(projectPath, rel))
 					break
 				}
 			}
 		}
 		for _, readme := range []string{"README.md", "readme.md"} {
-			if _, err := os.Stat(filepath.Join(projectPath, readme)); err == nil {
+			if _, err := stat(readme); err == nil {
 				paths = append(paths, filepath.Join(projectPath, readme))
 				break
 			}
 		}
-		paths = append(paths, findDocFiles(projectPath)...)
+		if policyRoot != nil {
+			if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
+				return domain.BrainStatus{}, fmt.Errorf("brain_service: init docs: %w", err)
+			}
+			for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
+				return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
+			}) {
+				paths = append(paths, filepath.Join(projectPath, name))
+			}
+		} else {
+			paths = append(paths, findDocFiles(projectPath)...)
+		}
 	}
 	for _, path := range paths {
 		if _, err := b.IngestFromFile(ctx, projectPath, path); err != nil {
@@ -55,7 +71,7 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 	var created bool
 	var err error
 	if policyRoot != nil {
-		created, err = ensureProjectPolicyRoot(projectPath, policyRoot)
+		created, err = ensureProjectPolicyRoot(policyRoot)
 	} else {
 		created, err = EnsureProjectPolicy(projectPath)
 	}
@@ -318,7 +334,12 @@ func (b *BrainServiceImpl) ingestMarkdown(ctx context.Context, projectPath, src 
 
 // scanDocDir recursively collects markdown files in dir, skipping archive and hidden folders.
 func scanDocDir(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	return scanDocDirWith(dir, os.ReadDir)
+}
+
+// scanDocDirWith discovers documentation using the supplied directory reader.
+func scanDocDirWith(dir string, readDir func(string) ([]os.DirEntry, error)) []string {
+	entries, err := readDir(dir)
 	if err != nil {
 		return nil
 	}
@@ -329,7 +350,7 @@ func scanDocDir(dir string) []string {
 			if name == "archive" || name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") {
 				continue
 			}
-			out = append(out, scanDocDir(filepath.Join(dir, e.Name()))...)
+			out = append(out, scanDocDirWith(filepath.Join(dir, e.Name()), readDir)...)
 			continue
 		}
 		if strings.HasSuffix(name, ".md") {

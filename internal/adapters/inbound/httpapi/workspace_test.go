@@ -68,3 +68,37 @@ func TestWorkspaceHTTPProbeAndAdmission(t *testing.T) {
 		t.Errorf("policy outside project: got %d", response.Code)
 	}
 }
+
+func TestWorkspaceHTTPGatewayProjectAdmission(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	manager, err := fs_workspace.New([]string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handler := httpapi.NewServer(&mockOrchestrator{}, nil, nil).WithWorkspaces(manager).WithGateway(gateway).Handler()
+	for _, tc := range []struct {
+		project string
+		want    int
+	}{{root, http.StatusNoContent}, {outside, http.StatusForbidden}} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewBufferString("{}"))
+		req.Header.Set("X-Nexus-Project", tc.project)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("gateway project %q: HTTP %d, want %d", tc.project, rec.Code, tc.want)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(root, ".nexus")); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewBufferString("{}"))
+	req.Header.Set("X-Nexus-Project", root)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("gateway project with escaped policy: HTTP %d, want 403", rec.Code)
+	}
+}

@@ -24,11 +24,19 @@ import (
 var _ ports.SystemScanner = (*Scanner)(nil)
 
 // Scanner finds LLM providers installed or running on the local machine.
-type Scanner struct{ httpClient *http.Client }
+type Scanner struct {
+	httpClient *http.Client
+	workspaces ports.WorkspacePolicy
+}
 
 // New returns a Scanner that probes endpoints with a short-timeout HTTP client.
 func New() *Scanner {
 	return &Scanner{httpClient: &http.Client{Timeout: 2 * time.Second}}
+}
+
+// SetWorkspaces confines project plan discovery to configured workspace roots.
+func (s *Scanner) SetWorkspaces(workspaces ports.WorkspacePolicy) {
+	s.workspaces = workspaces
 }
 
 type portTarget struct {

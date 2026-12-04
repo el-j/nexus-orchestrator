@@ -24,6 +24,8 @@ type Config struct {
 	Context ContextProvider
 	// Usage receives what each answered call consumed; nil records nothing.
 	Usage UsageRecorder
+	// Policy optionally confines project-policy reads to configured workspaces.
+	Policy ports.PolicyManager
 }
 
 // ContextProvider returns the knowledge of a project that is relevant to a question, as text for a
@@ -82,7 +84,10 @@ func (g *Gateway) ResolveChain(ctx context.Context, modelOrRole, projectPath str
 		candidates = all
 	}
 
-	policy, ok, err := services.LoadProjectPolicy(projectPath)
+	policy, ok, err := g.readPolicy(ctx, projectPath)
+	if err != nil && g.cfg.Policy != nil {
+		return nil, nil, fmt.Errorf("gateway: resolve project policy: %w", err)
+	}
 	if err != nil || !ok {
 		policy = domain.ProjectPolicy{}
 	}
@@ -172,6 +177,35 @@ func ApplyPolicyBudget(msgs []domain.Message, projectPath string, clientBudget i
 	return msgs
 }
 
+// readPolicy uses the configured confined policy manager when present.
+func (g *Gateway) readPolicy(ctx context.Context, projectPath string) (domain.ProjectPolicy, bool, error) {
+	if g.cfg.Policy != nil {
+		if projectPath == "" {
+			return domain.ProjectPolicy{}, false, nil
+		}
+		return g.cfg.Policy.GetProjectPolicy(ctx, projectPath)
+	}
+	return services.LoadProjectPolicy(projectPath)
+}
+
+// applyPolicyBudget applies the same budget using the configured policy manager.
+func (g *Gateway) applyPolicyBudget(ctx context.Context, msgs []domain.Message, projectPath string, clientBudget int) ([]domain.Message, error) {
+	budget := clientBudget
+	if budget <= 0 && projectPath != "" {
+		policy, ok, err := g.readPolicy(ctx, projectPath)
+		if err != nil && g.cfg.Policy != nil {
+			return nil, fmt.Errorf("gateway: resolve project policy: %w", err)
+		}
+		if ok && policy.HistoryBudget > 0 {
+			budget = policy.HistoryBudget
+		}
+	}
+	if budget > 0 {
+		return services.TrimHistoryTokens(msgs, budget), nil
+	}
+	return msgs, nil
+}
+
 // ExecuteChat sends messages to the best available provider with automatic failover.
 func (g *Gateway) ExecuteChat(ctx context.Context, req ChatCompletionRequest, projectPath string) (*ChatCompletionResponse, error) {
 	chain, _, err := g.ResolveChain(ctx, req.Model, projectPath)
@@ -179,7 +213,11 @@ func (g *Gateway) ExecuteChat(ctx context.Context, req ChatCompletionRequest, pr
 		return nil, err
 	}
 
-	domainMsgs := g.withContext(ctx, ApplyPolicyBudget(toDomainMessages(req.Messages), projectPath, req.HistoryBudget), projectPath)
+	msgs, err := g.applyPolicyBudget(ctx, toDomainMessages(req.Messages), projectPath, req.HistoryBudget)
+	if err != nil {
+		return nil, err
+	}
+	domainMsgs := g.withContext(ctx, msgs, projectPath)
 	var lastErr error
 	now := time.Now()
 
@@ -236,7 +274,11 @@ func (g *Gateway) StreamChat(ctx context.Context, req ChatCompletionRequest, pro
 		return nil, err
 	}
 
-	domainMsgs := g.withContext(ctx, ApplyPolicyBudget(toDomainMessages(req.Messages), projectPath, req.HistoryBudget), projectPath)
+	msgs, err := g.applyPolicyBudget(ctx, toDomainMessages(req.Messages), projectPath, req.HistoryBudget)
+	if err != nil {
+		return nil, err
+	}
+	domainMsgs := g.withContext(ctx, msgs, projectPath)
 	var lastErr error
 	now := time.Now()
 
