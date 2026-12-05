@@ -86,6 +86,45 @@ automatically; for hosted models set `NEXUS_ANTHROPIC_API_KEY`, `NEXUS_OPENAI_AP
 `NEXUS_GEMINI_API_KEY` or `NEXUS_GITHUBCOPILOT_TOKEN` before `make start`. `make status` lists what the
 daemon found. Without a provider the queue and the agent-coordination flow still work.
 
+## Optional: run a model directly
+
+`nexus-model` is a separate, opt-in Go inference service. It does not replace LM Studio or
+Ollama. Build it with `make build-model`, then start it in a terminal:
+
+```sh
+# Local GGUF file or a compatible safetensors checkpoint directory:
+build/native/nexus-model --model /absolute/path/to/model.gguf
+
+# Or explicitly download a compatible model on first start:
+build/native/nexus-model --model hf:Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:q4_k_m
+```
+
+The service listens only on loopback, by default at `127.0.0.1:63989`, and exposes an
+OpenAI-compatible API. `--addr` can select another loopback address and port. While
+the model downloads and loads, requests return HTTP 503; stop the process and start it
+with another `--model` to switch. A shutdown during loading exits the service, but the
+runtime does not support canceling an in-progress download in-process. Model downloads
+are managed and verified by the
+[goinfer runtime](https://github.com/townsendmerino/goinfer); check model licenses
+and disk and memory requirements first. On Apple Silicon the build includes its Metal
+backend; unsupported architectures, quantizations or hardware may fail or use CPU.
+Some quantized MLX formats are not supported. The runtime can create model-sized
+sidecar files next to local weights. This service is unauthenticated and is intended
+only for a trusted local machine.
+
+Register it using the existing provider configuration UI, MCP tool or REST API.
+For example, after starting it:
+
+```sh
+curl -X POST http://127.0.0.1:63987/api/providers/config \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Nexus Local","kind":"openaicompat","baseUrl":"http://127.0.0.1:63989/v1","model":"nexus-local","enabled":true}'
+```
+
+If the daemon uses `NEXUS_API_TOKEN`, include its bearer token in the request. This
+first version selects one model at service startup; the existing provider configuration
+surfaces connect to it, but do not yet manage its download or lifecycle.
+
 ## Troubleshooting
 
 | Symptom                                        | Cause                                                                                                        |
