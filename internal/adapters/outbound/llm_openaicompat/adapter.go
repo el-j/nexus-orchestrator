@@ -251,7 +251,7 @@ func (a *Adapter) chat(ctx context.Context, messages []map[string]string) (strin
 		return "", err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s: unexpected status %d%s", a.name, resp.StatusCode, errorDetail(resp.Body))
+		return "", fmt.Errorf("%s: unexpected status %d%s", a.name, resp.StatusCode, httperr.Detail(resp.Body))
 	}
 	return a.decodeCompletion(resp.Body)
 }
@@ -275,20 +275,6 @@ func (a *Adapter) decodeCompletion(body io.Reader) (string, error) {
 		return "", fmt.Errorf("%s: no choices in response", a.name)
 	}
 	return result.Choices[0].Message.Content, nil
-}
-
-// errorDetail extracts ": <message>" from an OpenAI-style error body
-// ({"error":{"message":"..."}}), or "" when the body carries none.
-func errorDetail(body io.Reader) string {
-	var e struct {
-		Error struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	if err := json.NewDecoder(io.LimitReader(body, 4096)).Decode(&e); err != nil || e.Error.Message == "" {
-		return ""
-	}
-	return ": " + e.Error.Message
 }
 
 // setAuthHeader adds the bearer key when one is configured; local servers need none.

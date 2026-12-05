@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- LM Studio model discovery uses the native models API, reports loaded instances accurately, and avoids the invalid `/api/v0/model` endpoint.
 - A data race between the worker routing a task and Auto-Mode reading its provider (`runHandle.chain`) made `develop` CI fail under `-race`.
 
 ### Added

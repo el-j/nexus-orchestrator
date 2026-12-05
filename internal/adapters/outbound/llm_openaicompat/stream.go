@@ -109,7 +109,7 @@ func (a *Adapter) openStream(ctx context.Context, messages []domain.Message) (*h
 	}
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
-		return nil, fmt.Errorf("%s: unexpected status %d%s", a.name, resp.StatusCode, errorDetail(resp.Body))
+		return nil, fmt.Errorf("%s: unexpected status %d%s", a.name, resp.StatusCode, httperr.Detail(resp.Body))
 	}
 	return resp, nil
 }

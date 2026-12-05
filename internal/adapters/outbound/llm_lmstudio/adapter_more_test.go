@@ -16,7 +16,7 @@ import (
 type lmState struct {
 	model   atomic.Value // string
 	ctx     atomic.Int32
-	native  atomic.Bool // whether /api/v0/model works
+	native  atomic.Bool // whether native discovery works
 	infoHit atomic.Int32
 }
 
@@ -28,13 +28,17 @@ func lmServer(t *testing.T) (*httptest.Server, *lmState) {
 	st.native.Store(true)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v0/model":
+		case "/api/v1/models":
 			st.infoHit.Add(1)
 			if !st.native.Load() {
 				http.NotFound(w, r)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"identifier": st.model.Load(), "contextLength": st.ctx.Load()})
+			_ = json.NewEncoder(w).Encode(map[string]any{"models": []map[string]any{{
+				"type": "llm", "key": st.model.Load(), "loaded_instances": []map[string]any{{
+					"id": st.model.Load(), "config": map[string]any{"context_length": st.ctx.Load()},
+				}},
+			}}})
 		case "/v1/models":
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": "fallback-model"}}})
 		default:
@@ -77,7 +81,11 @@ func TestModelInfo_RecoversWhenLMStudioWasDownAtFirstCall(t *testing.T) {
 			http.Error(w, "loading", http.StatusServiceUnavailable)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"identifier": "late-model", "contextLength": 2048})
+		_ = json.NewEncoder(w).Encode(map[string]any{"models": []map[string]any{{
+			"type": "llm", "key": "late-model", "loaded_instances": []map[string]any{{
+				"id": "late-model", "config": map[string]any{"context_length": 2048},
+			}},
+		}}})
 	}))
 	defer srv.Close()
 	a := NewLMStudioAdapter(srv.URL + "/v1")
@@ -91,19 +99,19 @@ func TestModelInfo_RecoversWhenLMStudioWasDownAtFirstCall(t *testing.T) {
 	}
 }
 
-func TestModelInfo_FallsBackToTheModelsListAndKeepsLastKnownOnFailure(t *testing.T) {
+func TestModelInfo_FallsBackToAvailableModelsWithoutClaimingTheyAreLoaded(t *testing.T) {
 	fast(t)
 	srv, st := lmServer(t)
 	st.native.Store(false)
 	a := NewLMStudioAdapter(srv.URL + "/v1")
-	if a.ActiveModel() != "fallback-model" {
-		t.Errorf("fallback to /models: %q", a.ActiveModel())
+	if a.ActiveModel() != "" || a.activeModelOrDefault(context.Background()) != "fallback-model" {
+		t.Errorf("fallback should select an available model without calling it active")
 	}
 	// Server goes away: the last known model is kept.
 	srv.Close()
 	time.Sleep(30 * time.Millisecond)
-	if a.ActiveModel() != "fallback-model" {
-		t.Errorf("last known value lost: %q", a.ActiveModel())
+	if a.ActiveModel() != "" || a.activeModelOrDefault(context.Background()) != "fallback-model" {
+		t.Error("last known available model lost")
 	}
 }
 
