@@ -344,7 +344,8 @@ func (d *daemon) stop() error {
 func (d *daemon) kill() {
 	_ = d.cmd.Process.Kill()
 	select {
-	case <-d.exited:
+	case err := <-d.exited:
+		d.exited <- err // a second kill (the cleanup after a test killed it) sees the same exit
 	case <-time.After(20 * time.Second):
 		d.t.Errorf("daemon did not exit after kill")
 	}

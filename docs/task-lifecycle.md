@@ -74,6 +74,17 @@ A client that lost an answer must not guess. Use a key, or read the task (`GET /
 | **I1** | With an `Idempotency-Key`, a repeated submit returns the first task (`200`, same `task_id`); the same key with a different request is `409`. Keys are daemon-wide, survive a restart and expire after `NEXUS_IDEMPOTENCY_RETENTION` (7 days). | `TestIdempotencyRESTSubmitLookupAndRestart` and the two tests beside it  |
 | **I2** | A keyed promotion replays its first result, also when it races with itself.                                                                                                                                                                   | `TestIdempotencyMCPSubmitAndConcurrentPromotion`                         |
 
+### Failures
+
+Proved against the real daemon binary, killed with SIGKILL so it has no chance to clean up.
+
+| ID     | Guarantee                                                                                                                                                              | Asserted by                                                     |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **F1** | A task that was running when the daemon was killed is queued again and run once more. The crash never completes it, and its check runs exactly once after the restart. | `TestFailureKilledWhileRunningTheTaskRunsAgainAndCompletesOnce` |
+| **F2** | A keyed submit whose answer was lost with the process returns the first task after the restart (`200`, same `task_id`); only one task exists.                          | `TestFailureLostAnswerAcrossAKillIsAnsweredByTheKey`            |
+| **F3** | A subscriber that was cut off, even by a killed daemon, reconnects with `Last-Event-ID` and gets every status event it missed, once and in order.                      | `TestFailureEventStreamResumesAfterADisconnectAndAKill`         |
+| **F4** | A task cancelled before a kill is not run again after the restart: no file, never `COMPLETED`.                                                                         | `TestFailureCancelledTaskStaysCancelledAcrossAKill`             |
+
 ### Events
 
 The stream is `GET /api/events` (server-sent events). See [streaming](streaming.md) for the frames.
@@ -90,7 +101,7 @@ Delivery is **at least once**. A client keeps the last number it processed, igno
 
 ## Limits to know about
 
-These are the places where the daemon does less than a client might assume. They are stated so a client can plan for them; the failure-injection tests of the next plan step prove the behaviour at each crash point.
+These are the places where the daemon does less than a client might assume. They are stated so a client can plan for them; the failure-injection guarantees F1 to F4 prove the behaviour at the crash points.
 
 1. **A crash can run a task twice** (L10). The task was `PROCESSING`, so it is queued again: the target file is written again, the check runs again, an agentic task repeats its edits and commands. Make verification commands and agentic work safe to repeat. A task an agent session had claimed is queued again too, so the daemon and the agent can both work on it.
 2. **Accepted is not stopped** (L6). `204` on a running task means the cancel was accepted. If the task had finished its work at that moment it ends `COMPLETED` or `FAILED` instead. Read the task for the outcome.
