@@ -1,3 +1,10 @@
+---
+id: TASK-278
+title: 'sys_scanner: Agent-specific probes'
+planId: PLAN-044
+status: done
+---
+
 # TASK-278 — sys_scanner: Agent-specific probes
 
 **Plan:** PLAN-044  

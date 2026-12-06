@@ -1,3 +1,11 @@
+---
+id: TASK-317
+title: 'sys_scanner sub-agent enrichment from ~/.claude/projects JSONL'
+role: 'backend'
+planId: PLAN-048
+status: done
+---
+
 # TASK-317: sys_scanner sub-agent enrichment from ~/.claude/projects JSONL
 
 **Plan:** PLAN-048

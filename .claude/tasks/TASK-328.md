@@ -1,3 +1,11 @@
+---
+id: TASK-328
+title: 'AIActivity domain type + ActivityReader port'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-328: AIActivity domain type + ActivityReader port
 
 **Plan:** PLAN-050 · Wave 1

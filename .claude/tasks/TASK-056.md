@@ -1,3 +1,11 @@
+---
+id: TASK-056
+title: 'Dashboard: full provider management UI + task submission form'
+role: 'api (dashboard HTML)'
+planId: PLAN-006
+status: done
+---
+
 # TASK-056 — Dashboard: full provider management UI + task submission form
 
 **Plan:** PLAN-006  

@@ -1,3 +1,10 @@
+---
+id: TASK-262
+title: 'Add DesktopApp/LocalAI/VLLM/TextGenUI to buildProviderFromConfig()'
+planId: PLAN-040
+status: done
+---
+
 # TASK-262 — Add DesktopApp/LocalAI/VLLM/TextGenUI to buildProviderFromConfig()
 
 **Plan**: PLAN-040  

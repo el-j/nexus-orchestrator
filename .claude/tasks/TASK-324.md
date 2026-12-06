@@ -1,3 +1,10 @@
+---
+id: TASK-324
+title: 'Fix Vite proxy config'
+planId: PLAN-049
+status: done
+---
+
 # TASK-324: Fix Vite proxy config
 
 **Plan:** PLAN-049

@@ -1,3 +1,11 @@
+---
+id: TASK-054
+title: 'Backend: OrchestratorService implements 3 new port methods'
+role: 'backend'
+planId: PLAN-006
+status: done
+---
+
 # TASK-054 — Backend: OrchestratorService implements 3 new port methods
 
 **Plan:** PLAN-006  

@@ -1,3 +1,10 @@
+---
+id: TASK-384
+title: 'VS Code extension — workspace isolation tests'
+planId: PLAN-055
+status: done
+---
+
 # TASK-384: VS Code extension — workspace isolation tests
 
 **Plan:** PLAN-055 | **Wave:** 5 | **Status:** done | **Role:** testing

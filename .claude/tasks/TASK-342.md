@@ -1,3 +1,11 @@
+---
+id: TASK-342
+title: 'Project activity view'
+role: 'UI Designer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-342: Project activity view
 
 **Plan:** PLAN-050 · Wave 4

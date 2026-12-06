@@ -1,3 +1,10 @@
+---
+id: TASK-379
+title: 'Fix HistoryView + LiveActivityView — pass projectPath to API'
+planId: PLAN-055
+status: done
+---
+
 # TASK-379: Fix HistoryView + LiveActivityView — pass projectPath to API
 
 **Plan:** PLAN-055 | **Wave:** 3 | **Status:** done | **Role:** frontend

@@ -1,3 +1,11 @@
+---
+id: TASK-321
+title: 'Frontend — AIAgentsView sub-agent tree + model badge + workingDir'
+role: 'frontend'
+planId: PLAN-048
+status: done
+---
+
 # TASK-321: Frontend — AIAgentsView sub-agent tree + model badge + workingDir
 
 **Plan:** PLAN-048

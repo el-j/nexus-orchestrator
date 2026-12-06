@@ -1,3 +1,11 @@
+---
+id: TASK-337
+title: 'Wire activity service into entry points'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-337: Wire activity service into entry points
 
 **Plan:** PLAN-050 · Wave 3

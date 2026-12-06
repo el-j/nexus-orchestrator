@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The docs site renders its guides and the API reference to HTML at build time, so the markdown parser no longer ships to the browser (docs bundle 137.3 to 127.0 KiB gz). The frontend drops Vue's unused Options API support and the modulepreload polyfill (110.3 to 108.5 KiB gz). Bundle budgets are unchanged.
+- Split the most complex functions of wait_for_task, auto-mode, LM Studio model listing and agent discovery into small units; behaviour is unchanged. Removed the unused `useProviderActivity` composable.
+- The Go coverage gate is met again (100 %); see `docs/audit-2026-12-06.md` for the audit behind this.
+
 ### Fixed
 
 - LM Studio model discovery uses the native models API, reports loaded instances accurately, and avoids the invalid `/api/v0/model` endpoint.

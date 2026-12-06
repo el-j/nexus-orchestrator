@@ -1,3 +1,10 @@
+---
+id: TASK-287
+title: 'Frontend: Per-agent task timeline'
+planId: PLAN-044
+status: done
+---
+
 # TASK-287 — Frontend: Per-agent task timeline
 
 **Plan:** PLAN-044  

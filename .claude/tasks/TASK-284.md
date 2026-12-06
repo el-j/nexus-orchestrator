@@ -1,3 +1,10 @@
+---
+id: TASK-284
+title: 'VS Code: `nexus.delegateToNexus` command'
+planId: PLAN-044
+status: done
+---
+
 # TASK-284 — VS Code: `nexus.delegateToNexus` command
 
 **Plan:** PLAN-044  

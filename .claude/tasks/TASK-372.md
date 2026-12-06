@@ -1,3 +1,10 @@
+---
+id: TASK-372
+title: 'Plan scanner — Enrich nexus-kind summary with project stats from orchestrator.json'
+planId: PLAN-054
+status: done
+---
+
 # TASK-372: Plan scanner — Enrich nexus-kind summary with project stats from orchestrator.json
 
 **Plan:** PLAN-054 | **Wave:** 1 | **Status:** done | **Role:** backend

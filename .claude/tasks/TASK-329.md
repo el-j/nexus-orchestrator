@@ -1,3 +1,11 @@
+---
+id: TASK-329
+title: 'AIActivityRepository port + SQLite implementation'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-329: AIActivityRepository port + SQLite implementation
 
 **Plan:** PLAN-050 · Wave 1

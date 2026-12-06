@@ -5,7 +5,7 @@
     "nextTaskId": 683,
     "nextPlanId": 85
   },
-  "activePlanId": "PLAN-085",
+  "activePlanId": null,
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",

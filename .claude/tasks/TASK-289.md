@@ -1,3 +1,10 @@
+---
+id: TASK-289
+title: 'Go tests for PLAN-044 components'
+planId: PLAN-044
+status: done
+---
+
 # TASK-289 — Go tests for PLAN-044 components
 
 **Plan:** PLAN-044  

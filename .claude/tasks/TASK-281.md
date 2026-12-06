@@ -1,3 +1,10 @@
+---
+id: TASK-281
+title: 'HTTP API: discovered agents + delegate + SSE session tasks'
+planId: PLAN-044
+status: done
+---
+
 # TASK-281 — HTTP API: discovered agents + delegate + SSE session tasks
 
 **Plan:** PLAN-044  

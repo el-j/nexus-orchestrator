@@ -1,3 +1,10 @@
+---
+id: TASK-285
+title: 'VS Code: `NexusClient` additions'
+planId: PLAN-044
+status: done
+---
+
 # TASK-285 — VS Code: `NexusClient` additions
 
 **Plan:** PLAN-044  

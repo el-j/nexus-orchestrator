@@ -1,3 +1,10 @@
+---
+id: TASK-361
+title: 'Fix .continue MCP config file'
+planId: PLAN-052
+status: done
+---
+
 # TASK-361: Fix .continue MCP config file
 
 **Plan:** PLAN-052 | **Wave:** 6 | **Status:** done

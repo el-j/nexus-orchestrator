@@ -1,3 +1,11 @@
+---
+id: TASK-334
+title: 'Network probe activity reader'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-334: Network probe activity reader
 
 **Plan:** PLAN-050 · Wave 2

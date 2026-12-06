@@ -1,3 +1,11 @@
+---
+id: TASK-345
+title: 'VS Code status bar — activity summary'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-345: VS Code status bar — activity summary
 
 **Plan:** PLAN-050 · Wave 5

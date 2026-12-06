@@ -1,3 +1,10 @@
+---
+id: TASK-276
+title: 'Domain: `DiscoveredAgent` type + `AISession` field extensions'
+planId: PLAN-044
+status: done
+---
+
 # TASK-276 — Domain: `DiscoveredAgent` type + `AISession` field extensions
 
 **Plan:** PLAN-044  

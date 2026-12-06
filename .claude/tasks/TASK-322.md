@@ -1,3 +1,11 @@
+---
+id: TASK-322
+title: 'VS Code extension — modelId in registerSession + display'
+role: 'vscode'
+planId: PLAN-048
+status: done
+---
+
 # TASK-322: VS Code extension — modelId in registerSession + display
 
 **Plan:** PLAN-048

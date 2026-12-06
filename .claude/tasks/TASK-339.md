@@ -1,3 +1,11 @@
+---
+id: TASK-339
+title: 'Rebuild LiveActivityView — unified real-time timeline'
+role: 'UI Designer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-339: Rebuild LiveActivityView — unified real-time timeline
 
 **Plan:** PLAN-050 · Wave 4
