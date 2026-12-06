@@ -5,7 +5,6 @@ package mcp
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,75 +32,7 @@ const (
 
 // ----- JSON-RPC 2.0 envelope types -----
 
-type rpcRequest struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params,omitempty"`
-}
-
-type rpcResponse struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  any             `json:"result,omitempty"`
-	Error   *rpcError       `json:"error,omitempty"`
-}
-
-type rpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}
-
 // ----- MCP protocol types -----
-
-type serverInfo struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	// Instructions is surfaced by MCP clients (e.g. Claude Desktop, Cursor) as a
-	// system-level hint that tells the AI how to start working with this server.
-	Instructions string `json:"instructions,omitempty"`
-}
-
-type capabilities struct {
-	Tools map[string]any `json:"tools"`
-}
-
-type initializeResult struct {
-	ProtocolVersion string       `json:"protocolVersion"`
-	Capabilities    capabilities `json:"capabilities"`
-	ServerInfo      serverInfo   `json:"serverInfo"`
-}
-
-type propertyItems struct {
-	Type string `json:"type"`
-}
-
-type property struct {
-	Type        string         `json:"type"`
-	Description string         `json:"description"`
-	Items       *propertyItems `json:"items,omitempty"` // required by JSON Schema when type=="array"
-}
-
-type inputSchema struct {
-	Type       string              `json:"type"`
-	Properties map[string]property `json:"properties"`
-	Required   []string            `json:"required,omitempty"`
-}
-
-type toolDef struct {
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	InputSchema inputSchema `json:"inputSchema"`
-}
-
-type contentItem struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-}
-
-type callToolResult struct {
-	Content []contentItem `json:"content"`
-}
 
 // ----- Server -----
 
@@ -178,75 +109,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	s.writeCORSHeaders(w, r)
 	s.mux.ServeHTTP(w, r)
-}
-
-// isAllowedOrigin reports whether a browser Origin may call the server: a listed origin, or a listed
-// one with any port.
-func (s *Server) isAllowedOrigin(origin string) bool {
-	if s.allowedOrigins[origin] {
-		return true
-	}
-	// Allow origins with any port on localhost/127.0.0.1.
-	for allowed := range s.allowedOrigins {
-		if strings.HasPrefix(origin, allowed+":") {
-			return true
-		}
-	}
-	return false
-}
-
-// writeCORSHeaders answers the CORS preflight and echoes the Origin back only when isAllowedOrigin
-// accepts it.
-func (s *Server) writeCORSHeaders(w http.ResponseWriter, r *http.Request) {
-	origin := r.Header.Get("Origin")
-	if origin != "" && s.isAllowedOrigin(origin) {
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-	}
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Mcp-Session-Id, MCP-Protocol-Version")
-	w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id")
-}
-
-// protectedPath reports whether path serves MCP traffic and so needs the bearer token.
-func protectedPath(path string) bool {
-	switch path {
-	case "/mcp", "/sse", "/messages":
-		return true
-	}
-	return false
-}
-
-// authorized reports whether the request may proceed: always when no token is configured or the path
-// is not an MCP endpoint, otherwise only with the matching bearer token.
-func (s *Server) authorized(ctx context.Context, path, authHeader string) bool {
-	expected := s.effectiveAuthToken(ctx)
-	if expected == "" || !protectedPath(path) {
-		return true
-	}
-	if len(authHeader) < len("Bearer ")+1 {
-		return false
-	}
-	if !strings.EqualFold(authHeader[:len("Bearer ")], "Bearer ") {
-		return false
-	}
-	token := strings.TrimSpace(authHeader[len("Bearer "):]) // an empty token never equals the configured one
-	return subtle.ConstantTimeCompare([]byte(token), []byte(expected)) == 1
-}
-
-// effectiveAuthToken is the token a request must carry: the one the server was started with, else the
-// one stored in the settings, else none (open).
-func (s *Server) effectiveAuthToken(ctx context.Context) string {
-	if strings.TrimSpace(s.authToken) != "" {
-		return strings.TrimSpace(s.authToken)
-	}
-	if s.orch == nil {
-		return ""
-	}
-	cfg, err := s.orch.GetRuntimeConfig(ctx)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(cfg.MCPToken)
 }
 
 // shutdownGrace is how long in-flight requests get to finish on shutdown before
@@ -398,16 +260,6 @@ func writeError(w http.ResponseWriter, id json.RawMessage, code int, msg string)
 	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
-
-// mcpError is a sentinel error that carries an MCP error code so that
-// handleToolCall can write the correct JSON-RPC error instead of -32603.
-type mcpError struct {
-	code int
-	msg  string
-}
-
-// Error returns the message of the tool error that is shown to the client.
-func (e *mcpError) Error() string { return e.msg }
 
 // tools returns the catalog of tools exposed by this server instance.
 // When only BrainService is configured (e.g. standalone Brain MCP), it returns only brain tools.

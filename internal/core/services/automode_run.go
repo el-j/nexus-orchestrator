@@ -1,0 +1,160 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"nexus-orchestrator/internal/core/domain"
+	"strings"
+)
+
+// runAutoMode executes the full autonomous loop: Brain sync -> Plan -> Execute -> Verify/Repair -> Learn.
+func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoModeRequest) {
+	ctx := state.ctx
+	proj := req.ProjectPath
+
+	// Phase 1: Sync project brain and gather RAG context.
+	ragContext := o.autoSyncBrain(ctx, proj, req.Goal)
+	if ctx.Err() != nil {
+		o.markAutoStopped(state)
+		return
+	}
+
+	// Phase 2: Plan (decompose goal or promote existing backlog).
+	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhasePlanning })
+	policy, _, policyErr := loadWorkspacePolicy(o.workspaces, proj)
+	if policyErr != nil {
+		state.update(func(r *domain.AutoModeRun) {
+			r.Phase = domain.AutoPhaseFailed
+			r.Error = policyErr.Error()
+		})
+		return
+	}
+	verifyCmd := strings.TrimSpace(req.VerifyCommand)
+	if verifyCmd == "" {
+		verifyCmd = strings.TrimSpace(policy.Verify)
+	}
+
+	taskIDs, err := o.autoPlanTasks(ctx, state, req, ragContext, verifyCmd)
+	if ctx.Err() != nil {
+		o.markAutoStopped(state)
+		return
+	}
+	if err != nil {
+		state.update(func(r *domain.AutoModeRun) {
+			r.Phase = domain.AutoPhaseFailed
+			r.Error = err.Error()
+		})
+		return
+	}
+	if len(taskIDs) == 0 {
+		state.update(func(r *domain.AutoModeRun) {
+			r.Phase = domain.AutoPhaseCompleted
+			r.Summary = "No backlog tasks to execute"
+		})
+		return
+	}
+	state.update(func(r *domain.AutoModeRun) {
+		r.TaskIDs = taskIDs
+		r.Phase = domain.AutoPhaseExecuting
+	})
+
+	// Phase 3: Wait for all tasks to settle.
+	completed, failed, stopped := o.autoWaitTasks(ctx, state, taskIDs)
+	if stopped {
+		o.markAutoStopped(state)
+		return
+	}
+
+	// Phase 4: Final project verification + automatic repair loop (skipped for read-only investigate playbook).
+	verifyErr := ""
+	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyCmd != "" && o.commandRunner != nil {
+		verifyErr = o.autoVerifyAndRepair(ctx, state, req, verifyCmd)
+	}
+
+	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off / multi-model panel (Opus Moment #3).
+	if ctx.Err() == nil && req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyErr == "" {
+		verifyErr = o.autoReviewAndSignOff(ctx, state, req, verifyCmd)
+	}
+	if ctx.Err() != nil {
+		o.markAutoStopped(state)
+		return
+	}
+
+	// Phase 5: Continuous learning digestion into project brain.
+	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseLearning })
+	learnings := o.autoDigestLearnings(ctx, state.snapshot().TaskIDs)
+
+	// Settle terminal status.
+	firstFailure := ""
+	if failed > 0 && verifyErr == "" {
+		firstFailure = o.firstFailedTaskReason(state.snapshot().TaskIDs)
+	}
+	state.update(func(r *domain.AutoModeRun) {
+		r.LearningsSaved = learnings
+		if r.FailedTasks > 0 || verifyErr != "" {
+			r.Phase = domain.AutoPhaseFailed
+			if verifyErr != "" {
+				r.Error = verifyErr
+			} else {
+				r.Error = fmt.Sprintf("%d of %d tasks failed", r.FailedTasks, len(r.TaskIDs))
+				if firstFailure != "" {
+					r.Error += " (" + firstFailure + ")"
+				}
+			}
+			r.Summary = fmt.Sprintf("Auto-Mode finished with failures (%d completed, %d failed)", completed, r.FailedTasks)
+			return
+		}
+		r.Phase = domain.AutoPhaseCompleted
+		r.Summary = fmt.Sprintf("Auto-Mode completed %d task(s) cleanly (%d learnings saved)", len(r.TaskIDs), learnings)
+	})
+}
+
+// firstFailedTaskReason returns a concise single-line excerpt from the first failed task's logs.
+func (o *OrchestratorService) firstFailedTaskReason(taskIDs []string) string {
+	for _, id := range taskIDs {
+		t, err := o.GetTask(id)
+		if err != nil || t.Status == domain.StatusCompleted {
+			continue
+		}
+		if line := strings.TrimSpace(t.Logs); line != "" {
+			if idx := strings.IndexByte(line, '\n'); idx >= 0 {
+				line = strings.TrimSpace(line[:idx])
+			}
+			return line
+		}
+	}
+	return ""
+}
+
+// markAutoStopped sets the run to AutoPhaseStopped unless already terminal.
+func (*OrchestratorService) markAutoStopped(state *autoRunState) {
+	state.update(func(r *domain.AutoModeRun) {
+		if !r.Phase.IsTerminal() {
+			r.Phase = domain.AutoPhaseStopped
+			r.Summary = "Stopped"
+		}
+	})
+}
+
+// autoSyncBrain initializes the project brain if needed and returns concise RAG context for planning.
+func (o *OrchestratorService) autoSyncBrain(ctx context.Context, projectPath, goal string) string {
+	o.mu.Lock()
+	brain := o.brain
+	o.mu.Unlock()
+	if brain == nil {
+		return ""
+	}
+	if st, err := brain.GetStatus(ctx, projectPath); err == nil && !st.Initialized {
+		_, _ = brain.InitProject(ctx, projectPath, "")
+	}
+	q := domain.ContextQuery{ProjectPath: projectPath, Question: goal, MaxTokens: 800}
+	resp, err := brain.GetContext(ctx, q)
+	if err != nil || len(resp.Sections) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for _, sec := range resp.Sections {
+		fmt.Fprintf(&sb, "## %s (%s)\n%s\n\n", sec.Topic, sec.Kind, sec.Content)
+	}
+	return sb.String()
+}

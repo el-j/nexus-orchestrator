@@ -21,6 +21,29 @@ func read(t *testing.T, rel string) string {
 	return string(b)
 }
 
+// readGlob returns the text of every non-test Go file matching the pattern (relative to the
+// repository root), in name order. A surface is a set of files, not one filename, so splitting a
+// large file never makes a capability look removed.
+func readGlob(t *testing.T, pattern string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(root, pattern))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no files match %s (%v)", pattern, err)
+	}
+	var sb strings.Builder
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sb.Write(b)
+	}
+	return sb.String()
+}
+
 // documents returns the repository's human-facing text files.
 func documents(t *testing.T) []string {
 	t.Helper()
