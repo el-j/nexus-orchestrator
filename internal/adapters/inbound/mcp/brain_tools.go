@@ -235,6 +235,11 @@ func (s *Server) toolGetOnboardingContext(ctx context.Context, args json.RawMess
 // brainToolDefs lists the knowledge tools (onboarding, focused context, search, ingest, list, delete,
 // file map, status) for tools/list.
 func brainToolDefs() []toolDef {
+	return append(baseBrainToolDefs(), lifecycleToolDefs()...)
+}
+
+// baseBrainToolDefs lists the knowledge tools that read and write single entries.
+func baseBrainToolDefs() []toolDef {
 	return []toolDef{
 		{
 			Name:        "get_onboarding_context",

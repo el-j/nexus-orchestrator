@@ -19,6 +19,10 @@ import type {
   BrainStatus,
   ContextSection,
   ProjectKnowledge,
+  KnowledgeExport,
+  KnowledgePurge,
+  KnowledgePurgeResult,
+  KnowledgeRefresh,
   ContextResponse,
   CreateTaskResponse,
   HealthResponse,
@@ -364,5 +368,20 @@ export class NexusClient extends NexusTransport {
     if (focusArea) params.set('focusArea', focusArea);
     const data = await this.get<{ filePaths: string[] }>(`/api/brain/file-map?${params}`);
     return data.filePaths ?? [];
+  }
+
+  /** Export every knowledge entry of a project with its source and a content hash. */
+  async exportKnowledge(projectPath: string): Promise<KnowledgeExport> {
+    return this.get<KnowledgeExport>(`/api/brain/export?${new URLSearchParams({ projectPath })}`);
+  }
+
+  /** Delete the knowledge entries a filter selects (or all of a project with `all`). */
+  async purgeKnowledge(purge: KnowledgePurge): Promise<KnowledgePurgeResult> {
+    return this.post('/api/brain/knowledge/purge', purge);
+  }
+
+  /** Re-read the files a project's knowledge came from; with `dryRun` it only reports. */
+  async refreshKnowledge(projectPath: string, dryRun = false): Promise<KnowledgeRefresh> {
+    return this.post('/api/brain/refresh', { projectPath, dryRun });
   }
 }

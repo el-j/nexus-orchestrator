@@ -84,6 +84,9 @@ var toolHandlers = map[string]toolHandler{
 	"list_knowledge":              ctxArgs((*Server).toolListKnowledge),
 	"delete_knowledge":            ctxArgs((*Server).toolDeleteKnowledge),
 	"get_file_map":                ctxArgs((*Server).toolGetFileMap),
+	"export_knowledge":            ctxArgs((*Server).toolExportKnowledge),
+	"purge_knowledge":             ctxArgs((*Server).toolPurgeKnowledge),
+	"refresh_knowledge":           ctxArgs((*Server).toolRefreshKnowledge),
 	"wait_for_task": func(s *Server, c toolCall) (callToolResult, error) {
 		return s.toolWaitForTask(c.ctx, c.args, c.progress)
 	},

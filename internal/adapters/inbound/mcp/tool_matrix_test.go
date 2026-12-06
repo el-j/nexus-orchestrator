@@ -133,7 +133,7 @@ func TestEveryToolReportsBackendFailuresAsRPCErrors(t *testing.T) {
 	}
 	brain := newFailBrain()
 	for _, op := range []string{"GetContext", "GetFocusedContext", "IngestKnowledge", "IngestFromFile", "SearchKnowledge",
-		"GetFileMap", "InitProject", "GetStatus", "ListKnowledge", "DeleteKnowledge", "GetOnboardingContext"} {
+		"GetFileMap", "InitProject", "GetStatus", "ListKnowledge", "DeleteKnowledge", "GetOnboardingContext", "ExportKnowledge", "PurgeKnowledge", "RefreshKnowledge"} {
 		brain.failWith(op, boom)
 	}
 	srv := newMatrixServer(orch, brain)
