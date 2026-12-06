@@ -62,6 +62,7 @@ var matrix = []row{
 	{"workspace discovery and mount probe", has(`"/api/workspaces"`), has("'list_workspaces'"),
 		without("workspace discovery and probe are performed over REST or MCP"), noWails,
 		without("the UI does not configure shared mounts"), noExt},
+	{"capability and version discovery", has(`"/api/capabilities"`), has("'get_capabilities'"), has(`"capabilities"`), has("GetCapabilities("), has("getCapabilities"), has("getCapabilities")},
 	{"submit a task", has(`"/api/tasks"`), has("'submit_task'"), has("/api/tasks"), has("SubmitTask("), has("submitTask"), has("/api/tasks")},
 	{"resolve a task by idempotency key", has(`"/api/tasks/by-key/{key}"`), has("'get_task_by_key'"),
 		without("the CLI does not offer keyed task submission or lookup"),

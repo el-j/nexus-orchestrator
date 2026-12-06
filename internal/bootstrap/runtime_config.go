@@ -4,16 +4,19 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"nexus-orchestrator/internal/core/domain"
 )
 
 // Config holds the startup parameters shared by every nexus entry point.
 type Config struct {
-	DBPath               string        // SQLite file (NEXUS_DB_PATH)
-	ListenAddr           string        // REST API address (NEXUS_LISTEN_ADDR)
-	MCPAddr              string        // MCP server address (NEXUS_MCP_ADDR)
-	ScanInterval         time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
-	IdempotencyRetention time.Duration // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
-	WorkspaceRoots       []string      // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
+	DBPath               string           // SQLite file (NEXUS_DB_PATH)
+	ListenAddr           string           // REST API address (NEXUS_LISTEN_ADDR)
+	MCPAddr              string           // MCP server address (NEXUS_MCP_ADDR)
+	ScanInterval         time.Duration    // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	IdempotencyRetention time.Duration    // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
+	WorkspaceRoots       []string         // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
+	Build                domain.BuildInfo // which build is running, reported by the capability endpoint; set from linker flags
 }
 
 // ConfigFromEnv reads the configuration from the environment. A scan interval

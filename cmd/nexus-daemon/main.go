@@ -15,6 +15,7 @@ import (
 
 	"nexus-orchestrator/internal/adapters/inbound/httpapi"
 	"nexus-orchestrator/internal/bootstrap"
+	"nexus-orchestrator/internal/core/domain"
 )
 
 var (
@@ -40,7 +41,9 @@ func runMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if err := run(ctx, bootstrap.ConfigFromEnv(), logHub, os.Stdout); err != nil {
+	cfg := bootstrap.ConfigFromEnv()
+	cfg.Build = domain.BuildInfo{Version: version, Commit: commit, BuildDate: buildDate}
+	if err := run(ctx, cfg, logHub, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "daemon:", err)
 		return 1
 	}

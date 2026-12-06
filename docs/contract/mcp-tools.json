@@ -860,6 +860,20 @@
       "brainServer": false
     },
     {
+      "name": "get_capabilities",
+      "description": "Report the daemon's build, API (contract) version, authentication mode and which optional capabilities it supports, including the ones it does not. Pass clientContract to learn whether your client's contract version can use this daemon.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientContract": {
+            "type": "string",
+            "description": "Contract version the client was built against, as MAJOR.MINOR.PATCH. The reply then carries a compatibility verdict."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
       "name": "get_onboarding_context",
       "description": "Get a token-budgeted (\u003c 800 tokens) Tier 0/1 onboarding summary of the project for agent bootstrap (stack, invariants, test commands, active plan/tasks).",
       "inputSchema": {

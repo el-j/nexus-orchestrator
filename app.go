@@ -17,6 +17,7 @@ type App struct {
 	httpAddr     string
 	activitySvc  activityQuerier
 	fsWatcher    *fs_watcher.Watcher
+	capabilities ports.CapabilityReporter
 }
 
 // NewApp creates a new App instance.

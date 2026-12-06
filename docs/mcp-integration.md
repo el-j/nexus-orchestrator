@@ -71,29 +71,29 @@ Reload the VS Code window after saving the configuration.
 
 ### Tasks (16)
 
-| Tool                   | Description                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Tool                   | Description                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput: true` opts in to durable single-shot output |
-| `get_task_by_key`      | Resolve a submit or promotion outcome with `idempotencyKey` while the key is retained                    |
-| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                       |
-| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`       |
-| `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`) |
-| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                         |
-| `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                |
-| `cancel_task`          | Cancel a pending task before it is processed (`id`)                                                         |
-| `update_task`          | Update mutable fields on an existing task (instruction, priority, provider, tags, status)                   |
-| `create_draft`         | Create a draft idea for a project without entering the execution queue                                      |
-| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` view and `limit`)       |
-| `promote_task`         | Promote a draft or backlog task (`id`); optional `idempotencyKey` makes retries safe                        |
-| `claim_task`           | Claim a QUEUED task for execution by an external AI session                                                 |
-| `update_task_status`   | Report task completion or failure from the executing AI session                                             |
-| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                     |
-| `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                 |
+| `get_task_by_key`      | Resolve a submit or promotion outcome with `idempotencyKey` while the key is retained                                    |
+| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                                   |
+| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`                    |
+| `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`)              |
+| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                                      |
+| `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                             |
+| `cancel_task`          | Cancel a pending task before it is processed (`id`)                                                                      |
+| `update_task`          | Update mutable fields on an existing task (instruction, priority, provider, tags, status)                                |
+| `create_draft`         | Create a draft idea for a project without entering the execution queue                                                   |
+| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` view and `limit`)                    |
+| `promote_task`         | Promote a draft or backlog task (`id`); optional `idempotencyKey` makes retries safe                                     |
+| `claim_task`           | Claim a QUEUED task for execution by an external AI session                                                              |
+| `update_task_status`   | Report task completion or failure from the executing AI session                                                          |
+| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                                  |
+| `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                              |
 
 ### Workspaces (1)
 
-| Tool | Description |
-| ---- | ----------- |
+| Tool              | Description                                |
+| ----------------- | ------------------------------------------ |
 | `list_workspaces` | List daemon roots and stable workspace IDs |
 
 ### AI Sessions (5)
@@ -150,6 +150,7 @@ Reload the VS Code window after saving the configuration.
 | `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints |
 | `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models            |
 | `health`                | Check if the orchestrator daemon is running and responsive                        |
+| `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon |
 
 ## Usage Examples
 

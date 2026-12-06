@@ -77,6 +77,19 @@ export interface UsageReport {
   }[];
 }
 
+/** The contract version this extension was built against; the daemon says whether it can serve it. */
+export const CONTRACT_VERSION = '1.0.0';
+
+/** What the daemon is and can do (`GET /api/capabilities`). */
+export interface DaemonCapabilities {
+  service: string;
+  build: { version: string; commit: string; buildDate: string };
+  apiVersion: string;
+  auth: { active: string; modes: string[] };
+  capabilities: { name: string; supported: boolean; detail: string }[];
+  compatibility?: { clientContract: string; compatible: boolean; reason?: string };
+}
+
 // ---- Request types ----
 
 export interface SubmitTaskRequest {

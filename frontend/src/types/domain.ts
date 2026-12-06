@@ -57,6 +57,33 @@ export interface TaskInput {
   maxAgentTurns?: number;
 }
 
+/** The contract version this frontend was built against; the daemon says whether it can serve it. */
+export const CONTRACT_VERSION = '1.0.0';
+
+/** One optional or planned ability of the daemon and whether this daemon has it. */
+export interface DaemonCapability {
+  name: string;
+  supported: boolean;
+  detail: string;
+}
+
+/** Verdict on the contract version a client announced. */
+export interface ClientCompatibility {
+  clientContract: string;
+  compatible: boolean;
+  reason?: string;
+}
+
+/** What the daemon is and can do: build, contract version, authentication mode and capabilities. */
+export interface DaemonCapabilities {
+  service: string;
+  build: { version: string; commit: string; buildDate: string };
+  apiVersion: string;
+  auth: { active: 'none' | 'bearer'; modes: string[] };
+  capabilities: DaemonCapability[];
+  compatibility?: ClientCompatibility;
+}
+
 /** Liveness summary of one LLM backend. */
 export interface ProviderInfo {
   name: string;

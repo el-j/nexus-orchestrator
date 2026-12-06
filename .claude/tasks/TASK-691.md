@@ -4,7 +4,7 @@ title: 'Capability and version discovery'
 role: backend
 planId: PLAN-086
 phase: 1
-status: todo
+status: done
 dependencies: [TASK-690]
 issue: 222
 createdAt: 2026-12-06T00:00:00Z
@@ -21,8 +21,8 @@ Phase 1: Service contract. Part of PLAN-086 and the v0.16.0 epic; source: `docs/
 
 ## Acceptance criteria
 
-- [ ] Surface matrix passes with the new capability on every surface.
-- [ ] e2e test against the real daemon.
+- [x] Surface matrix passes with the new capability on every surface.
+- [x] e2e test against the real daemon.
 
 ## Rules
 

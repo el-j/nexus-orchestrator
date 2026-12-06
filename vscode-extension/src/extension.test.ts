@@ -35,6 +35,7 @@ const h = vi.hoisted(() => {
       selectProvider: vi.fn(),
       viewQueue: vi.fn(),
       showProviders: vi.fn(),
+      showCapabilities: vi.fn(),
       delegate: vi.fn(),
       showLog: vi.fn(),
     },
@@ -206,6 +207,7 @@ vi.mock('./commands', () => ({
   viewQueueCommand: h.fns.viewQueue,
   showProvidersCommand: h.fns.showProviders,
 }));
+vi.mock('./commands/capabilities', () => ({ showCapabilitiesCommand: h.fns.showCapabilities }));
 vi.mock('./commands/delegateToNexus', () => ({ delegateToNexusCommand: h.fns.delegate }));
 
 type Ctx = { subscriptions: Array<{ dispose(): void }> };
@@ -298,6 +300,7 @@ describe('activate', () => {
       'nexus.selectProvider',
       'nexus.toggleWorkspaceScope',
       'nexus.showProviders',
+      'nexus.showCapabilities',
       'nexus.statusBarAction',
       'nexus.refreshAISessions',
       'nexus.delegateToNexus',
@@ -513,6 +516,8 @@ describe('simple commands', () => {
     expect(h.fns.selectProvider).toHaveBeenCalledWith(client);
     await call('nexus.showProviders');
     expect(h.fns.showProviders).toHaveBeenCalledWith(client);
+    await call('nexus.showCapabilities');
+    expect(h.fns.showCapabilities).toHaveBeenCalledWith(client);
     call('nexus.refreshWorkspaceAgents');
     expect(C<{ refresh: ReturnType<typeof vi.fn> }>('orch').refresh).toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as api from './wails';
+import { CONTRACT_VERSION } from './domain';
 
 type Json = unknown;
 const reply = (status: number, body?: Json) =>
@@ -78,6 +79,17 @@ const cases: Case[] = [
     binding: 'GetProviders',
     http: { method: 'GET', path: '/api/providers', reply: [{ name: 'x' }] },
     result: [{ name: 'x' }],
+  },
+  {
+    name: 'getCapabilities',
+    args: ['1.0.0'],
+    binding: 'GetCapabilities',
+    http: {
+      method: 'GET',
+      path: '/api/capabilities?clientContract=1.0.0',
+      reply: { apiVersion: '1.0.0' },
+    },
+    result: { apiVersion: '1.0.0' },
   },
   {
     name: 'cancelTask',
@@ -696,5 +708,25 @@ describe('Project Auto-Mode API', () => {
     fetchMock.mockImplementationOnce(() => reply(200, { id: 'r1', stopped: true }));
     await api.stopAutoMode('r1');
     expect(lastCall()).toMatchObject({ method: 'POST', path: '/api/auto/r1/stop' });
+  });
+});
+
+describe('getCapabilities defaults', () => {
+  it('announces this build’s contract version unless told otherwise', async () => {
+    fetchMock.mockReturnValue(reply(200, { apiVersion: '1.0.0' }));
+    await api.getCapabilities();
+    expect(lastCall().path).toBe(`/api/capabilities?clientContract=${CONTRACT_VERSION}`);
+  });
+
+  it('skips the compatibility check for an empty version', async () => {
+    fetchMock.mockReturnValue(reply(200, { apiVersion: '1.0.0' }));
+    await api.getCapabilities('');
+    expect(lastCall().path).toBe('/api/capabilities');
+  });
+
+  it('asks the desktop app with the version', async () => {
+    const spy = wails('GetCapabilities', { apiVersion: '1.0.0' });
+    await api.getCapabilities();
+    expect(spy).toHaveBeenCalledWith(CONTRACT_VERSION);
   });
 });

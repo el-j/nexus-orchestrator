@@ -37,6 +37,8 @@ type Runtime struct {
 	Orchestrator *services.OrchestratorService
 	Brain        *services.BrainServiceImpl
 	Activity     *services.ActivityService
+	// Capabilities reports the build, API version, auth mode and capabilities of this daemon.
+	Capabilities *services.CapabilityService
 	// Watcher is nil when the filesystem watcher could not be created.
 	Watcher *fs_watcher.Watcher
 
@@ -97,6 +99,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 		services.WithIdempotencyRetention(cfg.IdempotencyRetention), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
+	rt.Capabilities = services.NewCapabilityService(cfg.Build, orch, workspacePolicy, brain != nil)
 
 	providerConfigRepo := repo_sqlite.NewProviderConfigRepo(repo)
 	orch.WithProviderConfigRepo(providerConfigRepo)
@@ -143,18 +146,19 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
-			Activity:   rt.Activity,
-			LogHub:     logHub,
-			MCPAddr:    cfg.MCPAddr,
-			Workspaces: workspacePolicy,
-			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
+			Activity:     rt.Activity,
+			LogHub:       logHub,
+			MCPAddr:      cfg.MCPAddr,
+			Workspaces:   workspacePolicy,
+			Capabilities: rt.Capabilities,
+			Gateway:      gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
 		}
 	})
 	rt.goRun(func() {
-		if err := mcp.StartMCPServerWithWorkspaces(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy); err != nil {
+		if err := mcp.StartMCPServerWithCapabilities(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy, rt.Capabilities); err != nil {
 			log.Printf("mcp: %v", err)
 			rt.fail(fmt.Errorf("mcp server: %w", err))
 		}

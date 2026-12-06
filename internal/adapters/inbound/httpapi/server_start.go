@@ -86,11 +86,12 @@ func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.B
 
 // Extras are the optional collaborators of StartServerWith.
 type Extras struct {
-	Activity   activityQuerier       // activity timeline service; nil disables /api/activities
-	LogHub     *LogHub               // log capture for /api/logs; nil disables it
-	Gateway    http.Handler          // OpenAI-compatible gateway mounted under /v1; nil disables it
-	MCPAddr    string                // companion MCP server address, advertised by /.well-known/nexus.json
-	Workspaces ports.WorkspacePolicy // configured workspace roots, nil for legacy behavior
+	Activity     activityQuerier          // activity timeline service; nil disables /api/activities
+	LogHub       *LogHub                  // log capture for /api/logs; nil disables it
+	Gateway      http.Handler             // OpenAI-compatible gateway mounted under /v1; nil disables it
+	MCPAddr      string                   // companion MCP server address, advertised by /.well-known/nexus.json
+	Workspaces   ports.WorkspacePolicy    // configured workspace roots, nil for legacy behavior
+	Capabilities ports.CapabilityReporter // answers /api/capabilities; nil reports a "dev" build
 }
 
 // StartServerWith starts the REST API with every optional collaborator in
@@ -108,6 +109,9 @@ func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.B
 	}
 	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
 	s.WithWorkspaces(extras.Workspaces)
+	if extras.Capabilities != nil {
+		s.WithCapabilities(extras.Capabilities)
+	}
 	if extras.Gateway != nil {
 		s.WithGateway(extras.Gateway)
 	}

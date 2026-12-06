@@ -86,7 +86,9 @@ var operationMeta = map[string]opMeta{
 	"GET /api/auto/{id}":              {summary: "Get one Auto-Mode run", tag: "auto-mode", resp: domain.AutoModeRun{}},
 	"POST /api/auto/{id}/stop":        {summary: "Stop an Auto-Mode run", tag: "auto-mode", note: "Reply: {id, stopped: true}."},
 	"GET /api/howto":                  {summary: "The machine-readable integration guide", tag: "discovery", resp: howToDoc{}},
-	"GET /.well-known/nexus.json":     {summary: "Discovery document: where the REST and MCP servers are", tag: "discovery", resp: nexusDiscoveryDoc{}},
+	"GET /api/capabilities": {summary: "Daemon version, API version, auth mode and supported capabilities", tag: "discovery", resp: domain.Capabilities{}, query: []string{"clientContract"},
+		note: "Public. Send ?clientContract=MAJOR.MINOR.PATCH to get a compatibility verdict for the contract version the client was built against."},
+	"GET /.well-known/nexus.json": {summary: "Discovery document: where the REST and MCP servers are", tag: "discovery", resp: nexusDiscoveryDoc{}},
 	// Brain.
 	"POST /api/brain/ingest":           {summary: "Read a file into the project brain", tag: "brain", req: ingestFileRequest{}, note: "Reply: {ingestedSections: number}."},
 	"POST /api/brain/ingest-content":   {summary: "Put uploaded text into the project brain", tag: "brain", req: ingestContentRequest{}, note: "Reply: {ingestedSections: number}."},

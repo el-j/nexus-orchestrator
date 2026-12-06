@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
+	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
+	"nexus-orchestrator/internal/core/services"
 )
 
 // JSON-RPC 2.0 error codes.
@@ -41,6 +43,7 @@ type Server struct {
 	orch           ports.Orchestrator
 	brain          ports.BrainService
 	workspaces     ports.WorkspacePolicy
+	capabilities   ports.CapabilityReporter
 	mux            *http.ServeMux
 	sse            *sseManager
 	allowedOrigins map[string]bool
@@ -55,6 +58,12 @@ type Server struct {
 // WithWorkspaces enables optional workspace root enforcement.
 func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
 	s.workspaces = policy
+	return s
+}
+
+// WithCapabilities sets the reporter behind the get_capabilities tool; the default reports a "dev" build.
+func (s *Server) WithCapabilities(reporter ports.CapabilityReporter) *Server {
+	s.capabilities = reporter
 	return s
 }
 
@@ -74,6 +83,7 @@ func NewMcpServer(orch ports.Orchestrator, brain ports.BrainService) *Server {
 		authToken: strings.TrimSpace(os.Getenv("NEXUS_MCP_TOKEN")),
 		guard:     httpguard.New(""),
 	}
+	s.capabilities = services.NewCapabilityService(domain.BuildInfo{Version: "dev"}, orch, nil, brain != nil)
 	s.mux.HandleFunc("/mcp", s.handleRPC)
 	s.mux.HandleFunc("/health", s.handleHealth)
 	s.mux.HandleFunc("/sse", s.handleSSE)
@@ -123,7 +133,16 @@ func StartMCPServer(ctx context.Context, orch ports.Orchestrator, brain ports.Br
 
 // StartMCPServerWithWorkspaces runs the MCP server with a workspace policy.
 func StartMCPServerWithWorkspaces(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, workspaces ports.WorkspacePolicy) error {
+	return StartMCPServerWithCapabilities(ctx, orch, brain, addr, workspaces, nil)
+}
+
+// StartMCPServerWithCapabilities runs the MCP server with a workspace policy and the reporter behind the
+// get_capabilities tool; a nil reporter keeps the default, which reports a "dev" build.
+func StartMCPServerWithCapabilities(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, workspaces ports.WorkspacePolicy, capabilities ports.CapabilityReporter) error {
 	handler := NewMcpServer(orch, brain).WithWorkspaces(workspaces)
+	if capabilities != nil {
+		handler.WithCapabilities(capabilities)
+	}
 	handler.guard = httpguard.New(addr)
 	// Long-lived SSE requests only end when their context is cancelled, which
 	// http.Server.Shutdown does not do. Deriving every request context from

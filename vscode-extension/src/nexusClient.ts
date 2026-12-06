@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 import type {
+  DaemonCapabilities,
   AISession,
   Provider,
   Task,
@@ -24,7 +25,14 @@ import type {
   UsageReport,
 } from './nexusTypes';
 import { NexusTransport } from './nexusTransport';
-import { TaskSchema, AISessionSchema, ProviderSchema, UsageReportSchema } from './nexusSchemas';
+import {
+  TaskSchema,
+  AISessionSchema,
+  ProviderSchema,
+  UsageReportSchema,
+  CapabilitiesSchema,
+} from './nexusSchemas';
+import { CONTRACT_VERSION } from './nexusTypes';
 
 export * from './nexusTypes';
 
@@ -108,6 +116,15 @@ export class NexusClient extends NexusTransport {
     const url = `${this.baseUrl}/api/tasks/${encodeURIComponent(id)}`;
     const resp = await this.send(url, { method: 'DELETE' });
     if (!resp.ok) throw await this.failure(`cancel task ${id}`, resp);
+  }
+
+  /**
+   * What the daemon is and can do: build, contract version, auth mode and capabilities. The report
+   * carries a verdict on `clientContract` (this build's version by default); an empty string skips it.
+   */
+  async getCapabilities(clientContract: string = CONTRACT_VERSION): Promise<DaemonCapabilities> {
+    const query = clientContract ? `?clientContract=${encodeURIComponent(clientContract)}` : '';
+    return this.get(`/api/capabilities${query}`, CapabilitiesSchema);
   }
 
   /** Return all registered LLM providers and their liveness status. */

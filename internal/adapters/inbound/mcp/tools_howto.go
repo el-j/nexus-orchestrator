@@ -39,6 +39,7 @@ QUICK START (AI ORCHESTRATOR)
 ALL AVAILABLE TOOLS
 - howto              this guide
 - health             ping the daemon
+- get_capabilities   daemon version, API version, auth mode, supported capabilities
 - get_providers      list active LLM backends
 - discover_providers scan the local system for AI providers
 - promote_provider   activate a discovered provider
@@ -100,6 +101,7 @@ HTTP ENDPOINTS (all at :63987 by default)
 GET  /.well-known/nexus.json  service discovery beacon
 GET  /api/howto               this guide in JSON form
 GET  /api/health              health check
+GET  /api/capabilities        version, auth mode, supported capabilities (public)
 GET  /api/events              SSE real-time stream
 POST /api/tasks               submit a task
 GET  /api/tasks               list tasks
@@ -138,6 +140,7 @@ KEY TOOLS:
   submit_task        — queue a new task for an LLM
   get_task_output    — opt-in result metadata; content needs includeContent=true and bounded maxBytes
   health             — ping daemon
+  get_capabilities   — version, auth mode and supported capabilities
   get_brain_status    — get project knowledge base status
   ingest_knowledge    — ingest a markdown file into project brain
   search_knowledge    — full-text search the project knowledge base
