@@ -1,4 +1,4 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-Cd0pOMQs.js";import{t as u}from"./DocToc-CXDC_MCl.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-BxA_pW9K.js";import{t as u}from"./DocToc-CF5Tj80I.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -1209,8 +1209,11 @@ containing an unpredictable 32–256 byte nonce, then sends the file name and ex
 contents. The daemon checks the file and independently writes, reads and deletes
 its own probe file. A mismatch or read-only daemon mount fails. The caller must
 delete its own nonce file in a finally/cleanup step.</li>
-<li>On task submit or draft, supply <code>workspaceId</code> with a relative <code>projectPath</code>
-(use <code>.</code> for the root), or omit it and use an absolute daemon-side project path.</li>
+<li>Wherever a call takes a project, supply <code>workspaceId</code> with a relative <code>projectPath</code>
+(use <code>.</code> for the root), or omit it and use an absolute daemon-side project path. This holds for task
+submit and draft, every other JSON body with a <code>projectPath</code>, the <code>projectPath</code> and <code>project</code> query
+of every read, and every MCP tool. A <code>workspaceId</code> without configured roots is <code>400</code>. See
+<a href="project-identity.md">project identity</a>.</li>
 </ul>
 <p>The probe proves that this nonce was visible to both sides at that instant; it is
 not a continuous mount guarantee. Workspace roots are not process or tenant isolation:
