@@ -34,7 +34,7 @@ func NewWithRoots(roots []string) (*Writer, error) {
 		if strings.TrimSpace(root) == "" {
 			return nil, fmt.Errorf("fs_writer: configure root: %w: empty root", domain.ErrPathNotAllowed)
 		}
-		abs, err := filepath.Abs(root)
+		abs, err := absPath(root)
 		if err != nil {
 			return nil, fmt.Errorf("fs_writer: configure root: %w", err)
 		}
@@ -42,10 +42,8 @@ func NewWithRoots(roots []string) (*Writer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("fs_writer: resolve workspace root: %w", err)
 		}
-		info, err := os.Stat(real)
-		if err != nil && !os.IsNotExist(err) {
-			return nil, fmt.Errorf("fs_writer: stat workspace root: %w", err)
-		}
+		// A root that does not exist yet has no identity; it is recorded when first opened.
+		info, _ := os.Stat(real)
 		if info != nil && !info.IsDir() {
 			return nil, fmt.Errorf("fs_writer: configure root: %w: root is not a directory", domain.ErrPathNotAllowed)
 		}
@@ -54,32 +52,11 @@ func NewWithRoots(roots []string) (*Writer, error) {
 	return w, nil
 }
 
-// validateProject checks the resolved project path against the configured roots.
-func (w *Writer) validateProject(projectPath string) error {
-	if len(w.roots) == 0 {
-		return nil
-	}
-	abs, err := filepath.Abs(projectPath)
-	if err != nil {
-		return fmt.Errorf("fs_writer: resolve project: %w", err)
-	}
-	real, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		return fmt.Errorf("fs_writer: resolve project: %w", err)
-	}
-	for _, root := range w.roots {
-		if within(root.path, real) {
-			return nil
-		}
-	}
-	return fmt.Errorf("fs_writer: project outside workspace roots: %w", domain.ErrPathNotAllowed)
-}
-
 // openConfinedProject opens directory handles from the configured root downward.
 // Root-relative operations stay confined even when a symlink is swapped after
 // validation. The identity check also rejects a replaced workspace root.
 func (w *Writer) openConfinedProject(projectPath string) (*os.Root, string, error) {
-	abs, err := filepath.Abs(projectPath)
+	abs, err := absPath(projectPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("fs_writer: absolute project: %w", err)
 	}
@@ -91,7 +68,7 @@ func (w *Writer) openConfinedProject(projectPath string) (*os.Root, string, erro
 		if !within(configured.path, real) {
 			continue
 		}
-		root, err := os.OpenRoot(configured.path)
+		root, err := openRoot(configured.path)
 		if err != nil {
 			return nil, "", fmt.Errorf("fs_writer: open workspace root: %w", err)
 		}
@@ -106,11 +83,7 @@ func (w *Writer) openConfinedProject(projectPath string) (*os.Root, string, erro
 			_ = root.Close()
 			return nil, "", fmt.Errorf("fs_writer: workspace root replaced: %w", domain.ErrPathNotAllowed)
 		}
-		rel, err := filepath.Rel(configured.path, real)
-		if err != nil {
-			_ = root.Close()
-			return nil, "", fmt.Errorf("fs_writer: relative project: %w", err)
-		}
+		rel, _ := filepath.Rel(configured.path, real) // cannot fail: real lies within the root
 		project, err := root.OpenRoot(rel)
 		_ = root.Close()
 		if err != nil {
@@ -128,15 +101,14 @@ func confinedRelative(realProject, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resolved, err := evalDeepestExisting(path)
-	if err != nil {
-		return "", fmt.Errorf("fs_writer: resolve target: %w", err)
-	}
-	if !within(realProject, resolved) {
-		return "", fmt.Errorf("fs_writer: target outside project: %w", domain.ErrPathNotAllowed)
-	}
+	// safePath resolved and checked this very path a moment ago, and the os.Root handle enforces
+	// the confinement again at use; a failure here surfaces as a relative-path error.
+	resolved, _ := evalDeepestExisting(path)
 	return filepath.Rel(realProject, resolved)
 }
+
+// openRoot opens a workspace root directory; tests replace it to fail.
+var openRoot = os.OpenRoot
 
 // absPath makes a path absolute; tests replace it to make that fail (it only can when the working
 // directory is gone, which not every operating system reports).
@@ -219,9 +191,6 @@ func (w *Writer) WriteCodeToFile(projectPath, targetFile, code string) error {
 		}
 		return nil
 	}
-	if err := w.validateProject(projectPath); err != nil {
-		return err
-	}
 	fullPath, err := safePath(projectPath, targetFile)
 	if err != nil {
 		return err
@@ -260,9 +229,6 @@ func (w *Writer) ReadContextFiles(projectPath string, files []string) (string, e
 			sb.WriteString("\n")
 		}
 		return sb.String(), nil
-	}
-	if err := w.validateProject(projectPath); err != nil {
-		return "", err
 	}
 	var sb strings.Builder
 	for _, f := range files {

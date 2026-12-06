@@ -89,27 +89,16 @@ func (r *Repository) ReplayTaskEvents(ctx context.Context, since int64) (ports.T
 		return replay, fmt.Errorf("sqlite: prune expired status events: %w", err)
 	}
 
-	var newestRetainedID int64
-	err = tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MIN(id), 0), COALESCE(MAX(id), 0)
-		 FROM task_status_events`).Scan(&replay.OldestID, &newestRetainedID)
-	if err != nil {
-		return replay, fmt.Errorf("sqlite: query retained status event range: %w", err)
+	// One read for the retained range, the durable high-water mark (sqlite_sequence also counts
+	// IDs whose events have expired) and the pruning watermark.
+	var newestRetainedID, prunedID int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MIN(id), 0), COALESCE(MAX(id), 0),
+		COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), 0),
+		(SELECT last_pruned_id FROM task_status_event_pruning WHERE id = 1)
+		FROM task_status_events`).Scan(&replay.OldestID, &newestRetainedID, &replay.LatestID, &prunedID); err != nil {
+		return replay, fmt.Errorf("sqlite: query status event range and watermark: %w", err)
 	}
-	// sqlite_sequence is the durable high-water mark, including IDs whose
-	// corresponding events have expired from the replay window.
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'task_status_events'), 0)`).Scan(&replay.LatestID); err != nil {
-		return replay, fmt.Errorf("sqlite: query latest status event ID: %w", err)
-	}
-	if newestRetainedID > replay.LatestID {
-		replay.LatestID = newestRetainedID
-	}
-	var prunedID int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT last_pruned_id FROM task_status_event_pruning WHERE id = 1`).Scan(&prunedID); err != nil {
-		return replay, fmt.Errorf("sqlite: query pruned status event watermark: %w", err)
-	}
+	replay.LatestID = max(replay.LatestID, newestRetainedID)
 	replay.Gap = since < prunedID
 
 	rows, err := tx.QueryContext(ctx,
@@ -138,9 +127,6 @@ func (r *Repository) ReplayTaskEvents(ctx context.Context, since int64) (ports.T
 	}
 	if err := rows.Err(); err != nil {
 		return ports.TaskEventReplay{}, fmt.Errorf("sqlite: iterate replay status events: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return ports.TaskEventReplay{}, fmt.Errorf("sqlite: close replay status events: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return ports.TaskEventReplay{}, fmt.Errorf("sqlite: commit replay task events: %w", err)

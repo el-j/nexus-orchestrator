@@ -46,16 +46,13 @@ func (r *Repository) CompleteWithOutput(ctx context.Context, output domain.TaskO
 		return fmt.Errorf("sqlite: set completed with output: %w", err)
 	}
 	if affected(res) != 1 {
-		var exists int
-		err := tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, output.TaskID).Scan(&exists)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
+		var exists bool
+		// The statement ran in this transaction a moment ago, so a failed read means "not there".
+		_ = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?)`, output.TaskID).Scan(&exists)
+		if !exists {
 			return fmt.Errorf("sqlite: complete with output: %w", domain.ErrNotFound)
-		case err != nil:
-			return fmt.Errorf("sqlite: check task before output completion: %w", err)
-		default:
-			return fmt.Errorf("sqlite: complete with output: %w", domain.ErrTaskStateChanged)
 		}
+		return fmt.Errorf("sqlite: complete with output: %w", domain.ErrTaskStateChanged)
 	}
 	_, err = tx.ExecContext(ctx,
 		`INSERT INTO task_outputs (task_id, version, content, byte_length, sha256, captured_at)

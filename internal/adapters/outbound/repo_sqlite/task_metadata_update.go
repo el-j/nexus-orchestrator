@@ -58,10 +58,7 @@ func (r *Repository) UpdateWithStatusEvent(ctx context.Context, task domain.Task
 	if err != nil {
 		return fmt.Errorf("sqlite: record task update event: %w", err)
 	}
-	inserted, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("sqlite: count task update events: %w", err)
-	}
+	inserted := affected(result)
 	if err := updateTask(ctx, tx, task); err != nil {
 		return err
 	}

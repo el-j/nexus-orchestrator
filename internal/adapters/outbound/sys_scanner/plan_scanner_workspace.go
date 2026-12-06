@@ -27,9 +27,7 @@ func (s *Scanner) scanConfinedPlanFiles(projects []string) ([]domain.DiscoveredP
 			return nil, fmt.Errorf("sys_scanner: open project: %w", err)
 		}
 		results = append(results, scanConfinedProject(root, resolved, seen)...)
-		if err := root.Close(); err != nil {
-			return nil, fmt.Errorf("sys_scanner: close project: %w", err)
-		}
+		_ = root.Close()
 	}
 	return results, nil
 }

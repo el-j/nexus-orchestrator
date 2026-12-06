@@ -34,46 +34,7 @@ var skippedDirs = map[string]bool{
 // Paths escaping projectPath are blocked by safePath.
 func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 	if len(w.roots) > 0 {
-		project, real, err := w.openConfinedProject(projectPath)
-		if err != nil {
-			return nil, err
-		}
-		defer func() { _ = project.Close() }()
-		if strings.TrimSpace(relDir) == "" {
-			relDir = "."
-		}
-		rel, err := confinedRelative(real, relDir)
-		if err != nil {
-			return nil, err
-		}
-		f, err := project.Open(rel)
-		if err != nil {
-			return nil, fmt.Errorf("fs_writer: open directory: %w", err)
-		}
-		entries, err := f.ReadDir(-1)
-		_ = f.Close()
-		if err != nil {
-			return nil, fmt.Errorf("fs_writer: list dir %q: %w", relDir, err)
-		}
-		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-		out := make([]string, 0, len(entries))
-		for _, e := range entries {
-			name := e.Name()
-			if e.IsDir() {
-				if skippedDirs[name] {
-					continue
-				}
-				name += "/"
-			}
-			out = append(out, name)
-			if len(out) >= maxListDirEntries {
-				break
-			}
-		}
-		return out, nil
-	}
-	if err := w.validateProject(projectPath); err != nil {
-		return nil, err
+		return w.listConfined(projectPath, relDir)
 	}
 	if strings.TrimSpace(relDir) == "" {
 		relDir = "."
@@ -86,6 +47,39 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fs_writer: list dir %q: %w", relDir, err)
 	}
+	return entryNames(entries), nil
+}
+
+// listConfined lists a directory of a project opened through the workspace roots.
+func (w *Writer) listConfined(projectPath, relDir string) ([]string, error) {
+	project, real, err := w.openConfinedProject(projectPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = project.Close() }()
+	if strings.TrimSpace(relDir) == "" {
+		relDir = "."
+	}
+	rel, err := confinedRelative(real, relDir)
+	if err != nil {
+		return nil, err
+	}
+	f, err := project.Open(rel)
+	if err != nil {
+		return nil, fmt.Errorf("fs_writer: open directory: %w", err)
+	}
+	entries, err := f.ReadDir(-1)
+	_ = f.Close()
+	if err != nil {
+		return nil, fmt.Errorf("fs_writer: list dir %q: %w", relDir, err)
+	}
+	return entryNames(entries), nil
+}
+
+// entryNames sorts directory entries, drops skipped directories, suffixes directories with "/" and
+// caps the result.
+func entryNames(entries []os.DirEntry) []string {
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 	out := make([]string, 0, len(entries))
 	for _, e := range entries {
 		name := e.Name()
@@ -100,7 +94,7 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 			break
 		}
 	}
-	return out, nil
+	return out
 }
 
 // SearchFiles searches projectPath for files whose relative path or text lines match query
@@ -108,9 +102,6 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 func (w *Writer) SearchFiles(projectPath, query string) ([]string, error) {
 	if len(w.roots) > 0 {
 		return w.searchConfined(projectPath, query)
-	}
-	if err := w.validateProject(projectPath); err != nil {
-		return nil, err
 	}
 	needle := strings.ToLower(strings.TrimSpace(query))
 	if needle == "" {
