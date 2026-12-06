@@ -11,6 +11,9 @@ export default defineConfig({
       '@': resolve(__dirname, './src'),
     },
   },
+  // Every component is a <script setup> one, so the runtime can drop Options API support
+  // (Vue's documented tree-shaking flag). Adding an Options API component needs this removed.
+  define: { __VUE_OPTIONS_API__: false },
   // Dev server: proxy /api and /.well-known to HTTP API on :63987, /mcp to MCP server on :63988
   server: {
     port: 63989,
@@ -32,5 +35,7 @@ export default defineConfig({
   build: {
     outDir: '../build/frontend',
     emptyOutDir: true,
+    // The desktop webview and every supported browser preload modules natively.
+    modulePreload: { polyfill: false },
   },
 });

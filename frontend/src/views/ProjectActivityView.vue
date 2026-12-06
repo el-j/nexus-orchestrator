@@ -165,6 +165,8 @@ import type { AIActivity, AISession } from '../types/domain';
 import { resolveServerUrl } from '../composables/useServerUrl';
 import { setProject } from '../composables/useProjectState';
 import { timeAgo } from '../utils/time';
+import { shortPath } from '../utils/path';
+import { activityEmoji } from '../utils/activity';
 
 const router = useRouter();
 
@@ -316,22 +318,6 @@ const projects = computed((): ProjectGroup[] => {
     (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime(),
   );
 });
-
-function shortPath(fullPath: string): string {
-  const parts = fullPath.replace(/\\/g, '/').split('/').filter(Boolean);
-  return parts.length >= 2 ? parts.slice(-2).join('/') : fullPath;
-}
-
-function activityEmoji(type: AIActivity['activityType']): string {
-  const map: Record<string, string> = {
-    message: '💬',
-    tool_use: '🔧',
-    thinking: '🧠',
-    file_edit: '📝',
-    generation: '✨',
-  };
-  return map[type] ?? '•';
-}
 
 onMounted(async () => {
   loading.value = true;
