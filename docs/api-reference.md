@@ -1029,8 +1029,11 @@ Without it, existing project-path behavior is unchanged.
   contents. The daemon checks the file and independently writes, reads and deletes
   its own probe file. A mismatch or read-only daemon mount fails. The caller must
   delete its own nonce file in a finally/cleanup step.
-- On task submit or draft, supply `workspaceId` with a relative `projectPath`
-  (use `.` for the root), or omit it and use an absolute daemon-side project path.
+- Wherever a call takes a project, supply `workspaceId` with a relative `projectPath`
+  (use `.` for the root), or omit it and use an absolute daemon-side project path. This holds for task
+  submit and draft, every other JSON body with a `projectPath`, the `projectPath` and `project` query
+  of every read, and every MCP tool. A `workspaceId` without configured roots is `400`. See
+  [project identity](project-identity.md).
 
 The probe proves that this nonce was visible to both sides at that instant; it is
 not a continuous mount guarantee. Workspace roots are not process or tenant isolation:
