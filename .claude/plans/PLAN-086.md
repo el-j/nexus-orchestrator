@@ -66,7 +66,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | TASK-689 | Decision D1: ownership and audience boundaries between Nexus and Virtual Agency | owner        | done   | #220  |
 | TASK-690 | Contract inventory: routes, gateway, MCP tools, CLIs, extension, Wails bindings | architecture | done   | #221  |
 | TASK-691 | Capability and version discovery                                                | backend      | done   | #222  |
-| TASK-692 | Compatibility policy and consumer-driven contract fixtures                      | tester       | todo   | #223  |
+| TASK-692 | Compatibility policy and consumer-driven contract fixtures                      | tester       | done   | #223  |
 
 ## Phase 2: Reliable task execution
 

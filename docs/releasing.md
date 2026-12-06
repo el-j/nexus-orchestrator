@@ -32,6 +32,13 @@ Every stable release has a clean `vX.Y.Z` tag, never `v0.10.0-48`. Stable releas
 pull request branch before merging. Configuration: `release-please-config.json` and
 `.release-please-manifest.json` (the last stable version).
 
+## Compatibility for consumers
+
+What a release may change, how long something is deprecated before it is removed, and how consumers such as
+Virtual Agency are tested against each release are in the [compatibility policy](compatibility-policy.md).
+Before merging the release pull request, regenerate and read the contract (`make contract`) and run the
+consumer fixtures (`go test -tags e2e ./internal/e2e/`).
+
 ## Setup
 
 - Settings → Actions → General: allow "Read and write permissions" and "Allow GitHub Actions to create

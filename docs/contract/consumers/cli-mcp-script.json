@@ -1,0 +1,107 @@
+{
+  "consumer": "cli-mcp-script",
+  "source": "an independent script that drives the daemon from a shell or an agent: curl for the REST calls and an MCP client for the tools, using only the documented request and reply shapes in docs/api-reference.md and docs/mcp-integration.md",
+  "interactions": [
+    {
+      "name": "check the daemon over REST and MCP",
+      "steps": [
+        {
+          "call": "GET /api/health",
+          "expect": { "status": 200, "json": { "status": { "equals": "ok" } } }
+        },
+        {
+          "mcp": { "tool": "get_capabilities", "arguments": { "clientContract": "1.0.0" } },
+          "expect": {
+            "json": {
+              "apiVersion": { "type": "string", "nonEmpty": true },
+              "compatibility.compatible": { "equals": true },
+              "capabilities": { "type": "array", "nonEmpty": true }
+            }
+          }
+        },
+        {
+          "mcp": { "tool": "get_capabilities", "arguments": { "clientContract": "0.1.0" } },
+          "expect": {
+            "json": {
+              "compatibility.compatible": { "equals": false },
+              "compatibility.reason": { "type": "string", "nonEmpty": true }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "stage work over MCP and read it over REST",
+      "steps": [
+        {
+          "mcp": {
+            "tool": "create_draft",
+            "arguments": { "projectPath": "{{project}}", "instruction": "write a changelog entry" }
+          },
+          "expect": { "json": { "id": { "type": "string", "nonEmpty": true } } },
+          "capture": { "id": "id" }
+        },
+        {
+          "call": "GET /api/tasks/{{id}}",
+          "expect": {
+            "status": 200,
+            "json": {
+              "id": { "equals": "{{id}}" },
+              "status": { "oneOf": ["DRAFT", "BACKLOG"] },
+              "instruction": { "equals": "write a changelog entry" }
+            }
+          }
+        },
+        {
+          "mcp": { "tool": "get_task", "arguments": { "id": "{{id}}" } },
+          "expect": {
+            "json": { "id": { "equals": "{{id}}" }, "status": { "oneOf": ["DRAFT", "BACKLOG"] } }
+          }
+        },
+        { "call": "DELETE /api/tasks/{{id}}", "expect": { "status": 204 } }
+      ]
+    },
+    {
+      "name": "a task submitted with a key can be found by the key",
+      "steps": [
+        {
+          "call": "POST /api/tasks",
+          "headers": { "Idempotency-Key": "script-{{key}}" },
+          "body": {
+            "projectPath": "{{project}}",
+            "targetFile": "main.go",
+            "instruction": "hello",
+            "command": "plan"
+          },
+          "expect": {
+            "status": 201,
+            "json": { "task_id": { "type": "string", "nonEmpty": true } }
+          },
+          "capture": { "id": "task_id" }
+        },
+        {
+          "mcp": { "tool": "get_task_by_key", "arguments": { "idempotencyKey": "script-{{key}}" } },
+          "expect": { "json": { "id": { "equals": "{{id}}" } } }
+        },
+        {
+          "call": "GET /api/tasks/by-key/script-{{key}}",
+          "expect": { "status": 200, "json": { "id": { "equals": "{{id}}" } } }
+        },
+        { "call": "DELETE /api/tasks/{{id}}", "expect": { "status": 204 } }
+      ]
+    },
+    {
+      "name": "a missing task is a clear error over REST and MCP",
+      "steps": [
+        {
+          "call": "GET /api/tasks/does-not-exist",
+          "expect": { "status": 404, "json": { "error": { "type": "string", "nonEmpty": true } } }
+        },
+        {
+          "mcp": { "tool": "get_task", "arguments": { "id": "does-not-exist" } },
+          "expect": { "rpcError": "not found" }
+        }
+      ]
+    }
+  ]
+}

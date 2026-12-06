@@ -4,7 +4,7 @@ title: 'Compatibility policy and consumer-driven contract fixtures'
 role: tester
 planId: PLAN-086
 phase: 1
-status: todo
+status: done
 dependencies: [TASK-691]
 issue: 223
 createdAt: 2026-12-06T00:00:00Z
@@ -21,8 +21,8 @@ Phase 1: Service contract. Part of PLAN-086 and the v0.16.0 epic; source: `docs/
 
 ## Acceptance criteria
 
-- [ ] Contract tests pass against a built daemon binary in CI.
-- [ ] Policy linked from `docs/releasing.md`.
+- [x] Contract tests pass against a built daemon binary in CI.
+- [x] Policy linked from `docs/releasing.md`.
 
 ## Rules
 
