@@ -199,7 +199,9 @@ POST /api/tasks/{id}/promote
 ```
 
 Optionally send `Idempotency-Key` to make retries safe. Both the initial promotion and an exact replay
-return `200 OK`; reusing the key for another operation, task ID, or request returns `409 Conflict`.
+return `200 OK`; reusing the key for another operation, task ID, or request returns `409 Conflict`. A task that
+cannot be queued (not a draft, backlog, failed or cancelled task) returns `409 Conflict`. Without a key a repeated
+promotion is therefore refused: read the task. See [task lifecycle and retry safety](task-lifecycle.md).
 
 ---
 
@@ -279,6 +281,9 @@ Cancel a task. Which states can be cancelled:
 When the daemon shuts down, a task that was running goes back to `QUEUED` (it is not marked failed).
 
 **Response:** `204 No Content` on success, `404 Not Found` if the task doesn't exist, `409 Conflict` if its status cannot be cancelled.
+Cancelling a task that is already `CANCELLED` answers `204` again, so a repeat after a lost response is safe. For a
+running task `204` means the cancel was **accepted**; read the task for the outcome (see
+[task lifecycle](task-lifecycle.md)).
 
 ---
 

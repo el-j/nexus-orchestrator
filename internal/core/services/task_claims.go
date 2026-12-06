@@ -24,7 +24,8 @@ func takeForAgent(ctx context.Context, repo ports.TaskRepository, taskID string)
 	return false, nil
 }
 
-// ClaimTask assigns a QUEUED task to the given AI session, transitioning it to PROCESSING.
+// ClaimTask assigns a QUEUED task to the given AI session, transitioning it to PROCESSING. A session that
+// already holds the claim gets it back unchanged, so repeating the call is safe.
 // Returns domain.ErrNotFound if the task or session does not exist.
 func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sessionID string) (domain.Task, error) {
 	o.mu.Lock()
@@ -64,6 +65,11 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	if task.CaptureOutput {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", domain.ErrTaskOutputUnsupported)
 	}
+	// The session that already holds the claim repeats it after a lost response: it gets the claim back,
+	// and nothing is announced or recorded a second time.
+	if task.Status == domain.StatusProcessing && task.AISessionID == sessionID {
+		return task, nil
+	}
 
 	// Atomically transition QUEUED → PROCESSING. A task the engine could not place on any provider
 	// (NO_PROVIDER), as well as DRAFT or BACKLOG tasks may also be taken by an agent: with no model
@@ -99,7 +105,8 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	return task, nil
 }
 
-// UpdateTaskStatus allows an external AI session to report task completion or failure.
+// UpdateTaskStatus allows an external AI session to report task completion or failure. The owner repeating
+// a report that was already accepted gets the task back unchanged.
 // Only the session that claimed the task (matching AISessionID) may update its status.
 func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID string, sessionID string, status domain.TaskStatus, logs string) (domain.Task, error) {
 	o.mu.Lock()
@@ -119,6 +126,12 @@ func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID strin
 	// Ownership check.
 	if task.AISessionID != sessionID {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task status: session %s does not own task %s", sessionID, taskID)
+	}
+
+	// The owner repeats a report that was already accepted (its response was lost): the task is returned
+	// as it is, and neither the logs nor the announcement happen a second time.
+	if task.Status == status {
+		return task, nil
 	}
 
 	// Only PROCESSING tasks can be completed/failed.

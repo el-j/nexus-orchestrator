@@ -31,6 +31,7 @@ func (b *capturingBroadcaster) taskEvents() []ports.TaskEvent {
 	return append([]ports.TaskEvent(nil), b.events...)
 }
 
+// guarantee: L8
 func TestWatchdog_FailsStaleProcessingTaskAndBroadcastsOnce(t *testing.T) {
 	repo := newFaultyRepo()
 	repo.setStale(domain.Task{ID: "stuck", ProjectPath: "/p", Status: domain.StatusProcessing, Logs: "started"})
@@ -162,6 +163,7 @@ func TestSessionCleanup_ToleratesRepositoryErrors(t *testing.T) {
 	})
 }
 
+// guarantee: L10
 func TestRecoverStuckTasks_RequeuesProcessingTasksOnStartup(t *testing.T) {
 	repo := newFaultyRepo()
 	seedTask(t, repo, "was-processing", domain.StatusProcessing)

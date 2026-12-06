@@ -72,7 +72,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                    | Role         | Status | Issue |
 | -------- | -------------------------------------------------------- | ------------ | ------ | ----- |
-| TASK-693 | Task lifecycle and retry-safety specification            | architecture | todo   | #224  |
+| TASK-693 | Task lifecycle and retry-safety specification            | architecture | done   | #224  |
 | TASK-694 | Real-daemon failure-injection tests                      | tester       | todo   | #225  |
 | TASK-695 | Explicit execution policy: roots, command scope, budgets | security     | todo   | #226  |
 

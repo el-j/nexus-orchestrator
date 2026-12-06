@@ -38,6 +38,8 @@ func (s *replaySourceStub) ReplayTaskEvents(_ context.Context, since int64) (por
 
 func (s *replaySourceStub) LatestTaskEventID(context.Context) (int64, error) { return s.latest, nil }
 
+// guarantee: E1
+// guarantee: E2
 func TestEventsReplayUsesCursorAndPreservesOrderedStatusIDs(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	source := &replaySourceStub{
@@ -128,6 +130,7 @@ func TestEventsReconnectReplaysTerminalStatusFromSQLite(t *testing.T) {
 	}
 }
 
+// guarantee: E3
 func TestEventsReplayGapAndLatestCursorEndpoint(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	source := &replaySourceStub{
