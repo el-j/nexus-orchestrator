@@ -4,7 +4,7 @@ title: 'Knowledge provenance, refresh, retention, export and deletion'
 role: backend
 planId: PLAN-086
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-696]
 issue: 228
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 3: Brain and artifact boundaries. Part of PLAN-086 and the v0.16.0 epic; s
 
 ## Acceptance criteria
 
-- [ ] Each lifecycle operation exists on every surface and is tested; failures are visible.
+- [x] Each lifecycle operation exists on every surface and is tested; failures are visible.
 
 ## Rules
 

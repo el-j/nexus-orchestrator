@@ -375,6 +375,77 @@ export interface ProjectKnowledge {
   updatedAt: string;
 }
 
+/** One entry of a knowledge export: what is stored, where it came from, and a hash of its content. */
+export interface KnowledgeExportEntry {
+  id: string;
+  kind: string;
+  topic: string;
+  content: string;
+  source?: string;
+  contentHash: string;
+  tokenCount: number;
+  relevanceScore: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Everything the brain knows about one project, as plain data. */
+export interface KnowledgeExport {
+  version: number;
+  projectPath: string;
+  exportedAt: string;
+  count: number;
+  entries: KnowledgeExportEntry[];
+}
+
+/** Selects knowledge entries to delete; set a filter or `all`. */
+export interface KnowledgePurge {
+  projectPath: string;
+  kind?: string;
+  /** A source, or a prefix ending in `*`, for example `file:*`. */
+  source?: string;
+  /** Only entries not updated for this many days. */
+  olderThanDays?: number;
+  all?: boolean;
+}
+
+/** How many entries a purge deleted. */
+export interface KnowledgePurgeResult {
+  deleted: number;
+}
+
+/** What a refresh found for one source of knowledge. */
+export type KnowledgeRefreshStatus =
+  | 'unchanged'
+  | 'changed'
+  | 'missing'
+  | 'failed'
+  | 'not-refreshable';
+
+/** The state of one source in a refresh. */
+export interface KnowledgeSourceReport {
+  source: string;
+  status: KnowledgeRefreshStatus;
+  entries: number;
+  added?: number;
+  updated?: number;
+  removed?: number;
+  error?: string;
+}
+
+/** What a refresh found, and did unless it was a dry run. */
+export interface KnowledgeRefresh {
+  projectPath: string;
+  dryRun: boolean;
+  sources: KnowledgeSourceReport[];
+  totalEntries: number;
+  embeddedEntries: number;
+  /** False means search is BM25 only: no embedding provider is configured. */
+  hybridSearch: boolean;
+  /** The sources that are missing or failed. */
+  problems: number;
+}
+
 /** Current stage of a Project Auto-Mode run. */
 export type AutoPhase =
   | 'syncing'

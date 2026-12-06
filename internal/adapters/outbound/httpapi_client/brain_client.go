@@ -138,3 +138,27 @@ func (r *BrainClient) GetOnboardingContext(ctx context.Context, projectPath stri
 	err := r.c.send(ctx, call{op: "brain onboarding context", method: http.MethodGet, path: "/api/brain/onboarding?" + q.Encode()}, &out)
 	return out.Content, err
 }
+
+var _ ports.KnowledgeLifecycle = (*BrainClient)(nil)
+
+// ExportKnowledge asks the daemon for every knowledge entry of a project with its provenance.
+func (r *BrainClient) ExportKnowledge(ctx context.Context, projectPath string) (domain.KnowledgeExport, error) {
+	var out domain.KnowledgeExport
+	err := r.c.send(ctx, call{op: "brain export knowledge", method: http.MethodGet, path: "/api/brain/export" + query("projectPath", projectPath)}, &out)
+	return out, err
+}
+
+// PurgeKnowledge asks the daemon to delete the entries a filter selects.
+func (r *BrainClient) PurgeKnowledge(ctx context.Context, purge domain.KnowledgePurge) (domain.KnowledgePurgeResult, error) {
+	var out domain.KnowledgePurgeResult
+	err := r.c.send(ctx, call{op: "brain purge knowledge", method: http.MethodPost, path: "/api/brain/knowledge/purge", body: purge}, &out)
+	return out, err
+}
+
+// RefreshKnowledge asks the daemon to re-read the files a project's knowledge came from.
+func (r *BrainClient) RefreshKnowledge(ctx context.Context, projectPath string, dryRun bool) (domain.KnowledgeRefresh, error) {
+	var out domain.KnowledgeRefresh
+	body := map[string]any{"projectPath": projectPath, "dryRun": dryRun}
+	err := r.c.send(ctx, call{op: "brain refresh knowledge", method: http.MethodPost, path: "/api/brain/refresh", body: body}, &out)
+	return out, err
+}

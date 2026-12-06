@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"nexus-orchestrator/internal/adapters/outbound/httpapi_client"
@@ -456,5 +457,44 @@ func TestBrainClient_IngestContent_OK_And_Error(t *testing.T) {
 	}
 	if _, err := c.IngestContent(context.Background(), "/fail", "n.md", "c"); err == nil {
 		t.Fatal("expected error on 500")
+	}
+}
+
+func TestBrainClientKnowledgeLifecycle(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		seen = append(seen, r.Method+" "+r.URL.RequestURI())
+		switch r.URL.Path {
+		case "/api/brain/export":
+			_ = json.NewEncoder(w).Encode(domain.KnowledgeExport{Count: 2})
+		case "/api/brain/knowledge/purge":
+			if body["all"] != true || body["projectPath"] != "/p" {
+				http.Error(w, `{"error":"bad body"}`, http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(domain.KnowledgePurgeResult{Deleted: 5})
+		case "/api/brain/refresh":
+			_ = json.NewEncoder(w).Encode(domain.KnowledgeRefresh{DryRun: body["dryRun"] == true})
+		}
+	}))
+	defer srv.Close()
+	c := httpapi_client.NewBrainClient(srv.URL)
+	if out, err := c.ExportKnowledge(context.Background(), "/p"); err != nil || out.Count != 2 {
+		t.Errorf("export: %+v %v", out, err)
+	}
+	if out, err := c.PurgeKnowledge(context.Background(), domain.KnowledgePurge{ProjectPath: "/p", All: true}); err != nil || out.Deleted != 5 {
+		t.Errorf("purge: %+v %v", out, err)
+	}
+	if out, err := c.RefreshKnowledge(context.Background(), "/p", true); err != nil || !out.DryRun {
+		t.Errorf("refresh: %+v %v", out, err)
+	}
+	if len(seen) != 3 || seen[0] != "GET /api/brain/export?projectPath=%2Fp" {
+		t.Errorf("requests = %v", seen)
+	}
+	// A refused request surfaces the daemon's message.
+	if _, err := c.PurgeKnowledge(context.Background(), domain.KnowledgePurge{ProjectPath: "/p"}); err == nil || !strings.Contains(err.Error(), "bad body") {
+		t.Errorf("a 400 must surface its message, got %v", err)
 	}
 }

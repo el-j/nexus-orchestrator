@@ -911,6 +911,32 @@ Get file path map for a project, optionally filtered to a focus area.
 
 ---
 
+### Export, Purge and Refresh Knowledge
+
+How long knowledge lives and where it came from: see [knowledge lifecycle](knowledge-lifecycle.md).
+
+```
+GET /api/brain/export?projectPath=/path/to/project
+```
+
+Every entry of the project with its `source` (`file:<path in the project>`, `upload:<name>`, or none for a hand-written entry) and the sha256 `contentHash` of its content. Embeddings are not exported. **Response:** `200 OK` with `{version, projectPath, exportedAt, count, entries[]}`.
+
+```
+POST /api/brain/knowledge/purge
+{"projectPath": "/path/to/project", "kind": "learning", "source": "file:*", "olderThanDays": 90}
+```
+
+Deletes the entries the filters select; every filter that is set must match. `source` matches exactly, or as a prefix when it ends in `*`. `{"projectPath": "...", "all": true}` deletes the whole project's knowledge; `all` cannot be combined with a filter, and a purge with no filter and no `all` is refused with `400`. **Response:** `200 OK` with `{"deleted": N}`.
+
+```
+POST /api/brain/refresh
+{"projectPath": "/path/to/project", "dryRun": true}
+```
+
+Re-reads the files the project's knowledge came from. Each source is reported as `unchanged`, `changed`, `missing`, `failed` (with `error`) or `not-refreshable` (uploads and hand-written entries). Unless `dryRun`, changed files are applied: new sections are added, edited ones replaced, sections that left the file removed; a missing file keeps its entries. The report also says `hybridSearch` (an embedding provider is configured; without one search is BM25 only), `totalEntries`, `embeddedEntries` and `problems` (sources missing or failed). **Response:** `200 OK`; `400` for a request without a project.
+
+---
+
 ### Backlog and planning
 
 | Route                                 | Purpose                                                                                                                                                                        |
@@ -1116,20 +1142,23 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `update_provider_config` | Update an existing LLM provider configuration by ID              | `id`, `kind?`, `name?`, `base_url?`, `api_key?`, `enabled?` |
 | `remove_provider_config` | Delete a persisted provider configuration and deregister adapter | `id`                                                        |
 
-#### Brain / Knowledge (10)
+#### Brain / Knowledge (13)
 
-| Tool                     | Description                                                                                                                   | Parameters                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                                           | `projectPath`                           |
-| `ingest_knowledge`       | Parse and ingest a markdown file (e.g. CLAUDE.md) into project knowledge base                                                 | `projectPath`, `filePath`               |
-| `get_project_context`    | Obtain base macro context representation of the project bounded by token budget                                               | `projectPath`, `maxTokens?`             |
-| `get_focused_context`    | Query bounded context sections specific to a reasoning question                                                               | `projectPath`, `question`, `maxTokens?` |
-| `search_knowledge`       | Search project intelligence via BM25 matching                                                                                 | `projectPath`, `query`, `limit?`        |
-| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                                   | `projectPath`                           |
-| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                                | `projectPath`, `kind?`                  |
-| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                                 | `projectPath`, `id`                     |
-| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                | `projectPath`                           |
-| `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks | `projectPath`, `maxTokens?`             |
+| Tool                     | Description                                                                                                                       | Parameters                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                                               | `projectPath`                                           |
+| `ingest_knowledge`       | Parse and ingest a markdown file (e.g. CLAUDE.md) into project knowledge base                                                     | `projectPath`, `filePath`                               |
+| `get_project_context`    | Obtain base macro context representation of the project bounded by token budget                                                   | `projectPath`, `maxTokens?`                             |
+| `get_focused_context`    | Query bounded context sections specific to a reasoning question                                                                   | `projectPath`, `question`, `maxTokens?`                 |
+| `search_knowledge`       | Search project intelligence via BM25 matching                                                                                     | `projectPath`, `query`, `limit?`                        |
+| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                                       | `projectPath`                                           |
+| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                                    | `projectPath`, `kind?`                                  |
+| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                                     | `projectPath`, `id`                                     |
+| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                    | `projectPath`                                           |
+| `export_knowledge`       | Export every knowledge entry of a project with its source and a content hash                                                      | `projectPath`                                           |
+| `purge_knowledge`        | Delete the knowledge entries a filter selects (`kind`, `source`, `olderThanDays`) or all of a project                             | `projectPath`, `kind`, `source`, `olderThanDays`, `all` |
+| `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports | `projectPath`, `dryRun`                                 |
+| `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks     | `projectPath`, `maxTokens?`                             |
 
 #### Discovery & System (9)
 

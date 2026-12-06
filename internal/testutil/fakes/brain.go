@@ -65,4 +65,15 @@ func (f *Brain) GetOnboardingContext(context.Context, string, int) (string, erro
 	return "welcome", f.op("GetOnboardingContext")
 }
 
+func (f *Brain) ExportKnowledge(_ context.Context, p string) (domain.KnowledgeExport, error) {
+	return domain.KnowledgeExport{Version: domain.KnowledgeExportVersion, ProjectPath: p, Count: 1, Entries: []domain.KnowledgeExportEntry{{ID: "k1"}}}, f.op("ExportKnowledge")
+}
+func (f *Brain) PurgeKnowledge(context.Context, domain.KnowledgePurge) (domain.KnowledgePurgeResult, error) {
+	return domain.KnowledgePurgeResult{Deleted: 3}, f.op("PurgeKnowledge")
+}
+func (f *Brain) RefreshKnowledge(_ context.Context, p string, dryRun bool) (domain.KnowledgeRefresh, error) {
+	return domain.KnowledgeRefresh{ProjectPath: p, DryRun: dryRun, Sources: []domain.KnowledgeSourceReport{{Source: "file:CLAUDE.md", Status: domain.RefreshUnchanged}}}, f.op("RefreshKnowledge")
+}
+
 var _ ports.BrainService = (*Brain)(nil)
+var _ ports.KnowledgeLifecycle = (*Brain)(nil)

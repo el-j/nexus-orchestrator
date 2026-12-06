@@ -194,6 +194,21 @@ export const tools = [
     name: 'get_file_map',
     desc: 'Retrieve the cached or structured file map knowledge document for a project',
   },
+  {
+    category: 'Brain / Knowledge',
+    name: 'export_knowledge',
+    desc: 'Export every knowledge entry of a project with its source and a content hash',
+  },
+  {
+    category: 'Brain / Knowledge',
+    name: 'purge_knowledge',
+    desc: 'Delete the knowledge entries a filter selects, or all of a project',
+  },
+  {
+    category: 'Brain / Knowledge',
+    name: 'refresh_knowledge',
+    desc: 'Re-read the files a project’s knowledge came from and report what changed, went missing or failed',
+  },
   // Discovery & System
   {
     category: 'Discovery & System',

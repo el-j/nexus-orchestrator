@@ -199,6 +199,15 @@ func TestApp_BrainBindings(t *testing.T) {
 	if err := app.DeleteKnowledge("k"); err != nil {
 		t.Error(err)
 	}
+	if e, err := app.ExportKnowledge("/p"); err != nil || e.Count != 1 {
+		t.Errorf("ExportKnowledge: %+v %v", e, err)
+	}
+	if r, err := app.PurgeKnowledge(domain.KnowledgePurge{ProjectPath: "/p", All: true}); err != nil || r.Deleted != 3 {
+		t.Errorf("PurgeKnowledge: %+v %v", r, err)
+	}
+	if r, err := app.RefreshKnowledge("/p", true); err != nil || !r.DryRun {
+		t.Errorf("RefreshKnowledge: %+v %v", r, err)
+	}
 	if f, err := app.GetFileMap("/p", ""); err != nil || len(f) != 1 {
 		t.Errorf("GetFileMap: %v %v", f, err)
 	}
@@ -216,6 +225,9 @@ func TestApp_BrainBindings(t *testing.T) {
 		"ListKnowledge":       func() error { _, e := none.ListKnowledge("p", ""); return e },
 		"DeleteKnowledge":     func() error { return none.DeleteKnowledge("k") },
 		"GetFileMap":          func() error { _, e := none.GetFileMap("p", ""); return e },
+		"ExportKnowledge":     func() error { _, e := none.ExportKnowledge("p"); return e },
+		"PurgeKnowledge":      func() error { _, e := none.PurgeKnowledge(domain.KnowledgePurge{}); return e },
+		"RefreshKnowledge":    func() error { _, e := none.RefreshKnowledge("p", false); return e },
 		"WatchWorkspace":      func() error { return none.WatchWorkspace("p") },
 		"UnwatchWorkspace":    func() error { return none.UnwatchWorkspace("p") },
 		"GetRecentActivities": func() error { _, e := none.GetRecentActivities("", "", "", "", 0); return e },
@@ -370,5 +382,16 @@ func TestAttachOrStart_AttachesToHealthyDaemonOrStartsEmbeddedRuntime(t *testing
 	defer cleanup2()
 	if app2.brainSvc == nil || app2.activitySvc == nil {
 		t.Errorf("embedded app must wire brain and activity services: %+v", app2)
+	}
+}
+
+// plainBrain is a brain service without the knowledge lifecycle.
+type plainBrain struct{ ports.BrainService }
+
+func TestKnowledgeLifecycleNeedsABrainThatHasIt(t *testing.T) {
+	app := NewApp(fakes.NewOrchestrator(), "x")
+	app.withBrainService(plainBrain{fakes.NewBrain()})
+	if _, err := app.ExportKnowledge("/p"); err == nil || !strings.Contains(err.Error(), "no knowledge lifecycle") {
+		t.Errorf("err = %v", err)
 	}
 }

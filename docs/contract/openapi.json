@@ -492,6 +492,150 @@
         },
         "type": "object"
       },
+      "KnowledgeExport": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeExportEntry"
+            },
+            "type": "array"
+          },
+          "exportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "KnowledgeExportEntry": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "relevanceScore": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "tokenCount": {
+            "type": "integer"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KnowledgePurge": {
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "olderThanDays": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "KnowledgePurgeResult": {
+        "properties": {
+          "deleted": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "KnowledgeRefresh": {
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "embeddedEntries": {
+            "type": "integer"
+          },
+          "hybridSearch": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeSourceReport"
+            },
+            "type": "array"
+          },
+          "totalEntries": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "KnowledgeSourceReport": {
+        "properties": {
+          "added": {
+            "type": "integer"
+          },
+          "entries": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "LogEntry": {
         "properties": {
           "level": {
@@ -1171,6 +1315,17 @@
           },
           "rotateMcpToken": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "refreshRequest": {
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "projectPath": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2131,6 +2286,51 @@
         ]
       }
     },
+    "/api/brain/export": {
+      "get": {
+        "operationId": "get_api_brain_export",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeExport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export every knowledge entry of a project with its provenance",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
     "/api/brain/file-map": {
       "get": {
         "description": "Reply: {filePaths: string[]}.",
@@ -2469,6 +2669,52 @@
         ]
       }
     },
+    "/api/brain/knowledge/purge": {
+      "post": {
+        "operationId": "post_api_brain_knowledge_purge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgePurge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePurgeResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete the knowledge entries a filter selects",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
     "/api/brain/knowledge/{id}": {
       "delete": {
         "operationId": "delete_api_brain_knowledge_by_id",
@@ -2556,6 +2802,52 @@
           }
         ],
         "summary": "Everything an agent needs to start on a project",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/refresh": {
+      "post": {
+        "operationId": "post_api_brain_refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/refreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeRefresh"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Re-read the files a project's knowledge came from (dryRun only reports)",
         "tags": [
           "brain"
         ]

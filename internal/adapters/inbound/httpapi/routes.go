@@ -120,6 +120,9 @@ func (s *Server) routeBrain(r chi.Router) {
 	r.Post("/api/brain/init", s.handleInitProject)
 	r.Get("/api/brain/knowledge", s.handleListKnowledge)
 	r.Delete("/api/brain/knowledge/{id}", s.handleDeleteKnowledge)
+	r.Get("/api/brain/export", s.handleExportKnowledge)
+	r.Post("/api/brain/knowledge/purge", s.handlePurgeKnowledge)
+	r.Post("/api/brain/refresh", s.handleRefreshKnowledge)
 	r.Get("/api/brain/file-map", s.handleGetFileMap)
 	r.Get("/api/brain/onboarding", s.handleGetOnboardingContext)
 }

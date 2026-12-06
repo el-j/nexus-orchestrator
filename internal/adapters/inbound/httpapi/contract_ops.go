@@ -100,6 +100,9 @@ var operationMeta = map[string]opMeta{
 	"POST /api/brain/init":             {summary: "Introduce a project: read its instruction files and write a default policy", tag: "brain", req: initProjectRequest{}, resp: domain.BrainStatus{}},
 	"GET /api/brain/knowledge":         {summary: "List knowledge entries", tag: "brain", query: []string{"projectPath", "kind"}, resp: []domain.ProjectKnowledge{}},
 	"DELETE /api/brain/knowledge/{id}": {summary: "Delete a knowledge entry", tag: "brain", status: http.StatusNoContent},
+	"GET /api/brain/export":            {summary: "Export every knowledge entry of a project with its provenance", tag: "brain", query: []string{"projectPath"}, resp: domain.KnowledgeExport{}},
+	"POST /api/brain/knowledge/purge":  {summary: "Delete the knowledge entries a filter selects", tag: "brain", req: domain.KnowledgePurge{}, resp: domain.KnowledgePurgeResult{}},
+	"POST /api/brain/refresh":          {summary: "Re-read the files a project's knowledge came from (dryRun only reports)", tag: "brain", req: refreshRequest{}, resp: domain.KnowledgeRefresh{}},
 	"GET /api/brain/file-map":          {summary: "The file paths the brain knows", tag: "brain", query: []string{"projectPath", "focusArea"}, note: "Reply: {filePaths: string[]}."},
 	"GET /api/brain/onboarding":        {summary: "Everything an agent needs to start on a project", tag: "brain", query: []string{"projectPath", "maxTokens"}, note: jsonObject},
 }

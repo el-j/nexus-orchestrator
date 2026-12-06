@@ -161,3 +161,42 @@ func (a *App) GetActivityTimeline(sinceRFC3339 string, limit int) ([]domain.AIAc
 	}
 	return a.activitySvc.GetTimeline(context.Background(), since, limit)
 }
+
+// ExportKnowledge returns every knowledge entry of a project with its source and a content hash.
+func (a *App) ExportKnowledge(projectPath string) (domain.KnowledgeExport, error) {
+	life, err := a.knowledgeLifecycle()
+	if err != nil {
+		return domain.KnowledgeExport{}, err
+	}
+	return life.ExportKnowledge(context.Background(), projectPath)
+}
+
+// PurgeKnowledge deletes the knowledge entries a filter selects.
+func (a *App) PurgeKnowledge(purge domain.KnowledgePurge) (domain.KnowledgePurgeResult, error) {
+	life, err := a.knowledgeLifecycle()
+	if err != nil {
+		return domain.KnowledgePurgeResult{}, err
+	}
+	return life.PurgeKnowledge(context.Background(), purge)
+}
+
+// RefreshKnowledge re-reads the files a project's knowledge came from; with dryRun it only reports.
+func (a *App) RefreshKnowledge(projectPath string, dryRun bool) (domain.KnowledgeRefresh, error) {
+	life, err := a.knowledgeLifecycle()
+	if err != nil {
+		return domain.KnowledgeRefresh{}, err
+	}
+	return life.RefreshKnowledge(context.Background(), projectPath, dryRun)
+}
+
+// knowledgeLifecycle returns the brain's lifecycle operations, or says why there are none.
+func (a *App) knowledgeLifecycle() (ports.KnowledgeLifecycle, error) {
+	if a.brainSvc == nil {
+		return nil, fmt.Errorf("brain service not available")
+	}
+	life, ok := a.brainSvc.(ports.KnowledgeLifecycle)
+	if !ok {
+		return nil, fmt.Errorf("brain service not available: it has no knowledge lifecycle")
+	}
+	return life, nil
+}
