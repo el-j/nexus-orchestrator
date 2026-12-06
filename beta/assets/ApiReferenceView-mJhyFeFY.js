@@ -1,4 +1,4 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-CEZn2PaN.js";import{t as u}from"./DocToc-BIQD8Mca.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-CE9hfXHD.js";import{t as u}from"./DocToc-Dx_TySe9.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <h2 id="http-rest-api">HTTP REST API</h2>
 <p>Base URL: <code>http://localhost:63987</code></p>
 <h3 id="authentication-and-local-access-protection">Authentication and local-access protection</h3>
