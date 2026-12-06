@@ -23,7 +23,23 @@ type Model struct {
 
 // ListModels reads native v1 model metadata, falling back to the legacy v0 list.
 func ListModels(ctx context.Context, client *http.Client, base string) ([]Model, error) {
-	var modern struct {
+	models, modernErr := listModern(ctx, client, base)
+	if modernErr == nil {
+		return models, nil
+	}
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("lmstudioapi: list models: %w", ctx.Err())
+	}
+	models, legacyErr := listLegacy(ctx, client, base)
+	if legacyErr == nil {
+		return models, nil
+	}
+	return nil, fmt.Errorf("lmstudioapi: native model lists unavailable (v1: %w, v0: %w)", modernErr, legacyErr)
+}
+
+// listModern reads the v1 list: the language models and the instances loaded of each.
+func listModern(ctx context.Context, client *http.Client, base string) ([]Model, error) {
+	var reply struct {
 		Models *[]struct {
 			Type      string `json:"type"`
 			Key       string `json:"key"`
@@ -35,55 +51,55 @@ func ListModels(ctx context.Context, client *http.Client, base string) ([]Model,
 			} `json:"loaded_instances"`
 		} `json:"models"`
 	}
-	modernErr := getJSON(ctx, client, base+"/api/v1/models", &modern)
-	if modernErr == nil && modern.Models != nil {
-		models := make([]Model, 0, len(*modern.Models))
-		for _, m := range *modern.Models {
-			if m.Type != "llm" || m.Key == "" {
-				continue
-			}
-			model := Model{ID: m.Key}
-			for _, instance := range m.Instances {
-				if instance.ID != "" {
-					model.Instances = append(model.Instances, Instance{ID: instance.ID, ContextLength: instance.Config.ContextLength})
-				}
-			}
-			models = append(models, model)
+	if err := getJSON(ctx, client, base+"/api/v1/models", &reply); err != nil {
+		return nil, err
+	}
+	if reply.Models == nil {
+		return nil, fmt.Errorf("lmstudioapi: v1 response has no models array")
+	}
+	models := make([]Model, 0, len(*reply.Models))
+	for _, m := range *reply.Models {
+		if m.Type != "llm" || m.Key == "" {
+			continue
 		}
-		return models, nil
+		model := Model{ID: m.Key}
+		for _, instance := range m.Instances {
+			if instance.ID != "" {
+				model.Instances = append(model.Instances, Instance{ID: instance.ID, ContextLength: instance.Config.ContextLength})
+			}
+		}
+		models = append(models, model)
 	}
-	if modernErr == nil {
-		modernErr = fmt.Errorf("lmstudioapi: v1 response has no models array")
-	}
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("lmstudioapi: list models: %w", ctx.Err())
-	}
-	var legacy struct {
+	return models, nil
+}
+
+// listLegacy reads the v0 list, where a model is loaded when its state says so.
+func listLegacy(ctx context.Context, client *http.Client, base string) ([]Model, error) {
+	var reply struct {
 		Data *[]struct {
 			ID    string `json:"id"`
 			Type  string `json:"type"`
 			State string `json:"state"`
 		} `json:"data"`
 	}
-	legacyErr := getJSON(ctx, client, base+"/api/v0/models", &legacy)
-	if legacyErr == nil && legacy.Data != nil {
-		models := make([]Model, 0, len(*legacy.Data))
-		for _, m := range *legacy.Data {
-			if (m.Type != "llm" && m.Type != "vlm") || m.ID == "" {
-				continue
-			}
-			model := Model{ID: m.ID}
-			if m.State == "loaded" {
-				model.Instances = []Instance{{ID: m.ID}}
-			}
-			models = append(models, model)
+	if err := getJSON(ctx, client, base+"/api/v0/models", &reply); err != nil {
+		return nil, err
+	}
+	if reply.Data == nil {
+		return nil, fmt.Errorf("lmstudioapi: v0 response has no data array")
+	}
+	models := make([]Model, 0, len(*reply.Data))
+	for _, m := range *reply.Data {
+		if (m.Type != "llm" && m.Type != "vlm") || m.ID == "" {
+			continue
 		}
-		return models, nil
+		model := Model{ID: m.ID}
+		if m.State == "loaded" {
+			model.Instances = []Instance{{ID: m.ID}}
+		}
+		models = append(models, model)
 	}
-	if legacyErr == nil {
-		legacyErr = fmt.Errorf("lmstudioapi: v0 response has no data array")
-	}
-	return nil, fmt.Errorf("lmstudioapi: native model lists unavailable (v1: %w, v0: %w)", modernErr, legacyErr)
+	return models, nil
 }
 
 // getJSON reads one bounded native metadata response.

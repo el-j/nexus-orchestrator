@@ -42,60 +42,97 @@ func (s *Server) toolWaitForTask(ctx context.Context, args json.RawMessage, prog
 	}
 	timeout := time.Duration(clampSeconds(p.TimeoutSeconds)) * time.Second
 
+	w := &taskWaiter{id: p.ID, progress: progress, deadline: time.NewTimer(timeout), tick: time.NewTicker(waitPollInterval)}
+	defer w.deadline.Stop()
+	defer w.tick.Stop()
 	// Subscribe before the first read so an event between the two cannot be lost.
-	var events <-chan ports.TaskEvent
 	if src, ok := s.orch.(ports.TaskEventSource); ok {
 		var cancel func()
-		events, cancel = src.SubscribeTaskEvents()
+		w.events, cancel = src.SubscribeTaskEvents()
 		defer cancel()
 	}
-	deadline := time.NewTimer(timeout)
-	defer deadline.Stop()
-	tick := time.NewTicker(waitPollInterval)
-	defer tick.Stop()
 
 	for {
 		task, err := s.orch.GetTask(p.ID)
 		if err != nil {
 			return callToolResult{}, fmt.Errorf("mcp: wait_for_task: %w", err)
 		}
-		if task.Status != domain.StatusQueued && task.Status != domain.StatusProcessing && task.Status != domain.StatusWaiting {
+		if !isUnsettled(task.Status) {
 			return waitResult(task, false)
 		}
-	wait:
-		for {
-			select {
-			case <-ctx.Done():
-				return callToolResult{}, ctx.Err()
-			case <-deadline.C:
-				if task, err = s.orch.GetTask(p.ID); err != nil {
-					return callToolResult{}, fmt.Errorf("mcp: wait_for_task: %w", err)
-				}
-				return waitResult(task, true)
-			case <-tick.C:
-				break wait
-			case ev, ok := <-events:
-				if !ok {
-					events = nil // the feed ended; the poll carries on alone
-					continue
-				}
-				if ev.TaskID != p.ID {
-					continue
-				}
-				switch ev.Type {
-				case ports.EventTaskChunk:
-					if progress != nil {
-						progress(ev.Text)
-					}
-				case ports.EventTaskRestart:
-					if progress != nil {
-						progress("↻ new attempt")
-					}
-				default:
-					break wait // a status change: look at the task
-				}
+		timedOut, err := w.await(ctx)
+		if err != nil {
+			return callToolResult{}, err
+		}
+		if timedOut {
+			if task, err = s.orch.GetTask(p.ID); err != nil {
+				return callToolResult{}, fmt.Errorf("mcp: wait_for_task: %w", err)
+			}
+			return waitResult(task, true)
+		}
+	}
+}
+
+// isUnsettled reports whether a task is still on its way (queued, running or held back).
+func isUnsettled(status domain.TaskStatus) bool {
+	return status == domain.StatusQueued || status == domain.StatusProcessing || status == domain.StatusWaiting
+}
+
+// taskWaiter holds what one wait_for_task call waits on: the task's event feed (nil without one),
+// the overall deadline and the poll tick.
+type taskWaiter struct {
+	id       string
+	events   <-chan ports.TaskEvent
+	progress progressFunc
+	deadline *time.Timer
+	tick     *time.Ticker
+}
+
+// await blocks until the task is worth reading again (a status event or the poll tick, timedOut
+// false), the deadline passes (timedOut true) or ctx ends (an error). Events that only carry
+// output are passed to progress and do not end the wait.
+func (w *taskWaiter) await(ctx context.Context) (timedOut bool, err error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-w.deadline.C:
+			return true, nil
+		case <-w.tick.C:
+			return false, nil
+		case ev, ok := <-w.events:
+			if !ok {
+				w.events = nil // the feed ended; the poll carries on alone
+				continue
+			}
+			if w.isStatusChange(ev) {
+				return false, nil
 			}
 		}
+	}
+}
+
+// isStatusChange reports whether an event of this task changes its status. Output and restart
+// events of the task go to progress; other tasks' events are ignored.
+func (w *taskWaiter) isStatusChange(ev ports.TaskEvent) bool {
+	if ev.TaskID != w.id {
+		return false
+	}
+	switch ev.Type {
+	case ports.EventTaskChunk:
+		w.report(ev.Text)
+		return false
+	case ports.EventTaskRestart:
+		w.report("↻ new attempt")
+		return false
+	}
+	return true
+}
+
+// report sends one progress message when the caller asked for progress.
+func (w *taskWaiter) report(message string) {
+	if w.progress != nil {
+		w.progress(message)
 	}
 }
 
