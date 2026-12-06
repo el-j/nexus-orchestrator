@@ -25,6 +25,7 @@ type taskOutputResponse struct {
 	Content    string `json:"content"`
 }
 
+// guarantee: H5
 func TestDaemonPersistsExactOptInOutputAcrossRestart(t *testing.T) {
 	llm := newFakeOllama(t)
 	llm.chat = func(turn int, _ string) string {
@@ -166,6 +167,7 @@ func TestDaemonCapturedOutputWithoutTargetUsesFenceExtraction(t *testing.T) {
 	}
 }
 
+// guarantee: H6
 func TestDaemonCapturedOutputLimitCountsUTF8BytesWithoutTruncation(t *testing.T) {
 	const maxOutputBytes = 1_048_576
 	boundary := strings.Repeat("é", maxOutputBytes/2)
@@ -244,6 +246,7 @@ func TestDaemonOversizeCaptureStillWritesAndVerifiesTarget(t *testing.T) {
 	}
 }
 
+// guarantee: H7
 func TestDaemonOutputErrorsAndUnsupportedCaptureModes(t *testing.T) {
 	llm := newFakeOllama(t)
 	llm.reply = func(string) string { return "private result" }

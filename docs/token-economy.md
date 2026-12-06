@@ -9,6 +9,7 @@ and each measurable with `nexus-cli usage` (tokens per provider, model and role)
 | Lean Claude calls   | `claude` is started without your settings, hooks, plugins, skills and MCP servers, so every call does not carry them                   | always on (stream-json mode) |
 | Model ladder        | Cheap models first; the expensive one is asked only when a cheaper one failed verification or is limited                               | `ladder`                     |
 | Context budget      | A task's context files are capped in tokens: the largest are sent as outlines (declarations only), then shortened, each marked as such | `contextBudget`              |
+| Strict context      | With `contextStrict`, files over the context budget fail the task instead of being trimmed                                             | `contextStrict`              |
 | History budget      | Old session messages are dropped until the history fits the budget                                                                     | `historyBudget`              |
 | Quota-aware routing | A provider whose plan is nearly used up is tried after the others                                                                      | `quotaThreshold`             |
 | MCP Tool Compaction | MCP listing tools (`get_queue`, `get_all_tasks`, `get_backlog`) offer `compact: true`, omitting bulky results and context arrays       | tool parameter `compact`     |

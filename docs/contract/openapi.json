@@ -728,6 +728,9 @@
           "contextBudget": {
             "type": "integer"
           },
+          "contextStrict": {
+            "type": "boolean"
+          },
           "historyBudget": {
             "type": "integer"
           },

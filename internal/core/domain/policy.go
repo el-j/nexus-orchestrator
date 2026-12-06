@@ -59,6 +59,9 @@ type ProjectPolicy struct {
 	Budgets map[string]ProviderBudget `json:"budgets,omitempty"`
 	// PlanFiles says where the project keeps its plan and task files; unset, they are found by themselves.
 	PlanFiles *PlanFilesPolicy `json:"planFiles,omitempty"`
+	// ContextStrict makes the context budget a limit instead of a trimming rule: a task whose context files
+	// do not fit ContextBudget fails before the model is called, so context is delivered exactly or not at all.
+	ContextStrict bool `json:"contextStrict,omitempty"`
 }
 
 // DefaultQuotaThreshold is the allowance share at which routing starts to prefer other providers.
