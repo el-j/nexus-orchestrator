@@ -45,6 +45,78 @@ func ScanPlanFiles(project string, cfg *domain.PlanFilesPolicy) PlanScan {
 	return scanPlanFiles(project, cfg, nil)
 }
 
+// planCollector gathers plan and task files from one project, reading through a confined root
+// when there is one, and keeps a file or an id from being taken twice.
+type planCollector struct {
+	project      string
+	root         *os.Root
+	plans, tasks []PlanFile
+	seen         map[string]bool // rel paths already read
+	ids          map[string]bool // "kind:id" already taken
+}
+
+// read returns the text of a plan file, or false when it is missing, too big or unreadable.
+func (c *planCollector) read(rel string) ([]byte, bool) {
+	if c.root != nil {
+		b, err := readRootPlanFile(c.root, rel)
+		return b, err == nil
+	}
+	abs := filepath.Join(c.project, filepath.FromSlash(rel))
+	if info, err := os.Stat(abs); err != nil || info.Size() > maxPlanFileBytes {
+		return nil, false
+	}
+	b, err := os.ReadFile(abs)
+	return b, err == nil
+}
+
+// add reads and parses one file as a plan or task (kind "" means "decide from its name and text").
+func (c *planCollector) add(rel, kind string) {
+	if c.seen[rel] {
+		return
+	}
+	c.seen[rel] = true
+	b, ok := c.read(rel)
+	if !ok {
+		return
+	}
+	pf, k, ok := parsePlanFile(rel, string(b), kind)
+	if !ok || c.ids[k+":"+pf.ID] {
+		return
+	}
+	c.ids[k+":"+pf.ID] = true
+	if k == "plan" {
+		c.plans = append(c.plans, pf)
+	} else {
+		c.tasks = append(c.tasks, pf)
+	}
+}
+
+// addFolder adds every markdown file under dir as the given kind.
+func (c *planCollector) addFolder(dir, kind string) {
+	var files []string
+	if c.root != nil {
+		files = markdownUnderRoot(c.root, dir, maxPlanFolderDepth)
+	} else {
+		files = markdownUnder(c.project, dir, maxPlanFolderDepth)
+	}
+	for _, rel := range files {
+		c.add(rel, kind)
+	}
+}
+
+// discover adds every markdown file in the project whose name or text marks it as a plan or task.
+func (c *planCollector) discover() {
+	var files []string
+	if c.root != nil {
+		files = discoverMarkdownRoot(c.root)
+	} else {
+		files = discoverMarkdown(c.project)
+	}
+	for _, rel := range files {
+		c.add(rel, "")
+	}
+}
+
 // scanPlanFiles optionally reads and walks through a confined project handle.
 func scanPlanFiles(project string, cfg *domain.PlanFilesPolicy, root *os.Root) PlanScan {
 	var plansDirs, tasksDirs []string
@@ -57,74 +129,23 @@ func scanPlanFiles(project string, cfg *domain.PlanFilesPolicy, root *os.Root) P
 	}
 	configured := len(plansDirs)+len(tasksDirs) > 0
 
-	var plans, tasks []PlanFile
-	seen := map[string]bool{} // rel paths already read
-	ids := map[string]bool{}  // "kind:id" already taken
-	add := func(rel, kind string) {
-		if seen[rel] {
-			return
-		}
-		seen[rel] = true
-		var b []byte
-		var err error
-		if root != nil {
-			b, err = readRootPlanFile(root, rel)
-		} else {
-			abs := filepath.Join(project, filepath.FromSlash(rel))
-			if info, statErr := os.Stat(abs); statErr != nil || info.Size() > maxPlanFileBytes {
-				return
-			}
-			b, err = os.ReadFile(abs)
-		}
-		if err != nil {
-			return
-		}
-		pf, k, ok := parsePlanFile(rel, string(b), kind)
-		if !ok || ids[k+":"+pf.ID] {
-			return
-		}
-		ids[k+":"+pf.ID] = true
-		if k == "plan" {
-			plans = append(plans, pf)
-		} else {
-			tasks = append(tasks, pf)
-		}
-	}
-	addFolder := func(dir, kind string) {
-		var files []string
-		if root != nil {
-			files = markdownUnderRoot(root, dir, maxPlanFolderDepth)
-		} else {
-			files = markdownUnder(project, dir, maxPlanFolderDepth)
-		}
-		for _, rel := range files {
-			add(rel, kind)
-		}
-	}
+	c := &planCollector{project: project, root: root, seen: map[string]bool{}, ids: map[string]bool{}}
 	for _, d := range plansDirs {
-		addFolder(d, "plan")
+		c.addFolder(d, "plan")
 	}
 	for _, d := range tasksDirs {
-		addFolder(d, "task")
+		c.addFolder(d, "task")
 	}
 	if discover || !configured {
 		for _, base := range []string{".claude", ".nexus"} {
-			addFolder(base+"/plans", "plan")
-			addFolder(base+"/tasks", "task")
+			c.addFolder(base+"/plans", "plan")
+			c.addFolder(base+"/tasks", "task")
 		}
 	}
 	if discover {
-		var files []string
-		if root != nil {
-			files = discoverMarkdownRoot(root)
-		} else {
-			files = discoverMarkdown(project)
-		}
-		for _, rel := range files {
-			add(rel, "")
-		}
+		c.discover()
 	}
-	return linkPlanFiles(plans, tasks)
+	return linkPlanFiles(c.plans, c.tasks)
 }
 
 // planOrder is the number at the end of a plan id, for sorting plans in numeric order.

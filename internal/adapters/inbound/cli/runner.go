@@ -51,91 +51,101 @@ func NewRunnerStandaloneCmd(gen runner.Generator, defaultProject string) *cobra.
 	return cmd
 }
 
+// verifyOptions are the flags of `runner verify`.
+type verifyOptions struct {
+	policyPath string
+	verifyCmd  string
+	fileList   []string
+	project    string
+	testFirst  bool
+	maxSource  int
+	maxTest    int
+	proofJSON  bool
+}
+
+// root is the project to verify: the --project flag, else the default, else the current directory.
+func (o *verifyOptions) root(defaultProject string) string {
+	for _, r := range []string{o.project, defaultProject} {
+		if r != "" {
+			return r
+		}
+	}
+	return "."
+}
+
+// policy loads the policy file and applies the flags that override it.
+func (o *verifyOptions) policy(cmd *cobra.Command) (runner.Policy, error) {
+	pol, err := runner.LoadPolicy(o.policyPath)
+	if err != nil {
+		return pol, err
+	}
+	if o.maxSource > 0 {
+		pol.MaxSourceLines = o.maxSource
+	}
+	if o.maxTest > 0 {
+		pol.MaxTestLines = o.maxTest
+	}
+	if cmd.Flags().Changed("test-first") {
+		pol.EnforceTestFirst = o.testFirst
+	}
+	if o.verifyCmd != "" {
+		pol.VerificationCmd = o.verifyCmd
+	}
+	return pol, nil
+}
+
+// printVerifyResult writes the violations and the verification command's outcome, and fails when the gate did.
+func printVerifyResult(out io.Writer, res runner.VerificationResult) error {
+	if len(res.Violations) > 0 {
+		fmt.Fprintln(out, "Invariant violations detected:")
+		for _, v := range res.Violations {
+			fmt.Fprintf(out, "  - [%s] %s: %s\n", v.Rule, v.File, v.Details)
+		}
+	}
+	if res.Command != "" {
+		fmt.Fprintf(out, "Verification command %q exited with code %d (%dms)\n", res.Command, res.ExitCode, res.DurationMs)
+		if res.Output != "" {
+			fmt.Fprintln(out, strings.TrimRight(res.Output, "\n"))
+		}
+	}
+	if !res.Passed {
+		return fmt.Errorf("verification gate failed")
+	}
+	fmt.Fprintln(out, "All verification checks passed.")
+	return nil
+}
+
 // newRunnerVerifyCmd constructs the `verify` subcommand.
 func newRunnerVerifyCmd(defaultProject string) *cobra.Command {
-	var (
-		policyPath string
-		verifyCmd  string
-		fileList   []string
-		project    string
-		testFirst  bool
-		maxSource  int
-		maxTest    int
-		proofJSON  bool
-	)
-
+	var o verifyOptions
 	cmd := &cobra.Command{
 		Use:   "verify",
 		Short: "Enforce project quality invariants and execute verification commands",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			root := project
-			if root == "" {
-				root = defaultProject
-			}
-			if root == "" {
-				root = "."
-			}
-
-			pol, err := runner.LoadPolicy(policyPath)
+			pol, err := o.policy(cmd)
 			if err != nil {
 				return fmt.Errorf("runner verify: %w", err)
 			}
-
-			if maxSource > 0 {
-				pol.MaxSourceLines = maxSource
-			}
-			if maxTest > 0 {
-				pol.MaxTestLines = maxTest
-			}
-			if cmd.Flags().Changed("test-first") {
-				pol.EnforceTestFirst = testFirst
-			}
-			if verifyCmd != "" {
-				pol.VerificationCmd = verifyCmd
-			}
-
-			out := cmd.OutOrStdout()
-			res, err := runner.Verify(cmd.Context(), root, pol, fileList...)
+			res, err := runner.Verify(cmd.Context(), o.root(defaultProject), pol, o.fileList...)
 			if err != nil {
 				return fmt.Errorf("runner verify: %w", err)
 			}
-
-			if proofJSON {
-				return writeRunnerProofReceipt(out, res)
+			if o.proofJSON {
+				return writeRunnerProofReceipt(cmd.OutOrStdout(), res)
 			}
-
-			if len(res.Violations) > 0 {
-				fmt.Fprintln(out, "Invariant violations detected:")
-				for _, v := range res.Violations {
-					fmt.Fprintf(out, "  - [%s] %s: %s\n", v.Rule, v.File, v.Details)
-				}
-			}
-
-			if res.Command != "" {
-				fmt.Fprintf(out, "Verification command %q exited with code %d (%dms)\n", res.Command, res.ExitCode, res.DurationMs)
-				if res.Output != "" {
-					fmt.Fprintln(out, strings.TrimRight(res.Output, "\n"))
-				}
-			}
-
-			if !res.Passed {
-				return fmt.Errorf("verification gate failed")
-			}
-
-			fmt.Fprintln(out, "All verification checks passed.")
-			return nil
+			return printVerifyResult(cmd.OutOrStdout(), res)
 		},
 	}
 
 	f := cmd.Flags()
-	f.StringVar(&policyPath, "policy", "", "path to custom policy JSON configuration")
-	f.StringVar(&verifyCmd, "cmd", "", "custom verification shell command (e.g. 'go test ./...')")
-	f.StringSliceVar(&fileList, "file", nil, "specific file path(s) to verify")
-	f.StringVar(&project, "project", "", "project root directory (defaults to current dir)")
-	f.BoolVar(&testFirst, "test-first", false, "enforce that tests accompany source modifications")
-	f.IntVar(&maxSource, "max-source", 0, "override maximum allowed source lines")
-	f.IntVar(&maxTest, "max-test", 0, "override maximum allowed test lines")
-	f.BoolVar(&proofJSON, "proof", false, "emit a structured JSON verification proof receipt (proof levels 1-4)")
+	f.StringVar(&o.policyPath, "policy", "", "path to custom policy JSON configuration")
+	f.StringVar(&o.verifyCmd, "cmd", "", "custom verification shell command (e.g. 'go test ./...')")
+	f.StringSliceVar(&o.fileList, "file", nil, "specific file path(s) to verify")
+	f.StringVar(&o.project, "project", "", "project root directory (defaults to current dir)")
+	f.BoolVar(&o.testFirst, "test-first", false, "enforce that tests accompany source modifications")
+	f.IntVar(&o.maxSource, "max-source", 0, "override maximum allowed source lines")
+	f.IntVar(&o.maxTest, "max-test", 0, "override maximum allowed test lines")
+	f.BoolVar(&o.proofJSON, "proof", false, "emit a structured JSON verification proof receipt (proof levels 1-4)")
 
 	return cmd
 }
@@ -232,6 +242,24 @@ func newRunnerExecuteCmd(gen runner.Generator, defaultProject string) *cobra.Com
 	return cmd
 }
 
+// printInspectReport writes the plain-text form of an inspection report.
+func printInspectReport(out io.Writer, report runner.InspectionReport) {
+	fmt.Fprintf(out, "Project:      %s\n", report.ProjectPath)
+	fmt.Fprintf(out, "Total Files:  %d (source: %d, test: %d)\n", report.TotalFiles, report.SourceFiles, report.TestFiles)
+	fmt.Fprintf(out, "Violations:   %d\n", len(report.Violations))
+	for _, v := range report.Violations {
+		fmt.Fprintf(out, "  - [%s] %s: %s\n", v.Rule, v.File, v.Details)
+	}
+	if report.GitStatus != "" {
+		fmt.Fprintf(out, "Git Status:\n%s\n", report.GitStatus)
+	}
+	if report.Passed {
+		fmt.Fprintln(out, "Status:       PASSED")
+	} else {
+		fmt.Fprintln(out, "Status:       FAILED")
+	}
+}
+
 // newRunnerInspectCmd constructs the `inspect` subcommand.
 func newRunnerInspectCmd(defaultProject string) *cobra.Command {
 	var (
@@ -271,20 +299,7 @@ func newRunnerInspectCmd(defaultProject string) *cobra.Command {
 				b, _ := json.MarshalIndent(report, "", "  ")
 				fmt.Fprintln(out, string(b))
 			} else {
-				fmt.Fprintf(out, "Project:      %s\n", report.ProjectPath)
-				fmt.Fprintf(out, "Total Files:  %d (source: %d, test: %d)\n", report.TotalFiles, report.SourceFiles, report.TestFiles)
-				fmt.Fprintf(out, "Violations:   %d\n", len(report.Violations))
-				for _, v := range report.Violations {
-					fmt.Fprintf(out, "  - [%s] %s: %s\n", v.Rule, v.File, v.Details)
-				}
-				if report.GitStatus != "" {
-					fmt.Fprintf(out, "Git Status:\n%s\n", report.GitStatus)
-				}
-				if report.Passed {
-					fmt.Fprintln(out, "Status:       PASSED")
-				} else {
-					fmt.Fprintln(out, "Status:       FAILED")
-				}
+				printInspectReport(out, report)
 			}
 
 			if !report.Passed {

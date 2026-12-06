@@ -9,6 +9,21 @@ import (
 	"path/filepath"
 )
 
+// claimableStatuses are the statuses an agent may take a task from, in the order they are tried.
+var claimableStatuses = []domain.TaskStatus{domain.StatusQueued, domain.StatusNoProvider, domain.StatusDraft, domain.StatusBacklog}
+
+// takeForAgent atomically moves the task to PROCESSING from the first claimable status it is in.
+// It reports false, with no error, when the task is in none of them.
+func takeForAgent(ctx context.Context, repo ports.TaskRepository, taskID string) (bool, error) {
+	for _, from := range claimableStatuses {
+		ok, err := repo.UpdateStatusIfCurrent(ctx, taskID, from, domain.StatusProcessing)
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
+}
+
 // ClaimTask assigns a QUEUED task to the given AI session, transitioning it to PROCESSING.
 // Returns domain.ErrNotFound if the task or session does not exist.
 func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sessionID string) (domain.Task, error) {
@@ -53,16 +68,7 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	// Atomically transition QUEUED → PROCESSING. A task the engine could not place on any provider
 	// (NO_PROVIDER), as well as DRAFT or BACKLOG tasks may also be taken by an agent: with no model
 	// to run it, the agent is the way to do it.
-	ok, err := repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusQueued, domain.StatusProcessing)
-	if err == nil && !ok {
-		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusNoProvider, domain.StatusProcessing)
-	}
-	if err == nil && !ok {
-		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusDraft, domain.StatusProcessing)
-	}
-	if err == nil && !ok {
-		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusBacklog, domain.StatusProcessing)
-	}
+	ok, err := takeForAgent(ctx, repo, taskID)
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", err)
 	}

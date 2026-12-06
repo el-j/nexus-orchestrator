@@ -10,102 +10,125 @@ import (
 // runAutoMode executes the full autonomous loop: Brain sync -> Plan -> Execute -> Verify/Repair -> Learn.
 func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoModeRequest) {
 	ctx := state.ctx
-	proj := req.ProjectPath
 
 	// Phase 1: Sync project brain and gather RAG context.
-	ragContext := o.autoSyncBrain(ctx, proj, req.Goal)
-	if ctx.Err() != nil {
-		o.markAutoStopped(state)
+	ragContext := o.autoSyncBrain(ctx, req.ProjectPath, req.Goal)
+	if o.stoppedIfCancelled(state) {
 		return
 	}
-
 	// Phase 2: Plan (decompose goal or promote existing backlog).
-	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhasePlanning })
-	policy, _, policyErr := loadWorkspacePolicy(o.workspaces, proj)
-	if policyErr != nil {
-		state.update(func(r *domain.AutoModeRun) {
-			r.Phase = domain.AutoPhaseFailed
-			r.Error = policyErr.Error()
-		})
+	taskIDs, verifyCmd, ok := o.autoPlanPhase(state, req, ragContext)
+	if !ok {
 		return
 	}
-	verifyCmd := strings.TrimSpace(req.VerifyCommand)
-	if verifyCmd == "" {
-		verifyCmd = strings.TrimSpace(policy.Verify)
-	}
-
-	taskIDs, err := o.autoPlanTasks(ctx, state, req, ragContext, verifyCmd)
-	if ctx.Err() != nil {
-		o.markAutoStopped(state)
-		return
-	}
-	if err != nil {
-		state.update(func(r *domain.AutoModeRun) {
-			r.Phase = domain.AutoPhaseFailed
-			r.Error = err.Error()
-		})
-		return
-	}
-	if len(taskIDs) == 0 {
-		state.update(func(r *domain.AutoModeRun) {
-			r.Phase = domain.AutoPhaseCompleted
-			r.Summary = "No backlog tasks to execute"
-		})
-		return
-	}
-	state.update(func(r *domain.AutoModeRun) {
-		r.TaskIDs = taskIDs
-		r.Phase = domain.AutoPhaseExecuting
-	})
-
 	// Phase 3: Wait for all tasks to settle.
 	completed, failed, stopped := o.autoWaitTasks(ctx, state, taskIDs)
 	if stopped {
 		o.markAutoStopped(state)
 		return
 	}
+	// Phase 4: verification, repair and sign-off.
+	verifyErr := o.autoVerifyPhase(state, req, verifyCmd, failed)
+	if o.stoppedIfCancelled(state) {
+		return
+	}
+	// Phase 5: Continuous learning digestion into project brain.
+	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseLearning })
+	learnings := o.autoDigestLearnings(ctx, state.snapshot().TaskIDs)
+	o.settleAutoRun(state, completed, failed, verifyErr, learnings)
+}
 
-	// Phase 4: Final project verification + automatic repair loop (skipped for read-only investigate playbook).
+// stoppedIfCancelled marks the run stopped and reports true when its context has been cancelled.
+func (o *OrchestratorService) stoppedIfCancelled(state *autoRunState) bool {
+	if state.ctx.Err() == nil {
+		return false
+	}
+	o.markAutoStopped(state)
+	return true
+}
+
+// autoFail ends the run as failed with the given message.
+func autoFail(state *autoRunState, msg string) {
+	state.update(func(r *domain.AutoModeRun) {
+		r.Phase = domain.AutoPhaseFailed
+		r.Error = msg
+	})
+}
+
+// autoPlanPhase plans the run: it loads the project policy, works out the verification command and
+// plans the tasks. It returns the task ids and the command, or false when the run is over (failed,
+// stopped, or nothing to do).
+func (o *OrchestratorService) autoPlanPhase(state *autoRunState, req domain.AutoModeRequest, ragContext string) ([]string, string, bool) {
+	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhasePlanning })
+	policy, _, policyErr := loadWorkspacePolicy(o.workspaces, req.ProjectPath)
+	if policyErr != nil {
+		autoFail(state, policyErr.Error())
+		return nil, "", false
+	}
+	verifyCmd := strings.TrimSpace(req.VerifyCommand)
+	if verifyCmd == "" {
+		verifyCmd = strings.TrimSpace(policy.Verify)
+	}
+	taskIDs, err := o.autoPlanTasks(state.ctx, state, req, ragContext, verifyCmd)
+	if o.stoppedIfCancelled(state) {
+		return nil, "", false
+	}
+	if err != nil {
+		autoFail(state, err.Error())
+		return nil, "", false
+	}
+	if len(taskIDs) == 0 {
+		state.update(func(r *domain.AutoModeRun) {
+			r.Phase = domain.AutoPhaseCompleted
+			r.Summary = "No backlog tasks to execute"
+		})
+		return nil, "", false
+	}
+	state.update(func(r *domain.AutoModeRun) {
+		r.TaskIDs = taskIDs
+		r.Phase = domain.AutoPhaseExecuting
+	})
+	return taskIDs, verifyCmd, true
+}
+
+// autoVerifyPhase runs the final project verification with its repair loop, then the diff audit and
+// advisor sign-off. Both are skipped for the read-only investigate playbook and when a task failed.
+// It returns the error that failed verification or review, or "".
+func (o *OrchestratorService) autoVerifyPhase(state *autoRunState, req domain.AutoModeRequest, verifyCmd string, failed int) string {
+	ctx := state.ctx
 	verifyErr := ""
 	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyCmd != "" && o.commandRunner != nil {
 		verifyErr = o.autoVerifyAndRepair(ctx, state, req, verifyCmd)
 	}
-
-	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off / multi-model panel (Opus Moment #3).
+	// Diff audit (Haiku/Flash) + final advisor sign-off / multi-model panel.
 	if ctx.Err() == nil && req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyErr == "" {
 		verifyErr = o.autoReviewAndSignOff(ctx, state, req, verifyCmd)
 	}
-	if ctx.Err() != nil {
-		o.markAutoStopped(state)
-		return
-	}
+	return verifyErr
+}
 
-	// Phase 5: Continuous learning digestion into project brain.
-	state.update(func(r *domain.AutoModeRun) { r.Phase = domain.AutoPhaseLearning })
-	learnings := o.autoDigestLearnings(ctx, state.snapshot().TaskIDs)
-
-	// Settle terminal status.
+// settleAutoRun sets the run's terminal phase, error and summary from how its tasks and verification ended.
+func (o *OrchestratorService) settleAutoRun(state *autoRunState, completed, failed int, verifyErr string, learnings int) {
 	firstFailure := ""
 	if failed > 0 && verifyErr == "" {
 		firstFailure = o.firstFailedTaskReason(state.snapshot().TaskIDs)
 	}
 	state.update(func(r *domain.AutoModeRun) {
 		r.LearningsSaved = learnings
-		if r.FailedTasks > 0 || verifyErr != "" {
-			r.Phase = domain.AutoPhaseFailed
-			if verifyErr != "" {
-				r.Error = verifyErr
-			} else {
-				r.Error = fmt.Sprintf("%d of %d tasks failed", r.FailedTasks, len(r.TaskIDs))
-				if firstFailure != "" {
-					r.Error += " (" + firstFailure + ")"
-				}
-			}
-			r.Summary = fmt.Sprintf("Auto-Mode finished with failures (%d completed, %d failed)", completed, r.FailedTasks)
+		if r.FailedTasks == 0 && verifyErr == "" {
+			r.Phase = domain.AutoPhaseCompleted
+			r.Summary = fmt.Sprintf("Auto-Mode completed %d task(s) cleanly (%d learnings saved)", len(r.TaskIDs), learnings)
 			return
 		}
-		r.Phase = domain.AutoPhaseCompleted
-		r.Summary = fmt.Sprintf("Auto-Mode completed %d task(s) cleanly (%d learnings saved)", len(r.TaskIDs), learnings)
+		r.Phase = domain.AutoPhaseFailed
+		r.Error = verifyErr
+		if verifyErr == "" {
+			r.Error = fmt.Sprintf("%d of %d tasks failed", r.FailedTasks, len(r.TaskIDs))
+			if firstFailure != "" {
+				r.Error += " (" + firstFailure + ")"
+			}
+		}
+		r.Summary = fmt.Sprintf("Auto-Mode finished with failures (%d completed, %d failed)", completed, r.FailedTasks)
 	})
 }
 
