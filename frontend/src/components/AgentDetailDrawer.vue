@@ -136,9 +136,9 @@
 import UiIcon from '../ui/UiIcon.vue';
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import type { AIActivity } from '../types/domain';
 import { useActivities } from '../composables/useActivities';
 import { timeAgo } from '../utils/time';
+import { activityEmoji } from '../utils/activity';
 
 const props = defineProps<{
   agentName: string;
@@ -180,17 +180,6 @@ const statusClass = computed((): string => {
       return 'bg-slate-700/50 text-slate-400';
   }
 });
-
-function activityEmoji(type: AIActivity['activityType']): string {
-  const map: Record<string, string> = {
-    message: '💬',
-    tool_use: '🔧',
-    thinking: '🧠',
-    file_edit: '📝',
-    generation: '✨',
-  };
-  return map[type] ?? '•';
-}
 
 function close() {
   emit('update:modelVisible', false);

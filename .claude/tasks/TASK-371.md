@@ -1,3 +1,10 @@
+---
+id: TASK-371
+title: 'Task History — Add pipeline status summary bar'
+planId: PLAN-054
+status: done
+---
+
 # TASK-371: Task History — Add pipeline status summary bar
 
 **Plan:** PLAN-054 | **Wave:** 1 | **Status:** done | **Role:** frontend

@@ -1,3 +1,11 @@
+---
+id: TASK-059
+title: 'Verify: full build + test + smoke validation'
+role: 'verify'
+planId: PLAN-006
+status: done
+---
+
 # TASK-059 — Verify: full build + test + smoke validation
 
 **Plan:** PLAN-006  

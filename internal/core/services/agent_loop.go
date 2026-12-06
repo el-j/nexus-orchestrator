@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -55,6 +54,7 @@ var toolBlock = regexp.MustCompile("(?s)```nexus-tool\\s*\n(.*?)```")
 type agentCall struct {
 	Tool    string `json:"tool"`
 	Path    string `json:"path"`
+	Query   string `json:"query"`
 	Content string `json:"content"`
 	Old     string `json:"old"`
 	New     string `json:"new"`
@@ -63,13 +63,17 @@ type agentCall struct {
 
 // agentSystemPrompt tells the model how to act: which tools exist, how to call them and when it is done.
 // It is strictly static and byte-identical across tasks to maximize prompt caching on frontier models.
-func agentSystemPrompt(canVerify bool) string {
+func agentSystemPrompt(canVerify, canExplore bool) string {
 	var sb strings.Builder
 	sb.WriteString("You are a software engineering agent working inside the project directory. ")
 	sb.WriteString("Act by replying with fenced blocks, each holding one JSON tool call:\n\n")
 	sb.WriteString("```nexus-tool\n{\"tool\":\"read_file\",\"path\":\"relative/path\"}\n```\n\n")
 	sb.WriteString("Tools: read_file {path}; write_file {path, content} (whole file); ")
 	sb.WriteString("edit_file {path, old, new} (replaces the single exact occurrence of old; prefer it for small changes); ")
+	if canExplore {
+		sb.WriteString("list_dir {path} (lists directory entries, empty path for project root); ")
+		sb.WriteString("search_files {query} (searches filenames and file contents); ")
+	}
 	if canVerify {
 		sb.WriteString("verify {} runs the project's verification command; ")
 	}
@@ -115,12 +119,15 @@ func agentTurnLimit(task domain.Task) int {
 
 // agentRun is the mutable state of one loop.
 type agentRun struct {
-	o            *OrchestratorService
-	task         domain.Task
-	policy       domain.ProjectPolicy
-	written      []string
-	wroteTest    bool // a test file has been written in this run (tests-first rule)
-	verifyFailed bool
+	o              *OrchestratorService
+	task           domain.Task
+	policy         domain.ProjectPolicy
+	written        []string
+	wroteTest      bool // a test file has been written in this run (tests-first rule)
+	verifyFailed   bool
+	lastVerifyErr  string
+	failedAttempts []string
+	forks          errorTracker
 
 	run      *runHandle
 	chain    []ports.LLMClient // the candidates, best first
@@ -149,6 +156,7 @@ func (a *agentRun) verify(run *runHandle) (string, bool) {
 	a.task.VerificationOutput = out
 	if err != nil {
 		a.verifyFailed = true
+		a.lastVerifyErr = out
 		return fmt.Sprintf("verification FAILED (%v):\n%s", err, truncateObservation(out)), false
 	}
 	return "verification passed:\n" + truncateObservation(out), true
@@ -190,6 +198,10 @@ func (a *agentRun) execute(run *runHandle, c agentCall) (obs string, done bool) 
 		return fmt.Sprintf("wrote %s (%d bytes)", c.Path, len(c.Content)), false
 	case "edit_file":
 		return a.edit(c), false
+	case "list_dir":
+		return a.listDir(c.Path), false
+	case "search_files":
+		return a.searchFiles(c.Query), false
 	case "verify":
 		if !a.canVerify() {
 			return "verify: this task has no verification command", false
@@ -205,20 +217,58 @@ func (a *agentRun) execute(run *runHandle, c agentCall) (obs string, done bool) 
 		}
 		return "finished: " + c.Summary, true
 	default:
-		return fmt.Sprintf("unknown tool %q (use read_file, write_file, edit_file, verify or finish)", c.Tool), false
+		return fmt.Sprintf("unknown tool %q (use read_file, write_file, edit_file, list_dir, search_files, verify or finish)", c.Tool), false
 	}
+}
+
+// listDir lists entries in relDir when the configured fileWriter supports ProjectExplorer.
+func (a *agentRun) listDir(relDir string) string {
+	exp, ok := a.o.fileWriter.(ports.ProjectExplorer)
+	if !ok {
+		return "list_dir: workspace explorer is not available"
+	}
+	entries, err := exp.ListDir(a.task.ProjectPath, relDir)
+	if err != nil {
+		return "list_dir failed: " + err.Error()
+	}
+	if len(entries) == 0 {
+		return "(empty directory)"
+	}
+	return truncateObservation(strings.Join(entries, "\n"))
+}
+
+// searchFiles searches project files for query when the configured fileWriter supports ProjectExplorer.
+func (a *agentRun) searchFiles(query string) string {
+	if strings.TrimSpace(query) == "" {
+		return "search_files: query is required"
+	}
+	exp, ok := a.o.fileWriter.(ports.ProjectExplorer)
+	if !ok {
+		return "search_files: workspace explorer is not available"
+	}
+	hits, err := exp.SearchFiles(a.task.ProjectPath, query)
+	if err != nil {
+		return "search_files failed: " + err.Error()
+	}
+	if len(hits) == 0 {
+		return "no matches found"
+	}
+	return truncateObservation(strings.Join(hits, "\n"))
 }
 
 // runAgentLoop drives the loop to a terminal task status. It returns true like
 // the other execution paths (the task was consumed).
 func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, chain []ports.LLMClient, prompt string, policy domain.ProjectPolicy) bool {
 	a := &agentRun{o: o, task: task, policy: policy, run: run, chain: chain}
+	_, canExplore := o.fileWriter.(ports.ProjectExplorer)
 	userPrompt := prompt
 	if task.TargetFile != "" {
 		userPrompt = userPrompt + "\n\nPrimary target file: " + task.TargetFile
+	} else if scoutBrief := o.runRepoScout(run.ctx, task); scoutBrief != "" {
+		userPrompt = userPrompt + "\n\nRepository scout brief:\n" + scoutBrief
 	}
 	a.msgs = []domain.Message{
-		{Role: domain.RoleSystem, Content: agentSystemPrompt(a.canVerify())},
+		{Role: domain.RoleSystem, Content: agentSystemPrompt(a.canVerify(), canExplore)},
 		{Role: domain.RoleUser, Content: userPrompt},
 	}
 	limit := agentTurnLimit(task)
@@ -238,7 +288,18 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 		}
 		if a.verifyFailed {
 			a.verifyFailed = false
-			a.stepUpProvider(turn)
+			a.failedAttempts = append(a.failedAttempts, truncateObservation(strings.TrimSpace(reply)))
+			switch a.forks.Record(a.lastVerifyErr) {
+			case forkRetry:
+				a.stepUpProvider(turn)
+			case forkEscalateAdvisor:
+				if advice := o.consultAdvisor(run.ctx, task, a.lastVerifyErr, a.written, a.failedAttempts); advice != "" {
+					results = append(results, "Advisor guidance (same error repeated twice — Attack the Premise):\n"+advice)
+				}
+				a.stepUpProvider(turn)
+			case forkStop:
+				return a.fail("agent stopped: same verification error repeated after advisor intervention")
+			}
 		}
 		a.msgs = append(a.msgs, domain.Message{Role: domain.RoleUser, Content: strings.Join(results, "\n\n")})
 	}
@@ -250,10 +311,7 @@ func (a *agentRun) fail(reason string) bool {
 	o := a.o
 	a.persist()
 	o.appendTaskLog(a.task.ID, reason)
-	if err := o.repo.UpdateStatus(o.dbCtx(), a.task.ID, domain.StatusFailed); err != nil {
-		log.Printf("orchestrator: update status for task %s: %v", a.task.ID, err)
-	}
-	o.emit(a.task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(a.task.ID, domain.StatusFailed)
 	return true
 }
 
@@ -280,8 +338,7 @@ func (a *agentRun) ask(turn int) (reply string, settled bool) {
 				continue
 			}
 			o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: transcript exceeds the context window of %s", turn, llm.ProviderName()))
-			_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusTooLarge)
-			o.emit(task.ID, domain.StatusTooLarge)
+			o.updateStatusAndEmit(task.ID, domain.StatusTooLarge)
 			return "", true
 		}
 		out, err := nonEmpty(o.liveChat(run.ctx, task.ID, llm, a.msgs))
@@ -290,6 +347,7 @@ func (a *agentRun) ask(turn int) (reply string, settled bool) {
 			return "", true
 		}
 		if err == nil {
+			_ = o.recordSelectedProvider(task, llm) // recorded for the log; the turn needs no updated copy
 			return out, false
 		}
 		o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: provider %s failed: %v", turn, llm.ProviderName(), err))
@@ -329,10 +387,7 @@ func (a *agentRun) runReply(turn int, reply string) (results []string, settled b
 			a.persist()
 			o.appendTaskLog(task.ID, fmt.Sprintf("%s — completed via %s after %d turn(s), %d file(s) written at %s",
 				obs, a.chain[a.provider].ProviderName(), turn, len(a.written), time.Now().UTC().Format(time.RFC3339)))
-			if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCompleted); err != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-			}
-			o.emit(task.ID, domain.StatusCompleted)
+			o.updateStatusAndEmit(task.ID, domain.StatusCompleted)
 			return nil, true
 		}
 		results = append(results, fmt.Sprintf("[%s %s]\n%s", c.Tool, c.Path, obs))

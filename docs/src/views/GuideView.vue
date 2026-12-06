@@ -63,14 +63,11 @@
 import { RouterLink, useRoute } from 'vue-router';
 import UiIcon from '../ui/UiIcon.vue';
 import MarkdownArticle from '../components/MarkdownArticle.vue';
-import { guideLink, guides } from '../data/guides';
-import { renderMarkdown } from '../utils/markdown';
+import { guides } from '../data/guides';
 import { scrollToId } from '../utils/scroll';
 
 const route = useRoute();
 // The router only sends known slugs here (one route per guide).
 const guide = guides.find((g) => g.slug === route.meta.slug)!;
-const { html, toc } = renderMarkdown(guide.source, {
-  linkHref: (href) => guideLink(href, import.meta.env.BASE_URL),
-});
+const { html, toc } = guide.page;
 </script>

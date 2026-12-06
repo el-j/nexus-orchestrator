@@ -75,10 +75,28 @@ func WithWatchdogInterval(d time.Duration) Option {
 	return func(s *OrchestratorService) { s.watchdogInterval = d }
 }
 
+// WithIdempotencyRetention sets how long keyed task requests remain replayable.
+// Non-positive values use the seven-day default.
+func WithIdempotencyRetention(d time.Duration) Option {
+	return func(s *OrchestratorService) {
+		if d > 0 {
+			s.idemRetention = d
+		}
+	}
+}
+
 // WithCommandRunner sets the command runner used for post-execution verification gates.
 func WithCommandRunner(runner ports.CommandRunner) Option {
 	return func(s *OrchestratorService) { s.commandRunner = runner }
 }
+
+// WithWorkspaces enables workspace admission checks.
+func WithWorkspaces(policy ports.WorkspacePolicy) Option {
+	return func(s *OrchestratorService) { s.workspaces = policy }
+}
+
+// defaultIdempotencyRetention is how long a client idempotency key stays live unless configured.
+const defaultIdempotencyRetention = 7 * 24 * time.Hour
 
 // runHandle lets CancelTask and Stop abort the generation of a task in flight.
 type runHandle struct {
@@ -89,6 +107,25 @@ type runHandle struct {
 	// (nil without one); a failed verification steps up the ladder (see stepUp).
 	chain  []ports.LLMClient
 	ladder []string
+	// routeMu guards chain and ladder: the worker sets them while Auto-Mode reads the chain.
+	routeMu sync.Mutex
+}
+
+// setRoute records the routed chain and ladder of the run.
+func (h *runHandle) setRoute(chain []ports.LLMClient, ladder []string) {
+	h.routeMu.Lock()
+	h.chain, h.ladder = chain, ladder
+	h.routeMu.Unlock()
+}
+
+// primary returns the provider and model first in the chain, empty while the task is not routed yet.
+func (h *runHandle) primary() (string, string) {
+	h.routeMu.Lock()
+	defer h.routeMu.Unlock()
+	if len(h.chain) == 0 {
+		return "", ""
+	}
+	return h.chain[0].ProviderName(), h.chain[0].ActiveModel()
 }
 
 // OrchestratorService implements ports.Orchestrator and drives the worker loop.
@@ -96,7 +133,9 @@ type OrchestratorService struct {
 	mu          sync.Mutex
 	discovery   *DiscoveryService
 	fileWriter  ports.FileWriter
+	workspaces  ports.WorkspacePolicy
 	repo        ports.TaskRepository
+	outputRepo  ports.TaskOutputRepository
 	sessionRepo ports.SessionRepository
 	runtimeCfg  ports.RuntimeConfigRepository
 	broadcaster ports.EventBroadcaster // optional; nil = no event publishing
@@ -132,12 +171,15 @@ type OrchestratorService struct {
 	baseCancel         context.CancelFunc
 	runMu              sync.Mutex
 	running            map[string]*runHandle // tasks being executed by this engine, by task ID
+	autoMu             sync.Mutex
+	autoRuns           map[string]*autoRunState // active and recent Project Auto-Mode runs
 	maxRetries         int
 	maxResponseTokens  int
 	cleanupInterval    time.Duration
 	watchdogInterval   time.Duration
 	daemonAddr         string // base URL of the running daemon; used in delegation instructions
 	staleThreshold     time.Duration
+	idemRetention      time.Duration
 	disableWorkers     bool
 }
 
@@ -167,6 +209,7 @@ func NewOrchestrator(
 	svc := &OrchestratorService{
 		discovery:         discovery,
 		repo:              repo,
+		outputRepo:        outputRepository(repo),
 		fileWriter:        writer,
 		sessionRepo:       sessionRepo,
 		workCh:            make(chan struct{}, 1),
@@ -175,6 +218,7 @@ func NewOrchestrator(
 		maxResponseTokens: 512,
 		cleanupInterval:   2 * time.Minute,
 		staleThreshold:    5 * time.Minute,
+		idemRetention:     defaultIdempotencyRetention,
 		daemonAddr:        "http://127.0.0.1:63987",
 		running:           make(map[string]*runHandle),
 	}
@@ -192,6 +236,12 @@ func NewOrchestrator(
 		go svc.runTaskWatchdog()
 	}
 	return svc
+}
+
+// outputRepository returns the durable output capability implemented by the task store.
+func outputRepository(repo ports.TaskRepository) ports.TaskOutputRepository {
+	r, _ := repo.(ports.TaskOutputRepository)
+	return r
 }
 
 // Stop signals the worker goroutine to exit and waits for it to finish.

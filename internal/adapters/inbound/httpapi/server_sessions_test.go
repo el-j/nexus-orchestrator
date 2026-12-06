@@ -184,6 +184,14 @@ func TestHandleClaimTask(t *testing.T) {
 			fmt.Errorf("orchestrator: claim task: session project %q does not match task project %q", "/proj/b", "/proj/a"),
 			http.StatusForbidden,
 		},
+		{
+			"captured output cannot be externally claimed",
+			"task-1",
+			`{"sessionId":"sess-1"}`,
+			domain.Task{},
+			domain.ErrTaskOutputUnsupported,
+			http.StatusConflict,
+		},
 	}
 
 	for _, tc := range tests {

@@ -15,9 +15,15 @@ import (
 
 // SubmitTask enqueues a new Task and returns its generated ID.
 func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return "", fmt.Errorf("orchestrator: submit task: %w", err)
+	}
 	// Command validation
 	if !task.Command.IsValid() {
 		return "", fmt.Errorf("orchestrator: submit task: invalid command type %q", task.Command)
+	}
+	if err := o.validateOutputCapture(task); err != nil {
+		return "", fmt.Errorf("orchestrator: submit task: %w", err)
 	}
 	if task.Command == "" {
 		task.Command = domain.CommandAuto
@@ -153,11 +159,17 @@ func (o *OrchestratorService) CancelTask(id string) error {
 
 // CreateDraft creates a task with StatusDraft without entering the execution queue.
 func (o *OrchestratorService) CreateDraft(task domain.Task) (string, error) {
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return "", fmt.Errorf("orchestrator: create draft: %w", err)
+	}
 	if task.Instruction == "" {
 		return "", fmt.Errorf("orchestrator: create draft: instruction is required")
 	}
 	if task.ProjectPath == "" {
 		return "", fmt.Errorf("orchestrator: create draft: project path is required")
+	}
+	if err := o.validateOutputCapture(task); err != nil {
+		return "", fmt.Errorf("orchestrator: create draft: %w", err)
 	}
 	// Normalize ProjectPath to an absolute, cleaned path.
 	if abs, absErr := filepath.Abs(task.ProjectPath); absErr == nil {
@@ -200,21 +212,30 @@ func (o *OrchestratorService) GetBacklog(projectPath string) ([]domain.Task, err
 	return tasks, nil
 }
 
-// PromoteTask transitions a DRAFT or BACKLOG task to QUEUED and enqueues it.
+// PromoteTask transitions a DRAFT, BACKLOG, FAILED or CANCELLED task to QUEUED and enqueues it; a failed
+// task is promoted again to retry it, possibly on another provider.
 func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error) {
 	task, err := o.repo.GetByID(o.dbCtx(), id)
 	if err != nil {
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
-	if task.Status != domain.StatusDraft && task.Status != domain.StatusBacklog {
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
+	}
+	switch task.Status {
+	case domain.StatusDraft, domain.StatusBacklog, domain.StatusFailed, domain.StatusCancelled:
+	default:
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: cannot promote task with status %s", task.Status)
+	}
+	if err := o.validateOutputCapture(task); err != nil {
+		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	if err := o.validateQueueAdmission(task); err != nil {
 		return ports.PromoteResult{}, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	// Soft pre-flight: check provider availability (no DB side effects)
 	var warning string
-	if _, provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
+	if provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
 		warning = fmt.Sprintf("no active provider available (%s); task will execute when a provider comes online", provErr.Error())
 	}
 	ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, task.Status, domain.StatusQueued)
@@ -230,14 +251,15 @@ func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error
 }
 
 // selectProviderForTaskDryRun checks provider availability without mutating task state.
-func (o *OrchestratorService) selectProviderForTaskDryRun(task domain.Task) (ports.LLMClient, error) {
+func (o *OrchestratorService) selectProviderForTaskDryRun(task domain.Task) error {
 	if task.ProviderName != "" {
-		if client, ok := o.discovery.GetClientByName(task.ProviderName); ok {
-			return client, nil
+		if _, ok := o.discovery.GetClientByName(task.ProviderName); ok {
+			return nil
 		}
-		return nil, fmt.Errorf("provider %q not found or not active", task.ProviderName)
+		return fmt.Errorf("provider %q not found or not active", task.ProviderName)
 	}
-	return o.discovery.FindForModel(task.ModelID, task.ProviderHint)
+	_, err := o.discovery.FindForModel(task.ModelID, task.ProviderHint)
+	return err
 }
 
 // UpdateTask merges non-zero fields from updates into the stored task and persists.
@@ -252,6 +274,9 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	}
 	if updates.TargetFile != "" {
 		task.TargetFile = updates.TargetFile
+	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
 	if updates.ProviderName != "" {
 		task.ProviderName = updates.ProviderName
@@ -277,7 +302,12 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 		task.Status = updates.Status
 	}
 	task.UpdatedAt = time.Now()
-	if err := o.repo.Update(o.dbCtx(), task); err != nil {
+	if writer, ok := o.repo.(ports.TaskUpdateEventWriter); ok {
+		err = writer.UpdateWithStatusEvent(o.dbCtx(), task)
+	} else {
+		err = o.repo.Update(o.dbCtx(), task)
+	}
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
 	o.emit(task.ID, task.Status)
@@ -310,6 +340,9 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: get task: %w", err)
 	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", err)
+	}
 
 	// Enforce project isolation: a session registered for project A must not claim
 	// tasks that belong to project B.  Both sides are filepath.Clean'd on entry so
@@ -318,12 +351,22 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: session project %q does not match task project %q",
 			sess.ProjectPath, task.ProjectPath)
 	}
+	if task.CaptureOutput {
+		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", domain.ErrTaskOutputUnsupported)
+	}
 
 	// Atomically transition QUEUED → PROCESSING. A task the engine could not place on any provider
-	// (NO_PROVIDER) may also be taken by an agent: with no model to run it, the agent is the way to do it.
+	// (NO_PROVIDER), as well as DRAFT or BACKLOG tasks may also be taken by an agent: with no model
+	// to run it, the agent is the way to do it.
 	ok, err := repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusQueued, domain.StatusProcessing)
 	if err == nil && !ok {
 		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusNoProvider, domain.StatusProcessing)
+	}
+	if err == nil && !ok {
+		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusDraft, domain.StatusProcessing)
+	}
+	if err == nil && !ok {
+		ok, err = repo.UpdateStatusIfCurrent(ctx, taskID, domain.StatusBacklog, domain.StatusProcessing)
 	}
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", err)
@@ -382,7 +425,13 @@ func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID strin
 		return domain.Task{}, fmt.Errorf("orchestrator: update task status: task %s is %s, not PROCESSING", taskID, task.Status)
 	}
 
-	if err := repo.UpdateStatus(ctx, taskID, status); err != nil {
+	changed := true
+	if writer, ok := repo.(ports.TaskStatusTransitionWriter); ok {
+		changed, err = writer.UpdateStatusIfDifferent(ctx, taskID, status)
+	} else {
+		err = repo.UpdateStatus(ctx, taskID, status)
+	}
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task status: %w", err)
 	}
 	if logs != "" {
@@ -394,7 +443,9 @@ func (o *OrchestratorService) UpdateTaskStatus(ctx context.Context, taskID strin
 	task.Status = status
 	task.Logs = logs
 
-	o.emit(taskID, status)
+	if changed {
+		o.emit(taskID, status)
+	}
 	return task, nil
 }
 

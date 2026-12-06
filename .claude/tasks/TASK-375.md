@@ -1,3 +1,10 @@
+---
+id: TASK-375
+title: 'VS Code extension — TaskQueueProvider workspace isolation + toggle'
+planId: PLAN-055
+status: done
+---
+
 # TASK-375: VS Code extension — TaskQueueProvider workspace isolation + toggle
 
 **Plan:** PLAN-055 | **Wave:** 2 | **Status:** done | **Role:** extension

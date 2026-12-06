@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"log"
 	"nexus-orchestrator/internal/core/domain"
 	"os"
 	"path/filepath"
@@ -13,6 +15,72 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// InitProject ingests project instructions and documentation, creating a default policy when possible.
+func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeMDPath string) (domain.BrainStatus, error) {
+	var policyRoot *os.Root
+	if b.workspaces != nil {
+		var err error
+		policyRoot, err = openPolicyProject(b.workspaces, projectPath)
+		if err != nil {
+			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
+		}
+		defer func() { _ = policyRoot.Close() }()
+	}
+	var paths []string
+	if claudeMDPath != "" {
+		paths = []string{claudeMDPath}
+	} else {
+		stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
+		if policyRoot != nil {
+			stat = policyRoot.Stat
+		}
+		for _, group := range instructionFiles {
+			for _, rel := range group {
+				if _, err := stat(rel); err == nil {
+					paths = append(paths, filepath.Join(projectPath, rel))
+					break
+				}
+			}
+		}
+		for _, readme := range []string{"README.md", "readme.md"} {
+			if _, err := stat(readme); err == nil {
+				paths = append(paths, filepath.Join(projectPath, readme))
+				break
+			}
+		}
+		if policyRoot != nil {
+			if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
+				return domain.BrainStatus{}, fmt.Errorf("brain_service: init docs: %w", err)
+			}
+			for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
+				return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
+			}) {
+				paths = append(paths, filepath.Join(projectPath, name))
+			}
+		} else {
+			paths = append(paths, findDocFiles(projectPath)...)
+		}
+	}
+	for _, path := range paths {
+		if _, err := b.IngestFromFile(ctx, projectPath, path); err != nil {
+			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
+		}
+	}
+	var created bool
+	var err error
+	if policyRoot != nil {
+		created, err = ensureProjectPolicyRoot(policyRoot)
+	} else {
+		created, err = EnsureProjectPolicy(projectPath)
+	}
+	if err != nil {
+		log.Printf("brain_service: init project %s: policy: %v", projectPath, err)
+	} else if created {
+		log.Printf("brain_service: init project %s: wrote default %s", projectPath, PolicyFile)
+	}
+	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
+}
 
 // sectionKinds are the heading keywords of each kind, tried in order; a heading that matches none (for
 // example "Conventions", "Style" or "Error handling") is a convention.
@@ -114,7 +182,12 @@ func (b *BrainServiceImpl) IngestFromFile(ctx context.Context, projectPath, file
 	if err != nil {
 		return 0, err
 	}
-	data, err := os.ReadFile(real)
+	var data []byte
+	if b.workspaces != nil {
+		data, err = b.readWorkspaceIngestFile(projectPath, real)
+	} else {
+		data, err = os.ReadFile(real)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("brain_service: ingest from file: %w", err)
 	}
@@ -126,6 +199,36 @@ func (b *BrainServiceImpl) IngestFromFile(ctx context.Context, projectPath, file
 		}
 	}
 	return b.ingestMarkdown(ctx, projectPath, src, data)
+}
+
+// readWorkspaceIngestFile reads an admitted file through a confined project handle.
+func (b *BrainServiceImpl) readWorkspaceIngestFile(projectPath, real string) ([]byte, error) {
+	project, err := b.workspaces.Resolve("", projectPath)
+	if err != nil {
+		return nil, fmt.Errorf("brain_service: resolve workspace project: %w", err)
+	}
+	rel, err := filepath.Rel(project, real)
+	if err == nil {
+		err = b.workspaces.ValidateChild(project, rel)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("brain_service: validate workspace file: %w", err)
+	}
+	root, err := b.workspaces.OpenProject(project)
+	if err != nil {
+		return nil, fmt.Errorf("brain_service: open workspace project: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, fmt.Errorf("brain_service: open workspace file: %w", err)
+	}
+	defer f.Close()
+	data, err := readBoundedFile(f, MaxIngestBytes)
+	if err != nil {
+		return nil, fmt.Errorf("brain_service: read workspace file: %w", err)
+	}
+	return data, nil
 }
 
 // IngestContent ingests markdown supplied by the caller (for example the contents
@@ -220,7 +323,12 @@ func (b *BrainServiceImpl) ingestMarkdown(ctx context.Context, projectPath, src 
 
 // scanDocDir recursively collects markdown files in dir, skipping archive and hidden folders.
 func scanDocDir(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	return scanDocDirWith(dir, os.ReadDir)
+}
+
+// scanDocDirWith discovers documentation using the supplied directory reader.
+func scanDocDirWith(dir string, readDir func(string) ([]os.DirEntry, error)) []string {
+	entries, err := readDir(dir)
 	if err != nil {
 		return nil
 	}
@@ -231,7 +339,7 @@ func scanDocDir(dir string) []string {
 			if name == "archive" || name == "testdata" || name == "node_modules" || strings.HasPrefix(name, ".") {
 				continue
 			}
-			out = append(out, scanDocDir(filepath.Join(dir, e.Name()))...)
+			out = append(out, scanDocDirWith(filepath.Join(dir, e.Name()), readDir)...)
 			continue
 		}
 		if strings.HasSuffix(name, ".md") {

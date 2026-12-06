@@ -1,3 +1,11 @@
+---
+id: TASK-343
+title: 'Dashboard provider cards with generating state'
+role: 'UI Designer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-343: Dashboard provider cards with generating state
 
 **Plan:** PLAN-050 · Wave 4

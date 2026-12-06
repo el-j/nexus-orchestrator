@@ -1,3 +1,11 @@
+---
+id: TASK-315
+title: 'Domain types — extend DiscoveredAgent + new DiscoveredPlanFile + AISession.ModelID'
+role: 'backend'
+planId: PLAN-048
+status: done
+---
+
 # TASK-315: Domain types — extend DiscoveredAgent + new DiscoveredPlanFile + AISession.ModelID
 
 **Plan:** PLAN-048

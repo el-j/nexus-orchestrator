@@ -1,3 +1,10 @@
+---
+id: TASK-283
+title: 'VS Code: `AISessionsTreeProvider`'
+planId: PLAN-044
+status: done
+---
+
 # TASK-283 — VS Code: `AISessionsTreeProvider`
 
 **Plan:** PLAN-044  

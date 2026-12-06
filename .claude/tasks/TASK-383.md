@@ -1,3 +1,10 @@
+---
+id: TASK-383
+title: 'Frontend Vitest — view component tests (HistoryView, LiveActivityView, ProvidersView)'
+planId: PLAN-055
+status: done
+---
+
 # TASK-383: Frontend Vitest — view component tests (HistoryView, LiveActivityView, ProvidersView)
 
 **Plan:** PLAN-055 | **Wave:** 5 | **Status:** done | **Role:** testing

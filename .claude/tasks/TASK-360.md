@@ -1,3 +1,10 @@
+---
+id: TASK-360
+title: 'Add stdio transport binary'
+planId: PLAN-052
+status: done
+---
+
 # TASK-360: Add stdio transport binary
 
 **Plan:** PLAN-052 | **Wave:** 5 | **Status:** done

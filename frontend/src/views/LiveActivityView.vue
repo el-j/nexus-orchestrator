@@ -127,6 +127,7 @@ import { useDiscovery } from '../composables/useDiscovery';
 import { currentProject } from '../composables/useProjectState';
 import type { AIActivity, ActivityType } from '../types/domain';
 import { timeAgo } from '../utils/time';
+import { shortPath } from '../utils/path';
 
 const { scanning, scanNow: originalScan } = useDiscovery();
 const { activities, loading, refresh } = useActivities({ limit: 100 });
@@ -205,11 +206,6 @@ const filtered = computed(() => {
 });
 
 const activeCount = computed(() => new Set(activities.value.map((a) => a.agentName)).size);
-
-function shortPath(projectPath: string): string {
-  const parts = projectPath.replace(/\\/g, '/').split('/').filter(Boolean);
-  return parts.slice(-2).join('/');
-}
 
 interface SessionGroup {
   sessionId: string;

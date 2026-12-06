@@ -1,16 +1,16 @@
 {
   "version": "2",
-  "updatedAt": "2026-10-20T00:00:00Z",
+  "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 652,
-    "nextPlanId": 79
+    "nextTaskId": 683,
+    "nextPlanId": 85
   },
-  "activePlanId": "PLAN-078",
+  "activePlanId": null,
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
       "title": "Quota-aware routing, a model ladder and a usage ledger (from the v0.10.0 audit)",
-      "status": "active",
+      "status": "completed",
       "tasks": [
         "TASK-581",
         "TASK-582",
@@ -41,9 +41,37 @@
         "TASK-607",
         "TASK-608"
       ]
+    },
+    "PLAN-085": {
+      "id": "PLAN-085",
+      "title": "Green CI and a full code-quality audit",
+      "status": "completed",
+      "tasks": [
+        "TASK-674",
+        "TASK-675",
+        "TASK-676",
+        "TASK-677",
+        "TASK-678",
+        "TASK-679",
+        "TASK-680",
+        "TASK-681",
+        "TASK-682"
+      ]
     }
   },
   "tasks": {
+    "TASK-666": {
+      "id": "TASK-666",
+      "planId": null,
+      "status": "done",
+      "title": "Expose durable opt-in task output for external clients",
+      "role": "backend",
+      "createdAt": "2026-12-04T14:22:42Z",
+      "dependencies": [],
+      "phase": null,
+      "branch": "task/TASK-666_expose-durable-opt-in-task-output",
+      "completedAt": "2026-12-04T15:05:55Z"
+    },
     "TASK-596": {
       "id": "TASK-596",
       "planId": "PLAN-074",
@@ -58,27 +86,29 @@
     "TASK-599": {
       "id": "TASK-599",
       "planId": "PLAN-074",
-      "status": "todo",
+      "status": "done",
       "title": "Antigravity driver (agy -p)",
       "role": "coder",
       "wave": 6,
       "createdAt": "2026-10-16T00:00:00Z",
-      "dependencies": ["TASK-583"]
+      "dependencies": ["TASK-583"],
+      "completedAt": "2026-10-16T00:00:00Z"
     },
     "TASK-600": {
       "id": "TASK-600",
       "planId": "PLAN-074",
-      "status": "todo",
+      "status": "done",
       "title": "Copilot CLI driver (copilot -p) and typed editor-bridge errors",
       "role": "coder",
       "wave": 6,
       "createdAt": "2026-10-16T00:00:00Z",
-      "dependencies": ["TASK-583"]
+      "dependencies": ["TASK-583"],
+      "completedAt": "2026-10-16T00:00:00Z"
     },
     "TASK-603": {
       "id": "TASK-603",
       "planId": "PLAN-074",
-      "status": "todo",
+      "status": "done",
       "title": "Go coverage to 100 percent; macOS link warning",
       "role": "tester",
       "wave": 7,
@@ -88,14 +118,159 @@
     "TASK-605": {
       "id": "TASK-605",
       "planId": "PLAN-074",
-      "status": "todo",
+      "status": "done",
       "title": "Mutation results per package",
       "role": "tester",
       "wave": 7,
       "createdAt": "2026-10-16T00:00:00Z",
       "dependencies": []
+    },
+    "TASK-667": {
+      "id": "TASK-667",
+      "planId": null,
+      "status": "done",
+      "title": "Idempotent task submit and promote by client key",
+      "role": "backend",
+      "createdAt": "2026-12-04T15:05:49Z",
+      "dependencies": [],
+      "phase": null,
+      "branch": "task/TASK-667_idempotent-task-submit-promote-client-key",
+      "completedAt": "2026-12-04T17:58:28Z"
+    },
+    "TASK-668": {
+      "id": "TASK-668",
+      "planId": null,
+      "status": "done",
+      "title": "Replayable task events with ids and Last-Event-ID",
+      "role": "backend",
+      "createdAt": "2026-12-04T15:05:49Z",
+      "dependencies": [],
+      "phase": null,
+      "branch": "task/TASK-668_replayable-task-events",
+      "completedAt": "2026-12-04T19:04:30Z"
+    },
+    "TASK-669": {
+      "id": "TASK-669",
+      "planId": null,
+      "status": "done",
+      "title": "Allowed workspace roots and stable workspace identity",
+      "role": "backend",
+      "createdAt": "2026-12-04T15:05:49Z",
+      "dependencies": [],
+      "phase": null,
+      "completedAt": "2026-12-04T20:24:23Z"
+    },
+    "TASK-674": {
+      "id": "TASK-674",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Fix Go lint findings blocking Publish",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-675": {
+      "id": "TASK-675",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Correct the task system state",
+      "role": "tooling",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-676": {
+      "id": "TASK-676",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Go coverage to 100 percent: core services",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-677": {
+      "id": "TASK-677",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Go coverage to 100 percent: inbound adapters",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-678": {
+      "id": "TASK-678",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Go coverage to 100 percent: outbound adapters, bootstrap and cmd",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-679": {
+      "id": "TASK-679",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Shrink the frontend and docs bundles under their budgets",
+      "role": "frontend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-680": {
+      "id": "TASK-680",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Quality audit report and correctness findings",
+      "role": "architecture",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-681": {
+      "id": "TASK-681",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Reduce complexity and duplication found by the audit",
+      "role": "coder",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-680"],
+      "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-682": {
+      "id": "TASK-682",
+      "planId": "PLAN-085",
+      "status": "done",
+      "title": "Verify the full CI matrix before pushing",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-676", "TASK-677", "TASK-678", "TASK-679"],
+      "completedAt": "2026-12-06T00:00:00Z"
     }
   },
+  "orchestrator": {
+    "status": "idle",
+    "phase": null,
+    "base_branch": "develop"
+  },
+  "queue": [],
+  "active": [],
+  "history": [
+    {
+      "id": "TASK-603",
+      "result": "already done in task specification",
+      "timestamp": "2026-12-04T15:10:48Z"
+    },
+    {
+      "id": "TASK-605",
+      "result": "already done in task specification",
+      "timestamp": "2026-12-04T15:11:30Z"
+    }
+  ],
+  "errors": [],
   "notes": [],
   "sessionNotes": []
 }

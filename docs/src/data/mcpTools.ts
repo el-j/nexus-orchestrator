@@ -3,21 +3,32 @@
  */
 
 export const tools = [
+  { category: 'Workspaces', name: 'list_workspaces', desc: 'List daemon workspace roots and their stable IDs' },
   // Tasks
   {
     category: 'Tasks',
     name: 'submit_task',
-    desc: 'Submit a new code-generation task to the orchestrator',
+    desc: 'Submit a task; optional idempotencyKey makes retries safe',
+  },
+  {
+    category: 'Tasks',
+    name: 'get_task_by_key',
+    desc: 'Resolve a submit or promotion outcome by its live daemon-wide idempotency key',
   },
   {
     category: 'Tasks',
     name: 'get_task',
-    desc: 'Get the current status and output of a task by ID',
+    desc: 'Get task status and execution logs by ID; captured result content is retrieved separately',
+  },
+  {
+    category: 'Tasks',
+    name: 'get_task_output',
+    desc: 'Retrieve metadata, and optionally explicitly bounded content, for an opt-in captured task result',
   },
   {
     category: 'Tasks',
     name: 'wait_for_task',
-    desc: 'Wait until a task has finished and return it; streams the reply as progress notifications when asked',
+    desc: 'Wait until a task has finished and return its status; live progress is lossy and is not the durable output',
   },
   { category: 'Tasks', name: 'get_queue', desc: 'List all tasks currently in the queue' },
   {
@@ -44,7 +55,7 @@ export const tools = [
   {
     category: 'Tasks',
     name: 'promote_task',
-    desc: 'Promote a draft or backlog task to the execution queue',
+    desc: 'Promote a draft or backlog task; optional idempotencyKey makes retries safe',
   },
   {
     category: 'Tasks',

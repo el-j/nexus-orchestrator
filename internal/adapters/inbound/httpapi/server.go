@@ -4,21 +4,14 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
-	"nexus-orchestrator/internal/adapters/inbound/webui"
-	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
 
 	"github.com/go-chi/chi/v5"
@@ -31,15 +24,35 @@ type Server struct {
 	hub         *Hub
 	logHub      *LogHub
 	activitySvc activityQuerier
+	eventReplay ports.TaskEventReplaySource
 	brain       ports.BrainService
+	workspaces  ports.WorkspacePolicy
 	guard       *httpguard.Policy
+	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
 	mcpAddr     string       // listen address of the companion MCP server, advertised in discovery
 	ui          http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
 }
 
+// WithWorkspaces enables optional workspace root enforcement and discovery.
+func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
+	s.workspaces = policy
+	return s
+}
+
 // NewServer constructs a Server. hub may be nil to disable SSE.
 func NewServer(orch ports.Orchestrator, brain ports.BrainService, hub *Hub) *Server {
-	return &Server{orch: orch, brain: brain, hub: hub}
+	s := &Server{orch: orch, brain: brain, hub: hub}
+	if source, ok := orch.(ports.TaskEventReplaySource); ok {
+		s.eventReplay = source
+	}
+	return s
+}
+
+// WithEventReplaySource configures durable task-status replay independently of
+// the live broadcast hub.
+func (s *Server) WithEventReplaySource(source ports.TaskEventReplaySource) *Server {
+	s.eventReplay = source
+	return s
 }
 
 // WithGuard sets the Origin/Host policy applied to every request. Without it
@@ -53,6 +66,12 @@ func (s *Server) WithGuard(g *httpguard.Policy) *Server {
 // answer the whole /app/ subtree (see package webui); nil keeps only the built-in dashboard.
 func (s *Server) WithUI(h http.Handler) *Server {
 	s.ui = h
+	return s
+}
+
+// WithGateway mounts an OpenAI-compatible gateway under /v1, behind the same guards and token as /api.
+func (s *Server) WithGateway(h http.Handler) *Server {
+	s.gateway = h
 	return s
 }
 
@@ -107,7 +126,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 		if origin == "wails://wails" || origin == "wails://wails.localhost" || origin == "http://wails.localhost" || strings.HasPrefix(origin, "http://localhost:") {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key")
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -134,9 +153,9 @@ func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Only guard /api/* endpoints. UI routes remain public so the app can load.
+		// Only guard /api/* and the gateway under /v1. UI routes remain public so the app can load.
 		path := r.URL.Path
-		if !strings.HasPrefix(path, "/api/") {
+		if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/v1/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -172,6 +191,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(corsMiddleware)
 	r.Use(s.tokenAuthMiddleware)
 	r.Use(maxBodySize)
+	r.Use(s.workspaceMiddleware)
 	r.Use(securityHeaders)
 
 	s.routeUI(r)
@@ -180,112 +200,9 @@ func (s *Server) Handler() http.Handler {
 	s.routeSessions(r)
 	s.routeSystem(r)
 	s.routeBrain(r)
+	s.routeGateway(r)
 
 	return r
-}
-
-// shutdownGrace is how long in-flight requests get to finish on shutdown before
-// the remaining connections are closed.
-const shutdownGrace = 2 * time.Second
-
-// StartServer starts the HTTP API on addr and blocks until ctx is cancelled.
-// An optional *LogHub may be passed as the final argument to capture log output via SSE.
-func StartServer(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, logHub ...*LogHub) error {
-	hub := NewHub()
-	// Wire broadcaster if orch exposes SetBroadcaster (avoids importing services).
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/"))
-	if len(logHub) > 0 && logHub[0] != nil {
-		s.WithLogHub(logHub[0])
-	}
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
-// runHTTP serves handler on addr until ctx is cancelled, then gives in-flight requests grace to
-// finish before closing the rest.
-func runHTTP(ctx context.Context, addr string, handler http.Handler, grace time.Duration) error {
-	// Cancelled when shutdown starts so long-lived /api/events streams end
-	// promptly (http.Server.Shutdown does not cancel request contexts itself).
-	baseCtx, cancelBase := context.WithCancel(context.Background())
-	defer cancelBase()
-	srv := &http.Server{
-		Addr:         addr,
-		BaseContext:  func(net.Listener) context.Context { return baseCtx },
-		Handler:      handler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 0, // no write timeout — required for long-lived SSE connections
-		IdleTimeout:  60 * time.Second,
-	}
-
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		<-ctx.Done()
-		cancelBase()
-		shutCtx, cancel := context.WithTimeout(context.Background(), grace)
-		defer cancel()
-		if err := srv.Shutdown(shutCtx); err != nil {
-			log.Printf("httpapi: shutdown grace period elapsed, closing remaining connections: %v", err)
-			_ = srv.Close()
-		}
-	}()
-
-	log.Printf("httpapi: listening on %s", addr)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err // the address could not be served; nothing is shutting down
-	}
-	<-drained // ListenAndServe returns as soon as Shutdown starts: wait until the in-flight requests are done
-	return nil
-}
-
-// activityBroadcasterSetter is satisfied by *services.ActivityService.
-// Defined as a local interface to avoid importing the services package from an inbound adapter.
-type activityBroadcasterSetter interface {
-	SetBroadcaster(ports.ActivityBroadcaster)
-}
-
-// StartServerFull is like StartServer but also wires an activity service for
-// the activity observatory endpoints and SSE broadcasting of activity events.
-func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, actSvc activityQuerier, logHub ...*LogHub) error {
-	extras := Extras{Activity: actSvc}
-	if len(logHub) > 0 {
-		extras.LogHub = logHub[0]
-	}
-	return StartServerWith(ctx, orch, brain, addr, extras)
-}
-
-// Extras are the optional collaborators of StartServerWith.
-type Extras struct {
-	Activity activityQuerier // activity timeline service; nil disables /api/activities
-	LogHub   *LogHub         // log capture for /api/logs; nil disables it
-	MCPAddr  string          // companion MCP server address, advertised by /.well-known/nexus.json
-}
-
-// StartServerWith starts the REST API with every optional collaborator in
-// Extras. It blocks until ctx is cancelled.
-func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, extras Extras) error {
-	actSvc, logHub := extras.Activity, extras.LogHub
-	hub := NewHub()
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	if actSvc != nil {
-		if abs, ok := actSvc.(activityBroadcasterSetter); ok {
-			abs.SetBroadcaster(hub)
-		}
-	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
-	if logHub != nil {
-		s.WithLogHub(logHub)
-	}
-	if actSvc != nil {
-		s.WithActivityService(actSvc)
-	}
-	// Start periodic background plan discovery scans.
-	StartPlanScanWorker(ctx, orch, 5*time.Minute)
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
 }
 
 // writeJSONError sets Content-Type to application/json, writes the HTTP status
@@ -334,57 +251,18 @@ func (s *Server) handleGetLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, entries)
 }
 
-// handleEvents serves a Server-Sent Events stream that multiplexes task lifecycle
-// events (default event type) and log entries (event: log).
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	if s.hub == nil {
-		writeJSONError(w, "SSE not configured", http.StatusServiceUnavailable)
+// handleLatestEventID returns the durable task status-event sequence high-water mark.
+func (s *Server) handleLatestEventID(w http.ResponseWriter, r *http.Request) {
+	if s.eventReplay == nil {
+		writeJSONError(w, "event replay not configured", http.StatusServiceUnavailable)
 		return
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		writeJSONError(w, "streaming not supported", http.StatusInternalServerError)
+	id, err := s.eventReplay.LatestTaskEventID(r.Context())
+	if err != nil {
+		writeJSONError(w, "could not read latest task event ID", http.StatusInternalServerError)
 		return
 	}
-
-	taskCh := s.hub.Subscribe()
-	defer s.hub.Unsubscribe(taskCh)
-
-	var logCh chan domain.LogEntry
-	if s.logHub != nil {
-		logCh = s.logHub.Subscribe()
-		defer s.logHub.Unsubscribe(logCh)
-	}
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no")
-	fmt.Fprint(w, "data: {\"type\":\"connected\"}\n\n")
-	flusher.Flush()
-
-	for {
-		select {
-		case msg, ok := <-taskCh:
-			if !ok {
-				return
-			}
-			if _, err := w.Write(msg); err != nil {
-				return
-			}
-			flusher.Flush()
-		case entry, ok := <-logCh:
-			if !ok {
-				return
-			}
-			data, err := json.Marshal(entry)
-			if err != nil {
-				continue
-			}
-			fmt.Fprintf(w, "event: log\ndata: %s\n\n", data)
-			flusher.Flush()
-		case <-r.Context().Done():
-			return
-		}
-	}
+	writeJSON(w, http.StatusOK, struct {
+		ID int64 `json:"id"`
+	}{ID: id})
 }

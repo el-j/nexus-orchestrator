@@ -52,6 +52,8 @@ func argValue(name, typ, itemType string) any {
 		return "24h"
 	case "base_url", "baseUrl":
 		return "http://127.0.0.1:1"
+	case "maxBytes":
+		return 1_048_576
 	}
 	switch typ {
 	case "integer", "number":
@@ -72,6 +74,9 @@ func argValue(name, typ, itemType string) any {
 func validArgs(tool listedTool) map[string]any {
 	args := map[string]any{}
 	for name, p := range tool.InputSchema.Properties {
+		if name == "workspaceId" {
+			continue // the matrix server has no configured workspace roots
+		}
 		item := ""
 		if p.Items != nil {
 			item = p.Items.Type
@@ -87,7 +92,7 @@ func newMatrixServer(orch *failOrch, brain *failBrain) *httptest.Server {
 }
 
 // Tools that never touch the orchestrator or brain, so a failing backend cannot affect them.
-var backendFree = map[string]bool{"howto": true, "howto_brief": true, "health": true}
+var backendFree = map[string]bool{"howto": true, "howto_brief": true, "health": true, "list_workspaces": true}
 
 func TestEveryListedToolIsDispatchableAndSucceedsWithValidArguments(t *testing.T) {
 	t.Setenv("NEXUS_MCP_TOKEN", "")
@@ -222,7 +227,7 @@ func allOrchOps() map[string]bool {
 		"ListProviderConfigs", "GetDiscoveredProviders", "TriggerScan", "PromoteProvider", "RegisterAISession",
 		"ListAISessions", "DeregisterAISession", "HeartbeatAISession", "HeartbeatTask", "ClaimTask", "UpdateTaskStatus",
 		"PurgeDisconnectedSessions", "GetDiscoveredAgents", "DelegateToNexus", "TerminateAISession",
-		"GetDiscoveredPlanFiles", "GetRuntimeConfig", "UpdateRuntimeConfig", "GetUsage", "PreviewRouting"}
+		"GetDiscoveredPlanFiles", "GetRuntimeConfig", "UpdateRuntimeConfig", "GetUsage", "GetUsageForProject", "RecordUsage", "PreviewRouting", "GetTaskOutput"}
 	m := map[string]bool{}
 	for _, o := range ops {
 		m[o] = true

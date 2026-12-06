@@ -3,6 +3,20 @@ import { useTasks } from './useTasks';
 import { currentProject, setProject } from './useProjectState';
 import { getAllTasks } from '../types/wails';
 
+/** Returns a canonical project path (without trailing slash) or empty string for ephemeral temp dirs. */
+function normalizeProjectPath(raw: string): string {
+  const clean = raw.trim().replace(/\/+$/, '');
+  if (
+    !clean ||
+    clean.startsWith('/var/folders/') ||
+    clean.startsWith('/tmp/') ||
+    clean.includes('dogfood-plan-')
+  ) {
+    return '';
+  }
+  return clean;
+}
+
 /** Project filter shared across views: the selected project plus the project paths known from live tasks and history. */
 export function useProjectFilter() {
   const { tasks } = useTasks();
@@ -28,10 +42,12 @@ export function useProjectFilter() {
   });
 
   const projectList = computed<string[]>(() => {
-    const paths = new Set([
-      ...tasks.value.map((t) => t.projectPath).filter(Boolean),
+    const raw = [
+      ...tasks.value.map((t) => t.projectPath),
       ...allHistoryPaths.value,
-    ]);
+      ...(currentProject.value ? [currentProject.value] : []),
+    ];
+    const paths = new Set(raw.map((p) => normalizeProjectPath(p || '')).filter(Boolean));
     return Array.from(paths).sort();
   });
 

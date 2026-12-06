@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
+	"nexus-orchestrator/internal/adapters/inbound/gateway"
 	"nexus-orchestrator/internal/adapters/inbound/httpapi"
 	"nexus-orchestrator/internal/adapters/inbound/mcp"
 	"nexus-orchestrator/internal/adapters/outbound/activity_claude"
@@ -17,6 +19,7 @@ import (
 	"nexus-orchestrator/internal/adapters/outbound/cmd_runner"
 	"nexus-orchestrator/internal/adapters/outbound/embedding_client"
 	"nexus-orchestrator/internal/adapters/outbound/fs_watcher"
+	"nexus-orchestrator/internal/adapters/outbound/fs_workspace"
 	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
 	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/adapters/outbound/sys_scanner"
@@ -26,17 +29,20 @@ import (
 
 // Defaults for Config fields left empty or invalid.
 const (
-	DefaultListenAddr   = "127.0.0.1:63987"
-	DefaultMCPAddr      = "127.0.0.1:63988"
-	DefaultScanInterval = 30 * time.Second
+	DefaultListenAddr           = "127.0.0.1:63987"
+	DefaultMCPAddr              = "127.0.0.1:63988"
+	DefaultScanInterval         = 30 * time.Second
+	DefaultIdempotencyRetention = 7 * 24 * time.Hour
 )
 
 // Config holds the startup parameters shared by every nexus entry point.
 type Config struct {
-	DBPath       string        // SQLite file (NEXUS_DB_PATH)
-	ListenAddr   string        // REST API address (NEXUS_LISTEN_ADDR)
-	MCPAddr      string        // MCP server address (NEXUS_MCP_ADDR)
-	ScanInterval time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	DBPath               string        // SQLite file (NEXUS_DB_PATH)
+	ListenAddr           string        // REST API address (NEXUS_LISTEN_ADDR)
+	MCPAddr              string        // MCP server address (NEXUS_MCP_ADDR)
+	ScanInterval         time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
+	IdempotencyRetention time.Duration // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
+	WorkspaceRoots       []string      // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
 }
 
 // ConfigFromEnv reads the configuration from the environment. A scan interval
@@ -44,14 +50,23 @@ type Config struct {
 // non-positive interval would panic time.NewTicker).
 func ConfigFromEnv() Config {
 	cfg := Config{
-		DBPath:       os.Getenv("NEXUS_DB_PATH"),
-		ListenAddr:   os.Getenv("NEXUS_LISTEN_ADDR"),
-		MCPAddr:      os.Getenv("NEXUS_MCP_ADDR"),
-		ScanInterval: DefaultScanInterval,
+		DBPath:               os.Getenv("NEXUS_DB_PATH"),
+		ListenAddr:           os.Getenv("NEXUS_LISTEN_ADDR"),
+		MCPAddr:              os.Getenv("NEXUS_MCP_ADDR"),
+		ScanInterval:         DefaultScanInterval,
+		IdempotencyRetention: DefaultIdempotencyRetention,
 	}
 	if v := os.Getenv("NEXUS_SCAN_INTERVAL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			cfg.ScanInterval = d
+		}
+	}
+	if v := os.Getenv("NEXUS_WORKSPACE_ROOTS"); v != "" {
+		cfg.WorkspaceRoots = filepath.SplitList(v)
+	}
+	if v := os.Getenv("NEXUS_IDEMPOTENCY_RETENTION"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cfg.IdempotencyRetention = d
 		}
 	}
 	return cfg.withDefaults()
@@ -90,6 +105,9 @@ func (c Config) withDefaults() Config {
 	if c.ScanInterval <= 0 {
 		c.ScanInterval = DefaultScanInterval
 	}
+	if c.IdempotencyRetention <= 0 {
+		c.IdempotencyRetention = DefaultIdempotencyRetention
+	}
 	return c
 }
 
@@ -116,12 +134,20 @@ type Runtime struct {
 // newWatcher creates the workspace watcher; tests replace it to make creation fail.
 var newWatcher = fs_watcher.New
 
+// newConfinedWriter builds the workspace-confined file writer; tests replace it to fail.
+var newConfinedWriter = fs_writer.NewWithRoots
+
 // Start opens the database, wires every service and starts the REST API, the
 // MCP server and the background scans. The servers run until ctx is cancelled or
 // Close is called. The caller must Close the returned Runtime. Log output is
 // also fed to logHub (which may be nil) for the /api/logs and /api/events streams.
 func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, error) {
 	cfg = cfg.withDefaults()
+
+	workspacePolicy, writer, err := configureWorkspaces(cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	if cfg.DBPath == DefaultDBPath() && filepath.IsAbs(cfg.DBPath) {
 		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o700); err != nil {
@@ -146,9 +172,11 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	discoverySvc := services.NewDiscoveryService(BuildProviders()...)
 	sessionRepo := repo_sqlite.NewSessionRepo(repo)
 	brain := services.NewBrainService(repo_sqlite.NewKnowledgeRepo(repo), repo)
+	brain.SetWorkspaces(workspacePolicy)
 	configureEmbedding(brain)
-	orch := services.NewOrchestrator(discoverySvc, repo, fs_writer.New(), sessionRepo,
-		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain))
+	orch := services.NewOrchestrator(discoverySvc, repo, writer, sessionRepo,
+		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain),
+		services.WithIdempotencyRetention(cfg.IdempotencyRetention), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
 
@@ -186,44 +214,69 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	// Provider discovery and agent detection.
 	scanner := sys_scanner.New()
+	scanner.SetWorkspaces(workspacePolicy)
 	orch.WithSystemScanner(scanner)
 	orch.SetAgentScanner(scanner)
 	orch.SetDiscoveredAgentRepo(repo_sqlite.NewDiscoveredAgentRepo(repo))
 	services.WithPlanFileRepo(repo_sqlite.NewPlanFileRepo(repo))(orch)
 	services.WithUsageRepo(repo_sqlite.NewUsageRepo(repo))(orch) // tokens and cost per call, GET /api/usage
 
-	// Register every persisted, enabled provider.
-	if cfgs, err := providerConfigRepo.ListProviderConfigs(runCtx); err != nil {
-		log.Printf("startup: list provider configs: %v", err)
-	} else {
-		for _, pc := range cfgs {
-			if !pc.Enabled {
-				continue
-			}
-			if err := orch.RegisterCloudProvider(pc); err != nil {
-				log.Printf("startup: register persisted provider %q: %v", pc.Name, err)
-			}
-		}
-	}
+	registerPersistedProviders(runCtx, providerConfigRepo, orch)
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
-			Activity: rt.Activity,
-			LogHub:   logHub,
-			MCPAddr:  cfg.MCPAddr,
+			Activity:   rt.Activity,
+			LogHub:     logHub,
+			MCPAddr:    cfg.MCPAddr,
+			Workspaces: workspacePolicy,
+			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
 		}
 	})
 	rt.goRun(func() {
-		if err := mcp.StartMCPServer(runCtx, orch, rt.Brain, cfg.MCPAddr); err != nil {
+		if err := mcp.StartMCPServerWithWorkspaces(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy); err != nil {
 			log.Printf("mcp: %v", err)
 			rt.fail(fmt.Errorf("mcp server: %w", err))
 		}
 	})
 	rt.goRun(func() { rt.scanLoop(runCtx) })
 	return rt, nil
+}
+
+// configureWorkspaces builds the workspace policy and the file writer confined to it.
+// Without configured roots the policy is nil and the writer is unconfined.
+func configureWorkspaces(cfg Config) (ports.WorkspacePolicy, ports.FileWriter, error) {
+	if len(cfg.WorkspaceRoots) == 0 {
+		return nil, fs_writer.New(), nil
+	}
+	manager, err := fs_workspace.New(cfg.WorkspaceRoots)
+	if err != nil {
+		return nil, nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
+	}
+	confinedWriter, err := newConfinedWriter(cfg.WorkspaceRoots)
+	if err != nil {
+		return nil, nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
+	}
+	return manager, confinedWriter, nil
+}
+
+// registerPersistedProviders registers every persisted, enabled provider; failures are logged.
+func registerPersistedProviders(ctx context.Context, store ports.ProviderConfigRepository, orch *services.OrchestratorService) {
+	cfgs, err := store.ListProviderConfigs(ctx)
+	if err != nil {
+		log.Printf("startup: list provider configs: %v", err)
+		return
+	}
+	for _, pc := range cfgs {
+		if !pc.Enabled {
+			continue
+		}
+		if err := orch.RegisterCloudProvider(pc); err != nil {
+			log.Printf("startup: register persisted provider %q: %v", pc.Name, err)
+		}
+	}
 }
 
 // goRun starts fn in a goroutine that Close waits for.
@@ -341,4 +394,15 @@ func configureEmbedding(brain *services.BrainServiceImpl) {
 			Model:   os.Getenv("NEXUS_EMBEDDING_MODEL"),
 		}))
 	}
+}
+
+// gatewayHandler builds the OpenAI-compatible gateway the REST API serves under /v1: it routes through
+// the daemon's own providers, puts the memory of the project named in X-Nexus-Project in front of the
+// conversation and enters what each call consumed in the usage ledger.
+func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger *services.OrchestratorService, workspaces ports.WorkspacePolicy) http.Handler {
+	cfg := gateway.Config{Context: gateway.NewBrainContext(brain), Usage: ledger}
+	if workspaces != nil {
+		cfg.Policy = ledger
+	}
+	return gateway.NewServer(cfg, gateway.NewGateway(cfg, discovery)).Routes()
 }

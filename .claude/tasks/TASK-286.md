@@ -1,3 +1,10 @@
+---
+id: TASK-286
+title: 'Frontend: "AI Agents" dashboard section'
+planId: PLAN-044
+status: done
+---
+
 # TASK-286 — Frontend: "AI Agents" dashboard section
 
 **Plan:** PLAN-044  

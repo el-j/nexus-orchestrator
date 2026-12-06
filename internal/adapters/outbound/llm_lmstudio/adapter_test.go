@@ -17,7 +17,7 @@ import (
 var _ ports.LLMClient = (*Adapter)(nil)
 
 // newFullTestServer creates a test server that handles all LM Studio endpoints
-// used by the adapter: /v1/models, /api/v0/model, /v1/chat/completions.
+// used by the adapter: /v1/models, /api/v1/models, /v1/chat/completions.
 func newFullTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -33,11 +33,15 @@ func newFullTestServer(t *testing.T) *httptest.Server {
 	})
 
 	// LM Studio native endpoint — used by ActiveModel() and ContextLimit().
-	mux.HandleFunc("/api/v0/model", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/models", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"identifier":    "test-model-1",
-			"contextLength": 4096,
+			"models": []map[string]interface{}{{
+				"type": "llm", "key": "test-model-1",
+				"loaded_instances": []map[string]interface{}{{
+					"id": "test-model-1", "config": map[string]interface{}{"context_length": 4096},
+				}},
+			}},
 		})
 	})
 
@@ -136,9 +140,11 @@ func TestLMStudio_GenerateCode(t *testing.T) {
 
 func TestLMStudio_GenerateCode_ServerError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v0/model" {
+		if r.URL.Path == "/api/v1/models" {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]interface{}{"identifier": "test-model"})
+			json.NewEncoder(w).Encode(map[string]interface{}{"models": []map[string]interface{}{{
+				"type": "llm", "key": "test-model", "loaded_instances": []map[string]string{{"id": "test-model"}},
+			}}})
 			return
 		}
 		http.Error(w, "server error", http.StatusInternalServerError)
@@ -179,9 +185,11 @@ func TestLMStudio_Chat_ForwardsMessages(t *testing.T) {
 	var captured chatRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v0/model":
+		case "/api/v1/models":
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]interface{}{"identifier": "test-model"})
+			json.NewEncoder(w).Encode(map[string]interface{}{"models": []map[string]interface{}{{
+				"type": "llm", "key": "test-model", "loaded_instances": []map[string]string{{"id": "test-model"}},
+			}}})
 		case "/v1/chat/completions":
 			json.NewDecoder(r.Body).Decode(&captured)
 			w.Header().Set("Content-Type", "application/json")

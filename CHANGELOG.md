@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-06
+
+### Changed
+
+- The docs site renders its guides and the API reference to HTML at build time, so the markdown parser no longer ships to the browser (docs bundle 137.3 to 127.0 KiB gz). The frontend drops Vue's unused Options API support and the modulepreload polyfill (110.3 to 108.5 KiB gz). Bundle budgets are unchanged.
+- Split the most complex functions of wait_for_task, auto-mode, LM Studio model listing and agent discovery into small units; behaviour is unchanged. Removed the unused `useProviderActivity` composable.
+- The Go coverage gate is met again (100 %); see `docs/audit-2026-12-06.md` for the audit behind this.
+
+### Fixed
+
+- LM Studio model discovery uses the native models API, reports loaded instances accurately, and avoids the invalid `/api/v0/model` endpoint.
+- A data race between the worker routing a task and Auto-Mode reading its provider (`runHandle.chain`) made `develop` CI fail under `-race`.
+
+### Added
+
+- Added an opt-in `nexus-model` pure-Go local inference service for local models and explicit Hugging Face downloads; existing OpenAI-compatible provider configuration can connect to it.
+- Added opt-in workspace-root discovery, workspace IDs and a client-nonce shared mount probe.
+- **Replayable task status events**: `/api/events` accepts `Last-Event-ID` or `?since=`, with bounded SQLite retention and explicit replay gaps; `/api/events/latest` provides the current cursor. Live output chunks remain lossy.
+- **Idempotent task submission and promotion**: optional REST `Idempotency-Key` header and MCP `idempotencyKey` argument provide durable, daemon-wide replay keys with SHA-256 request fingerprints, conflict detection, task-by-key lookup, atomic promotion replay, and configurable retention (`NEXUS_IDEMPOTENCY_RETENTION`, default 7 days).
+- **Opt-in durable single-shot task output**: set `captureOutput: true` to persist the exact final extracted result and SHA-256 atomically with `COMPLETED`; retrieve it explicitly via `GET /api/tasks/{id}/output` or bounded MCP `get_task_output` (maximum 1,048,576 UTF-8 bytes). Default polling and task responses remain unchanged.
+- **Project Auto-Mode (`PLAN-081`)**: autonomous end-to-end implementation loop (`POST /api/auto/start`, `GET /api/auto`, `GET /api/auto/{id}`, `POST /api/auto/{id}/stop`, `nexus auto start|status|stop`, and Mission Control Auto-Mode card) that syncs project Brain/RAG, decomposes a goal into dependency-ordered agentic tasks (or executes the backlog), runs final project verification with automatic repair attempts, and digests learnings back into project memory.
+- **Task Dependencies (`dependsOn`)**: tasks can declare upstream `dependsOn` task IDs; queued tasks wait until all dependencies complete and cascade-fail cleanly if an upstream dependency fails or is cancelled.
+- **Agent Workspace Discovery (`list_dir`, `search_files`)**: sandboxed `ProjectExplorer` tools wired into the agentic loop so autonomous agents can browse and search repositories without pre-specified target files.
+- A failed or cancelled task can be promoted again (`POST /api/tasks/{id}/promote`, `promote_task`) and is routed afresh; the task drawer has a Retry button.
+- The daemon serves an OpenAI-compatible endpoint (`GET /v1/models`, `POST /v1/chat/completions`, streaming included) on its REST port: any tool with a base-URL setting can use Nexus's providers, subscriptions and local models, routed through the model ladder, cooldowns and quota. `X-Nexus-Project` puts that project's memory (onboarding summary and the knowledge that answers the question) in front of the conversation; calls enter the usage ledger; `NEXUS_API_TOKEN` guards it. TASK-658 of PLAN-080
+
+### Changed
+
+- Subscriptions (Claude subscription, agy, the Copilot bridge) count as flat-rate in Auto routing: no cost penalty, so a plan's strongest model is used for real work.
+- A task with no target file and a check to pass runs as an agent that edits the project, because text cannot satisfy a check.
+- The project's default verification command is not applied to plan tasks.
+
+### Fixed
+
+- Auto routing no longer starts with the smallest model: current cloud families (fable, gpt-5/6, codex, grok, kimi, gemini 3/4) count as frontier, small and fast models (haiku, flash, mini, nano, lite) lose rank for anything beyond routine work, and a medium task rates a frontier model like a standard one.
+- Without a model ladder, a failed verification is now corrected by the next candidate of the chain instead of by the model that just failed.
+- A task whose verification keeps failing is no longer shown as "Nexus did not run this task": the log names the provider that ran it and the model.
+- Colour codes from the verification command (for example `cargo fmt --check`) are stripped from the task log and from the correction prompt.
+- When a correction leaves the verification output unchanged, the log says the failure may come from the project (already unformatted or broken files), not from the task.
+- The `/v1` endpoint and `nexus-router` accept a message whose content is a list of typed parts (what current OpenAI clients send), not only a string; before, such a request was refused as invalid JSON.
+- `nexus orchestrate` waited only three seconds for its task and then reported it half done; it now waits until the task settles (or Ctrl-C), and exits non-zero when the task did not complete, so scripts and CI see failures. `nexus-brain`, `nexus-router`, `nexus-runner` and `nexus orchestrate` have end-to-end tests. TASK-657 of PLAN-080
+- ESLint also lints the VS Code extension and the GitHub Action (`npm run lint`, CI steps for both); the MCP shutdown-grace test waits until the server has accepted its silent connection, so the 100 % coverage gate no longer fails one run in a few. TASK-659 and TASK-660 of PLAN-080
+
 ## [0.14.0] — 2026-11-20
 
 ### Added
@@ -479,7 +522,11 @@ This release makes Nexus usable day to day: tasks stream while the model writes,
 - HTTP body size cap prevents memory exhaustion from malformed or malicious API requests
 - SQLite `PRAGMA foreign_keys=ON` prevents referential integrity violations; WAL mode reduces write contention
 
-[Unreleased]: https://github.com/el-j/nexus-orchestrator/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/el-j/nexus-orchestrator/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.9.4...v0.10.0
 [0.9.4]: https://github.com/el-j/nexus-orchestrator/compare/v0.9.3...v0.9.4

@@ -275,6 +275,7 @@ export interface RuntimeConfig {
   mcpTokenEnabled: boolean;
   apiToken?: string;
   mcpToken?: string;
+  defaultLadder?: Record<string, string[]>;
 }
 
 /** Partial update of the runtime config. */
@@ -284,6 +285,7 @@ export interface RuntimeConfigUpdate {
   mcpToken?: string;
   rotateApiToken?: boolean;
   rotateMcpToken?: boolean;
+  defaultLadder?: Record<string, string[]>;
 }
 
 /** Size and health of the Context Brain. */
@@ -344,4 +346,55 @@ export interface ProjectKnowledge {
   relevanceScore: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Current stage of a Project Auto-Mode run. */
+export type AutoPhase =
+  | 'syncing'
+  | 'planning'
+  | 'executing'
+  | 'verifying'
+  | 'repairing'
+  | 'reviewing'
+  | 'learning'
+  | 'completed'
+  | 'failed'
+  | 'stopped';
+
+/** Engineering workflow playbook for Project Auto-Mode. */
+export type AutoPlaybook = 'feature' | 'bug-fix' | 'refactor' | 'investigate';
+
+/** Request payload to start Project Auto-Mode. */
+export interface AutoModeRequest {
+  projectPath: string;
+  goal?: string;
+  playbook?: AutoPlaybook;
+  reviewPanel?: boolean;
+  verifyCommand?: string;
+  maxTasks?: number;
+  maxAgentTurns?: number;
+  maxRepairAttempts?: number;
+}
+
+/** Live snapshot of a Project Auto-Mode run. */
+export interface AutoModeRun {
+  id: string;
+  projectPath: string;
+  goal?: string;
+  playbook?: AutoPlaybook;
+  reviewPanel?: boolean;
+  phase: AutoPhase;
+  activeRole?: string;
+  providerName?: string;
+  modelId?: string;
+  taskIds: string[];
+  completedTasks: number;
+  failedTasks: number;
+  repairAttempts?: number;
+  learningsSaved?: number;
+  summary?: string;
+  error?: string;
+  startedAt: string;
+  updatedAt: string;
+  finishedAt?: string;
 }

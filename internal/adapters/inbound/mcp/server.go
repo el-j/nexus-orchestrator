@@ -27,6 +27,8 @@ const (
 	codeMethodNotFound = -32601
 	codeInvalidParams  = -32602
 	codeInternalError  = -32603
+	codeTaskNotFound   = -32004
+	codeConflict       = -32009
 )
 
 // ----- JSON-RPC 2.0 envelope types -----
@@ -107,6 +109,7 @@ type callToolResult struct {
 type Server struct {
 	orch           ports.Orchestrator
 	brain          ports.BrainService
+	workspaces     ports.WorkspacePolicy
 	mux            *http.ServeMux
 	sse            *sseManager
 	allowedOrigins map[string]bool
@@ -116,6 +119,12 @@ type Server struct {
 	// guard additionally rejects foreign Host headers (DNS rebinding) and honours
 	// NEXUS_ALLOWED_ORIGINS / NEXUS_ALLOWED_HOSTS. Always non-nil.
 	guard *httpguard.Policy
+}
+
+// WithWorkspaces enables optional workspace root enforcement.
+func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
+	s.workspaces = policy
+	return s
 }
 
 // NewMcpServer creates a Server and registers its HTTP handlers.
@@ -247,7 +256,12 @@ var shutdownGrace = 2 * time.Second
 // StartMCPServer runs an HTTP server serving the MCP JSON-RPC 2.0 endpoint.
 // It blocks until ctx is cancelled, then shuts down gracefully.
 func StartMCPServer(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string) error {
-	handler := NewMcpServer(orch, brain)
+	return StartMCPServerWithWorkspaces(ctx, orch, brain, addr, nil)
+}
+
+// StartMCPServerWithWorkspaces runs the MCP server with a workspace policy.
+func StartMCPServerWithWorkspaces(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, workspaces ports.WorkspacePolicy) error {
+	handler := NewMcpServer(orch, brain).WithWorkspaces(workspaces)
 	handler.guard = httpguard.New(addr)
 	// Long-lived SSE requests only end when their context is cancelled, which
 	// http.Server.Shutdown does not do. Deriving every request context from

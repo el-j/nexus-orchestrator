@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -12,11 +14,16 @@ import (
 
 // containsCrewAI checks whether the first 20 lines of a Python file contain a crewai import.
 func containsCrewAI(path string) bool {
-	f, err := os.Open(path)
+	return containsCrewAIWith(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+}
+
+// containsCrewAIWith checks an accessible filesystem for a crewai import.
+func containsCrewAIWith(fsys fs.FS, path string) bool {
+	f, err := fsys.Open(path)
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	scanner := bufio.NewScanner(f)
 	lineNum := 0
@@ -32,7 +39,12 @@ func containsCrewAI(path string) bool {
 
 // summarizeOrchestratorJSON parses an orchestrator.json file and returns a human-readable summary.
 func summarizeOrchestratorJSON(path string) string {
-	data, err := os.ReadFile(path)
+	return summarizeOrchestratorJSONWith(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+}
+
+// summarizeOrchestratorJSONWith summarizes an orchestrator file in fsys.
+func summarizeOrchestratorJSONWith(fsys fs.FS, path string) string {
+	data, err := fs.ReadFile(fsys, path)
 	if err != nil {
 		return ""
 	}
@@ -66,11 +78,16 @@ func summarizeOrchestratorJSON(path string) string {
 
 // readSummary reads the first 300 bytes, strips non-printable chars, and trims to 200 chars.
 func readSummary(path string) string {
-	f, err := os.Open(path)
+	return readSummaryWith(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+}
+
+// readSummaryWith summarizes a file in fsys.
+func readSummaryWith(fsys fs.FS, path string) string {
+	f, err := fsys.Open(path)
 	if err != nil {
 		return ""
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	buf := make([]byte, 300)
 	n, _ := f.Read(buf)
@@ -188,7 +205,12 @@ func numberedListCount(text string) int {
 // looksLikePlanMarkdown reports whether the first 2 KiB of the file read like a plan: a frontmatter block,
 // a checklist, many headings or a numbered list, or a heading such as "# Plan", "# Roadmap" or "# Backlog".
 func looksLikePlanMarkdown(path string) bool {
-	data, err := os.ReadFile(path)
+	return looksLikePlanMarkdownWith(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+}
+
+// looksLikePlanMarkdownWith checks a markdown file in fsys for plan features.
+func looksLikePlanMarkdownWith(fsys fs.FS, path string) bool {
+	data, err := fs.ReadFile(fsys, path)
 	if err != nil {
 		return false
 	}

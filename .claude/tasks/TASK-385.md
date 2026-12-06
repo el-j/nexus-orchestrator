@@ -1,3 +1,10 @@
+---
+id: TASK-385
+title: 'Black-box E2E Go integration test — full system pipeline'
+planId: PLAN-055
+status: done
+---
+
 # TASK-385: Black-box E2E Go integration test — full system pipeline
 
 **Plan:** PLAN-055 | **Wave:** 6 | **Status:** done | **Role:** testing

@@ -67,10 +67,10 @@ var lowComplexityKeywords = []string{
 // EstimateTaskComplexity determines the reasoning tier required for a task.
 func EstimateTaskComplexity(task domain.Task) TaskComplexity {
 	role := strings.ToLower(task.Role)
-	if role == "architect" || role == "techlead" {
+	if role == "architect" || role == "techlead" || role == "advisor" || role == "reviewer" || task.Command == domain.CommandPlan {
 		return ComplexityHigh
 	}
-	if role == "linter" {
+	if role == "linter" || role == "scout" || role == "auditor" {
 		return ComplexityLow
 	}
 
@@ -114,6 +114,34 @@ func EstimateTaskAffinity(task domain.Task, promptTokens int) TaskAffinityProfil
 	}
 }
 
+// modelEfficiencyAdjustment nudges total affinity within a tier so standard coding work prefers
+// 1x workhorses (sonnet, codex) over heavy premium (opus, o1/o3) and experimental (fable/preview)
+// models, while high-complexity tasks (architecture, planning) promote heavy reasoning models.
+func modelEfficiencyAdjustment(modelLower string, complexity TaskComplexity) float64 {
+	if isLightweightModel(modelLower) {
+		return 0
+	}
+	for _, kw := range []string{"fable", "preview", "experimental"} {
+		if strings.Contains(modelLower, kw) {
+			return -0.05
+		}
+	}
+	for _, kw := range []string{"opus", "o1", "o3", "r1", "thinking", "reasoner", "ultra", "deep"} {
+		if strings.Contains(modelLower, kw) {
+			if complexity == ComplexityHigh {
+				return 0.04
+			}
+			return -0.03
+		}
+	}
+	for _, kw := range []string{"sonnet", "codex"} {
+		if strings.Contains(modelLower, kw) {
+			return 0.03
+		}
+	}
+	return 0
+}
+
 // ScoreProviderAffinity evaluates a candidate client against a task's affinity profile.
 func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) ProviderAffinityScore {
 	modelID := c.ActiveModel()
@@ -136,6 +164,10 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 		costScore = 0.5
 	default:
 		costScore = 0.0
+	}
+
+	if isFlatRateProvider(c) {
+		costScore = 0 // a plan with a flat fee costs nothing per call
 	}
 
 	var capabilityScore float64
@@ -165,8 +197,12 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 		case domain.ModelTierLocal:
 			capabilityScore = 0.80
 		default:
-			capabilityScore = 0.70
+			capabilityScore = 0.90
 		}
+	}
+
+	if profile.Complexity != ComplexityLow && isLightweightModel(strings.ToLower(modelID)) {
+		capabilityScore -= 0.35 // a fast model is for routine work, not the first choice for real work
 	}
 
 	roleLower := strings.ToLower(profile.RequiredRole)
@@ -180,7 +216,7 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 	}
 
 	var rejectionReason string
-	totalAffinity := 0.0
+	var totalAffinity float64
 	if !contextFit {
 		rejectionReason = "prompt exceeds model context window"
 		totalAffinity = -1.0
@@ -195,7 +231,7 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 		default:
 			wCap, wCost, wHead = 0.50, 0.30, 0.20
 		}
-		totalAffinity = (capabilityScore * wCap) + ((1.0 - costScore) * wCost) + (normHeadroom * wHead)
+		totalAffinity = (capabilityScore * wCap) + ((1.0 - costScore) * wCost) + (normHeadroom * wHead) + modelEfficiencyAdjustment(strings.ToLower(modelID), profile.Complexity)
 	}
 
 	return ProviderAffinityScore{

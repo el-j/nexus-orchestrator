@@ -1,3 +1,10 @@
+---
+id: TASK-280
+title: 'OrchestratorService: `DelegateToNexus` + `GetDiscoveredAgents`'
+planId: PLAN-044
+status: done
+---
+
 # TASK-280 — OrchestratorService: `DelegateToNexus` + `GetDiscoveredAgents`
 
 **Plan:** PLAN-044  

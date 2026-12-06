@@ -6,6 +6,22 @@ nav_order: 4
 
 # Getting Started
 
+## Shared container workspaces
+
+For a daemon in a different container, mount the same volume into both containers
+and configure the daemon's absolute mount path in `NEXUS_WORKSPACE_ROOTS` (separate
+multiple roots using the operating system's path-list separator). Leave it unset to
+retain the legacy unrestricted project-path behavior.
+
+Call `GET /api/workspaces` or MCP `list_workspaces` and select the `workspaceId`.
+To verify a shared mount, the client creates a uniquely named file inside its own
+mount with a cryptographically random nonce, then posts its root-relative filename,
+exact nonce, and workspace ID to `POST /api/workspaces/probe`. Only proceed if the
+probe succeeds; remove the client file even on failure. The daemon independently
+tests its own write/read/delete access and cleans up its own probe file. Then submit
+with that `workspaceId` and a relative `projectPath`. IDs are identifiers, not
+secrets or tenant isolation; an OS sandbox is needed for untrusted commands.
+
 {: .no_toc }
 
 ## Table of contents
@@ -25,6 +41,12 @@ nav_order: 4
   - [LM Studio](https://lmstudio.ai/) running on `127.0.0.1:1234`, or
   - [Ollama](https://ollama.ai/) running on `127.0.0.1:11434`, or
   - Cloud API keys for OpenAI, Anthropic, or GitHub Copilot
+
+LM Studio's available model list can include downloaded models that are not loaded.
+Nexus reports a loaded LLM instance as active; if none is loaded, it selects an
+available LLM for a request so LM Studio can load it when just-in-time loading is enabled.
+When native metadata is unavailable, the compatible model list does not identify
+loaded models or model types, so Nexus cannot verify either before selecting one.
 
 ## Installation
 

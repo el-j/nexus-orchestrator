@@ -102,7 +102,7 @@ func TestFallbackChain_ExhaustionWhenWritesAndRetryUpdateFail(t *testing.T) {
 	_ = id
 }
 
-func TestFallbackChain_TooLargeWithWriteFailuresStillEmitsEvent(t *testing.T) {
+func TestFallbackChain_TooLargeWriteFailureDoesNotEmitStatus(t *testing.T) {
 	small := &scriptLLM{name: "tiny", alive: true, limit: 600}
 	e := newEngine(t, &noopWriter{}, nil, nil, small)
 	e.queue(domain.Task{Instruction: strings.Repeat("word ", 400)})
@@ -115,8 +115,8 @@ func TestFallbackChain_TooLargeWithWriteFailuresStillEmitsEvent(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
-		t.Error("too-large event must be emitted even when persistence fails")
+	if found {
+		t.Error("too-large event must not be emitted when persistence fails")
 	}
 }
 

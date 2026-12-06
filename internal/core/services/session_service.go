@@ -297,6 +297,13 @@ func (o *OrchestratorService) GetDiscoveredPlanFiles(ctx context.Context, projec
 		}
 		return nil, domain.ErrSubsystemNotConfigured
 	}
+	if o.workspaces != nil {
+		var err error
+		projectPath, err = o.workspaces.Resolve("", projectPath)
+		if err != nil {
+			return nil, fmt.Errorf("orchestrator: resolve plan project: %w", err)
+		}
+	}
 	var files []domain.DiscoveredPlanFile
 	if scanner != nil {
 		var err error

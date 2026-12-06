@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -60,6 +61,7 @@ func newRunnerVerifyCmd(defaultProject string) *cobra.Command {
 		testFirst  bool
 		maxSource  int
 		maxTest    int
+		proofJSON  bool
 	)
 
 	cmd := &cobra.Command{
@@ -98,6 +100,10 @@ func newRunnerVerifyCmd(defaultProject string) *cobra.Command {
 				return fmt.Errorf("runner verify: %w", err)
 			}
 
+			if proofJSON {
+				return writeRunnerProofReceipt(out, res)
+			}
+
 			if len(res.Violations) > 0 {
 				fmt.Fprintln(out, "Invariant violations detected:")
 				for _, v := range res.Violations {
@@ -129,8 +135,33 @@ func newRunnerVerifyCmd(defaultProject string) *cobra.Command {
 	f.BoolVar(&testFirst, "test-first", false, "enforce that tests accompany source modifications")
 	f.IntVar(&maxSource, "max-source", 0, "override maximum allowed source lines")
 	f.IntVar(&maxTest, "max-test", 0, "override maximum allowed test lines")
+	f.BoolVar(&proofJSON, "proof", false, "emit a structured JSON verification proof receipt (proof levels 1-4)")
 
 	return cmd
+}
+
+// writeRunnerProofReceipt encodes a structured verification proof receipt (levels 1-4) as JSON.
+func writeRunnerProofReceipt(out io.Writer, res runner.VerificationResult) error {
+	level, label := 1, "unproven / verification gate failed"
+	switch {
+	case res.Passed && res.Command != "":
+		level, label = 4, "ran real verification command and passed"
+	case res.Passed:
+		level, label = 3, "static invariant checks passed"
+	}
+	_ = json.NewEncoder(out).Encode(map[string]any{
+		"passed":     res.Passed,
+		"proofLevel": level,
+		"proofLabel": label,
+		"command":    res.Command,
+		"exitCode":   res.ExitCode,
+		"durationMs": res.DurationMs,
+		"violations": len(res.Violations),
+	})
+	if !res.Passed {
+		return fmt.Errorf("verification gate failed")
+	}
+	return nil
 }
 
 // newRunnerExecuteCmd constructs the `execute` subcommand.

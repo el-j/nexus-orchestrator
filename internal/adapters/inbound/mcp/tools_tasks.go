@@ -2,9 +2,11 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 )
 
 // ----- Task Handlers -----
@@ -13,6 +15,7 @@ import (
 func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 	var p struct {
 		ProjectPath         string   `json:"projectPath"`
+		WorkspaceID         string   `json:"workspaceId"`
 		TargetFile          string   `json:"targetFile"`
 		Instruction         string   `json:"instruction"`
 		ContextFiles        []string `json:"contextFiles"`
@@ -25,11 +28,17 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		Role                string   `json:"role"`
 		Priority            int      `json:"priority"`
 		Tags                []string `json:"tags"`
+		DependsOn           []string `json:"dependsOn"`
 		Agentic             bool     `json:"agentic"`
 		MaxAgentTurns       int      `json:"maxAgentTurns"`
+		CaptureOutput       bool     `json:"captureOutput"`
+		IdempotencyKey      *string  `json:"idempotencyKey"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: invalid arguments: %w", err)
+	}
+	if p.WorkspaceID != "" && s.workspaces == nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "workspace roots are not configured"}
 	}
 	t := domain.Task{
 		ProjectPath:         p.ProjectPath,
@@ -45,15 +54,87 @@ func (s *Server) toolSubmitTask(args json.RawMessage) (callToolResult, error) {
 		Role:                p.Role,
 		Priority:            p.Priority,
 		Tags:                p.Tags,
+		DependsOn:           p.DependsOn,
 		Agentic:             p.Agentic,
 		MaxAgentTurns:       p.MaxAgentTurns,
+		CaptureOutput:       p.CaptureOutput,
 	}
-	id, err := s.orch.SubmitTask(t)
+	var (
+		id  string
+		err error
+	)
+	if p.IdempotencyKey != nil {
+		if err := domain.ValidateIdempotencyKey(*p.IdempotencyKey); err != nil {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+		}
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+		}
+		id, _, err = ops.SubmitTaskWithIdempotency(t, *p.IdempotencyKey)
+	} else {
+		id, err = s.orch.SubmitTask(t)
+	}
 	if err != nil {
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
+		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrTaskOutputUnsupported.Error()}
+		}
+		if errors.Is(err, domain.ErrTaskOutputStorage) {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: "durable task output storage is unavailable"}
+		}
 		return callToolResult{}, fmt.Errorf("mcp: submit_task: %w", err)
 	}
 	b, _ := json.Marshal(map[string]string{"id": id})
 	return textResult(string(b)), nil
+}
+
+// toolGetTaskByKey resolves a submit or promotion result while its key is retained.
+func (s *Server) toolGetTaskByKey(args json.RawMessage) (callToolResult, error) {
+	var p struct {
+		IdempotencyKey string `json:"idempotencyKey"`
+	}
+	if err := json.Unmarshal(args, &p); err != nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid get_task_by_key arguments"}
+	}
+	if err := domain.ValidateIdempotencyKey(p.IdempotencyKey); err != nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+	}
+	ops, ok := s.orch.(ports.IdempotentTaskOperations)
+	if !ok {
+		return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+	}
+	task, err := ops.GetTaskByIdempotencyKey(p.IdempotencyKey)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return callToolResult{}, &mcpError{code: codeTaskNotFound, msg: "task not found for idempotency key"}
+		}
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
+		return callToolResult{}, fmt.Errorf("mcp: get_task_by_key: %w", err)
+	}
+	b, err := json.Marshal(task)
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("mcp: get_task_by_key: marshal: %w", err)
+	}
+	return textResult(string(b)), nil
+}
+
+// mapIdempotencyError converts stable domain failures to JSON-RPC task errors.
+func mapIdempotencyError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrInvalidIdempotencyKey):
+		return &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+	case errors.Is(err, domain.ErrIdempotencyConflict):
+		return &mcpError{code: codeConflict, msg: domain.ErrIdempotencyConflict.Error()}
+	case errors.Is(err, domain.ErrIdempotencyUnsupported):
+		return &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+	default:
+		return nil
+	}
 }
 
 // toolGetTask serves get_task.
@@ -189,6 +270,7 @@ func (s *Server) toolCancelTask(args json.RawMessage) (callToolResult, error) {
 func (s *Server) toolCreateDraft(args json.RawMessage) (callToolResult, error) {
 	var p struct {
 		ProjectPath  string   `json:"projectPath"`
+		WorkspaceID  string   `json:"workspaceId"`
 		Instruction  string   `json:"instruction"`
 		TargetFile   string   `json:"targetFile"`
 		ProviderName string   `json:"providerName"`
@@ -197,9 +279,13 @@ func (s *Server) toolCreateDraft(args json.RawMessage) (callToolResult, error) {
 		Role         string   `json:"role"`
 		Priority     int      `json:"priority"`
 		Tags         []string `json:"tags"`
+		DependsOn    []string `json:"dependsOn"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: create_draft: invalid arguments: %w", err)
+	}
+	if p.WorkspaceID != "" && s.workspaces == nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "workspace roots are not configured"}
 	}
 	t := domain.Task{
 		ProjectPath:  p.ProjectPath,
@@ -211,6 +297,7 @@ func (s *Server) toolCreateDraft(args json.RawMessage) (callToolResult, error) {
 		Role:         p.Role,
 		Priority:     p.Priority,
 		Tags:         p.Tags,
+		DependsOn:    p.DependsOn,
 	}
 	id, err := s.orch.CreateDraft(t)
 	if err != nil {
@@ -250,13 +337,32 @@ func (s *Server) toolGetBacklog(args json.RawMessage) (callToolResult, error) {
 // toolPromoteTask serves promote_task: a draft moves into the queue.
 func (s *Server) toolPromoteTask(args json.RawMessage) (callToolResult, error) {
 	var p struct {
-		ID string `json:"id"`
+		ID             string  `json:"id"`
+		IdempotencyKey *string `json:"idempotencyKey"`
 	}
 	if err := json.Unmarshal(args, &p); err != nil {
 		return callToolResult{}, fmt.Errorf("mcp: promote_task: invalid arguments: %w", err)
 	}
-	result, err := s.orch.PromoteTask(p.ID)
+	var (
+		result ports.PromoteResult
+		err    error
+	)
+	if p.IdempotencyKey != nil {
+		if err := domain.ValidateIdempotencyKey(*p.IdempotencyKey); err != nil {
+			return callToolResult{}, &mcpError{code: codeInvalidParams, msg: domain.ErrInvalidIdempotencyKey.Error()}
+		}
+		ops, ok := s.orch.(ports.IdempotentTaskOperations)
+		if !ok {
+			return callToolResult{}, &mcpError{code: codeInternalError, msg: domain.ErrIdempotencyUnsupported.Error()}
+		}
+		result, _, err = ops.PromoteTaskWithIdempotency(p.ID, *p.IdempotencyKey)
+	} else {
+		result, err = s.orch.PromoteTask(p.ID)
+	}
 	if err != nil {
+		if rpcErr := mapIdempotencyError(err); rpcErr != nil {
+			return callToolResult{}, rpcErr
+		}
 		return callToolResult{}, fmt.Errorf("mcp: promote_task: %w", err)
 	}
 	resp := map[string]any{"promoted": result.Promoted}
@@ -302,145 +408,4 @@ func (s *Server) toolUpdateTask(args json.RawMessage) (callToolResult, error) {
 		return callToolResult{}, fmt.Errorf("mcp: update_task: marshal: %w", err)
 	}
 	return textResult(string(b)), nil
-}
-
-// ----- Task Schema Definitions -----
-
-// taskToolDefs lists the task tools for tools/list.
-func taskToolDefs() []toolDef {
-	return []toolDef{
-		{
-			Name:        "submit_task",
-			Description: "Submit a new code-generation task to the orchestrator.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"projectPath":         {Type: "string", Description: "Absolute path to the project root."},
-					"targetFile":          {Type: "string", Description: "Relative path of the file to generate or modify."},
-					"instruction":         {Type: "string", Description: "Natural-language instruction for the LLM."},
-					"contextFiles":        {Type: "array", Description: "Optional list of relative file paths to include as context.", Items: &propertyItems{Type: "string"}},
-					"command":             {Type: "string", Description: "Task type: plan, execute, or auto (default: auto)."},
-					"verificationCommand": {Type: "string", Description: "Optional command (e.g. 'go test ./...', 'npm test') to verify output and trigger self-healing if it fails."},
-					"maxCorrectionTurns":  {Type: "integer", Description: "Max self-healing attempts if verification fails (default: 2)."},
-					"agentic":             {Type: "boolean", Description: "Run as a multi-turn tool loop: the model reads/writes project files and re-verifies before finishing (optional)."},
-					"maxAgentTurns":       {Type: "integer", Description: "Upper bound on model turns for an agentic task (default 8, max 25)."},
-					"providerName":        {Type: "string", Description: "Exact provider name to lock routing to (optional)."},
-					"providerHint":        {Type: "string", Description: "Preferred provider when several serve the model (optional)."},
-					"modelId":             {Type: "string", Description: "Model that must process the task (optional)."},
-					"role":                {Type: "string", Description: "Routing tier hint: architect, techlead, coder, tester or linter (optional)."},
-					"priority":            {Type: "integer", Description: "Priority 1=high, 2=medium, 3=low (default 2)."},
-					"tags":                {Type: "array", Description: "Labels (optional).", Items: &propertyItems{Type: "string"}},
-				},
-				Required: []string{"projectPath", "targetFile", "instruction"},
-			},
-		},
-		{
-			Name:        "get_task",
-			Description: "Get the current status and output of a task by ID.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"id":           {Type: "string", Description: "Task ID returned by submit_task."},
-					"compact":      {Type: "boolean", Description: "When true, returns a lightweight summary omitting bulky result strings to conserve context tokens."},
-					"truncateLogs": {Type: "integer", Description: "Truncate the logs output to this maximum number of characters."},
-				},
-				Required: []string{"id"},
-			},
-		},
-		{
-			Name:        "get_queue",
-			Description: "List all tasks currently in the queue, optionally filtered by project.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"projectPath": {Type: "string", Description: "Optional absolute path to filter tasks by project."},
-					"compact":     {Type: "boolean", Description: "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."},
-					"limit":       {Type: "integer", Description: "Maximum number of queued tasks to return."},
-				},
-			},
-		},
-		{
-			Name:        "get_all_tasks",
-			Description: "Return every task regardless of status, optionally filtered by project.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"projectPath": {Type: "string", Description: "Optional absolute path to filter tasks by project."},
-					"compact":     {Type: "boolean", Description: "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."},
-					"limit":       {Type: "integer", Description: "Maximum number of tasks to return."},
-				},
-			},
-		},
-		{
-			Name:        "cancel_task",
-			Description: "Cancel a pending task by ID.",
-			InputSchema: inputSchema{
-				Type:       "object",
-				Properties: map[string]property{"id": {Type: "string", Description: "Task ID to cancel."}},
-				Required:   []string{"id"},
-			},
-		},
-		{
-			Name:        "create_draft",
-			Description: "Create a draft idea for a project without entering the execution queue.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"projectPath":  {Type: "string", Description: "Absolute path to the project."},
-					"instruction":  {Type: "string", Description: "What the task should do."},
-					"targetFile":   {Type: "string", Description: "File to write output to (optional)."},
-					"providerName": {Type: "string", Description: "Exact provider name for routing (optional)."},
-					"providerHint": {Type: "string", Description: "Preferred provider when several serve the model (optional)."},
-					"modelId":      {Type: "string", Description: "Model to use (optional)."},
-					"role":         {Type: "string", Description: "Routing tier hint: architect, techlead, coder, tester or linter (optional)."},
-					"priority":     {Type: "integer", Description: "Priority 1=high, 2=medium, 3=low (default 2)."},
-					"tags":         {Type: "array", Description: "Labels (optional).", Items: &propertyItems{Type: "string"}},
-				},
-				Required: []string{"projectPath", "instruction"},
-			},
-		},
-		{
-			Name:        "get_backlog",
-			Description: "List draft and backlog items for a project, ordered by priority.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"projectPath": {Type: "string", Description: "Absolute path to the project."},
-					"compact":     {Type: "boolean", Description: "When true, returns lightweight summaries to conserve context tokens."},
-					"limit":       {Type: "integer", Description: "Maximum number of backlog drafts to return."},
-				},
-				Required: []string{"projectPath"},
-			},
-		},
-		{
-			Name:        "promote_task",
-			Description: "Promote a draft or backlog task to the execution queue.",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"id": {Type: "string", Description: "Task ID to promote."},
-				},
-				Required: []string{"id"},
-			},
-		},
-		{
-			Name:        "update_task",
-			Description: "Update mutable fields on an existing task (instruction, targetFile, priority, provider, providerHint, tags, status).",
-			InputSchema: inputSchema{
-				Type: "object",
-				Properties: map[string]property{
-					"id":           {Type: "string", Description: "Task ID to update."},
-					"instruction":  {Type: "string", Description: "Updated instruction."},
-					"targetFile":   {Type: "string", Description: "Updated target file."},
-					"priority":     {Type: "integer", Description: "Updated priority."},
-					"providerName": {Type: "string", Description: "Updated provider name."},
-					"providerHint": {Type: "string", Description: "Updated provider hint."},
-					"modelId":      {Type: "string", Description: "Updated model ID."},
-					"status":       {Type: "string", Description: "Updated status (DRAFT or BACKLOG)."},
-					"tags":         {Type: "array", Description: "Updated tags.", Items: &propertyItems{Type: "string"}},
-				},
-				Required: []string{"id"},
-			},
-		},
-	}
 }

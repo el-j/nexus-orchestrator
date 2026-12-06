@@ -66,7 +66,7 @@ func buildBinaries(t *testing.T) {
 		if os.Getenv("CGO_LDFLAGS") == "" {
 			env = append(env, "CGO_LDFLAGS=-lm")
 		}
-		for _, name := range []string{"nexus-daemon", "nexus-cli", "nexus-mcp-stdio", "nexus-submit"} {
+		for _, name := range []string{"nexus-daemon", "nexus-cli", "nexus-mcp-stdio", "nexus-submit", "nexus-brain", "nexus-router", "nexus-runner"} {
 			out := filepath.Join(dir, name+exeSuffix())
 			cmd := exec.Command("go", "build", "-o", out, "./cmd/"+name)
 			cmd.Dir = repoRoot(t)
@@ -103,11 +103,16 @@ func freeAddr(t *testing.T) string {
 
 // fakeOllama speaks just enough of the Ollama API for the daemon to treat it as
 // a live provider. chat and generate return whatever the test scripts.
+// scoutSystemPrompt starts the system message of the daemon's repository scout call.
+const scoutSystemPrompt = "You are a fast read-only repository scout."
+
 type fakeOllama struct {
 	*httptest.Server
 	mu       sync.Mutex
 	chatTurn int
 	prompts  []string
+	// chats holds, per chat call, every message as "role: content".
+	chats [][]string
 	// reply answers both endpoints; generate and chat override it per endpoint.
 	reply    func(prompt string) string
 	generate func(prompt string) string
@@ -152,10 +157,21 @@ func newFakeOllama(t *testing.T) *fakeOllama {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		last := ""
+		var all []string
+		for _, m := range req.Messages {
+			all = append(all, m.Role+": "+m.Content)
+		}
 		if n := len(req.Messages); n > 0 {
 			last = req.Messages[n-1].Content
 		}
+		if len(req.Messages) > 0 && strings.HasPrefix(req.Messages[0].Content, scoutSystemPrompt) {
+			// The daemon scouts the repository before an agent starts on a task without pinned files.
+			// That call is not one of the turns a test scripts, so it is answered here and not counted.
+			_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]string{"content": "Scout brief: nothing specific; start from the top-level entries."}, "prompt_eval_count": 1, "eval_count": 1})
+			return
+		}
 		f.mu.Lock()
+		f.chats = append(f.chats, all)
 		f.chatTurn++
 		turn, fn, reply := f.chatTurn, f.chat, f.reply
 		f.mu.Unlock()
@@ -207,7 +223,8 @@ type daemon struct {
 
 type daemonOpts struct {
 	db, home, httpAddr, mcpAddr string
-	pathDir                     string // put first on the daemon's PATH, so programs in it are found before the real ones
+	env                         []string // extra environment of the daemon
+	pathDir                     string   // put first on the daemon's PATH, so programs in it are found before the real ones
 }
 
 func startDaemon(t *testing.T, llm *fakeOllama, o daemonOpts) *daemon {
@@ -235,6 +252,7 @@ func startDaemon(t *testing.T, llm *fakeOllama, o daemonOpts) *daemon {
 		"NEXUS_LMSTUDIO_URL=http://127.0.0.1:1",
 		"NEXUS_SCAN_INTERVAL=1h",
 	)
+	cmd.Env = append(cmd.Env, o.env...)
 	if o.pathDir != "" {
 		cmd.Env = append(cmd.Env, "PATH="+o.pathDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
@@ -308,8 +326,11 @@ func (d *daemon) stop() error {
 }
 
 func (d *daemon) kill() {
-	if d.cmd.ProcessState == nil {
-		_ = d.cmd.Process.Kill()
+	_ = d.cmd.Process.Kill()
+	select {
+	case <-d.exited:
+	case <-time.After(20 * time.Second):
+		d.t.Errorf("daemon did not exit after kill")
 	}
 }
 

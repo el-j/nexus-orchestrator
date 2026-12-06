@@ -13,7 +13,7 @@ import (
 func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []domain.Message, error) {
 	prompt := task.Instruction
 	// A broken policy file is reported when the rules are applied; here it only means no budgets.
-	policy, _, _ := LoadProjectPolicy(task.ProjectPath)
+	policy, _, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	if len(task.ContextFiles) > 0 && o.fileWriter != nil {
 		ctx, err := o.readContext(task, policy.ContextBudget)
 		if err != nil {
@@ -22,10 +22,7 @@ func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []dom
 			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 			}
-			if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-			}
-			o.emit(task.ID, domain.StatusFailed)
+			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 			return "", nil, fmt.Errorf("orchestrator: read context files: %w", err)
 		} else if strings.TrimSpace(ctx) != "" {
 			prompt = ctx + "\n\n" + prompt
@@ -41,10 +38,7 @@ func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []dom
 			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 			}
-			if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-			}
-			o.emit(task.ID, domain.StatusFailed)
+			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 			return "", nil, fmt.Errorf("orchestrator: load session: %w", err)
 		}
 		sessionHistory = trimHistory(sess.Messages, MaxHistoryMessages)

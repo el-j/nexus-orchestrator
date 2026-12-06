@@ -19,7 +19,9 @@ var addedColumns = []addedColumn{
 	{"tasks", "role", "TEXT NOT NULL DEFAULT ''"},
 	{"tasks", "agentic", "INTEGER NOT NULL DEFAULT 0"},
 	{"tasks", "max_agent_turns", "INTEGER NOT NULL DEFAULT 0"},
+	{"tasks", "capture_output", "INTEGER NOT NULL DEFAULT 0"},
 	{"tasks", "wait_until", "INTEGER NOT NULL DEFAULT 0"},
+	{"tasks", "depends_on", "TEXT NOT NULL DEFAULT '[]'"},
 	{"ai_sessions", "delegated_to_nexus", "INTEGER NOT NULL DEFAULT 0"},
 	{"ai_sessions", "delegation_timestamp", "DATETIME"},
 	{"ai_sessions", "agent_capabilities", "TEXT NOT NULL DEFAULT '[]'"},
@@ -31,4 +33,5 @@ var addedColumns = []addedColumn{
 	{"ai_sessions", "last_message", "TEXT NOT NULL DEFAULT ''"},
 	{"ai_sessions", "pid", "INTEGER NOT NULL DEFAULT 0"},
 	{"discovered_agents", "pid", "INTEGER NOT NULL DEFAULT 0"},
+	{"llm_usage", "project_path", "TEXT NOT NULL DEFAULT ''"},
 }

@@ -1,3 +1,11 @@
+---
+id: TASK-331
+title: 'Claude JSONL activity reader'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-331: Claude JSONL activity reader
 
 **Plan:** PLAN-050 · Wave 2

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,9 +18,10 @@ var _ ports.BrainService = (*BrainServiceImpl)(nil)
 
 // BrainServiceImpl implements ports.BrainService.
 type BrainServiceImpl struct {
-	repo     ports.ProjectKnowledgeRepository
-	taskRepo ports.TaskRepository
-	embedder ports.EmbeddingProvider
+	repo       ports.ProjectKnowledgeRepository
+	taskRepo   ports.TaskRepository
+	embedder   ports.EmbeddingProvider
+	workspaces ports.WorkspacePolicy
 }
 
 // NewBrainService returns a BrainServiceImpl using the given repositories.
@@ -56,7 +56,7 @@ var kindPriority = []domain.KnowledgeKind{
 // GetContext assembles a ContextResponse in priority order within the MaxTokens budget (default 400).
 func (b *BrainServiceImpl) GetContext(ctx context.Context, q domain.ContextQuery) (domain.ContextResponse, error) {
 	if q.ModelID != "" || q.ModelTier != "" {
-		return NewContextSynthesizer(b.repo).Synthesize(ctx, q)
+		return (&ContextSynthesizer{repo: b.repo, workspaces: b.workspaces}).Synthesize(ctx, q)
 	}
 	if q.MaxTokens == 0 {
 		q.MaxTokens = 400
@@ -122,7 +122,7 @@ func (b *BrainServiceImpl) GetContext(ctx context.Context, q domain.ContextQuery
 // GetFocusedContext uses BM25 search to assemble context relevant to a specific question.
 func (b *BrainServiceImpl) GetFocusedContext(ctx context.Context, q domain.ContextQuery) (domain.ContextResponse, error) {
 	if q.ModelID != "" || q.ModelTier != "" {
-		return NewContextSynthesizer(b.repo).Synthesize(ctx, q)
+		return (&ContextSynthesizer{repo: b.repo, workspaces: b.workspaces}).Synthesize(ctx, q)
 	}
 	if q.MaxTokens == 0 {
 		q.MaxTokens = 400
@@ -231,45 +231,6 @@ func (b *BrainServiceImpl) GetFileMap(ctx context.Context, projectPath, focusAre
 	return files, nil
 }
 
-// InitProject ingests the project's agent instructions and documentation. With an explicit claudeMDPath only that
-// file is read; with none, the project's CLAUDE.md, AGENTS.md, GEMINI.md, Copilot
-// instructions, README.md, and docs directory are found by themselves.
-func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeMDPath string) (domain.BrainStatus, error) {
-	var paths []string
-	if claudeMDPath != "" {
-		paths = []string{claudeMDPath}
-	} else {
-		for _, group := range instructionFiles {
-			for _, rel := range group {
-				if _, err := os.Stat(filepath.Join(projectPath, rel)); err == nil {
-					paths = append(paths, filepath.Join(projectPath, rel))
-					break
-				}
-			}
-		}
-		for _, readme := range []string{"README.md", "readme.md"} {
-			if _, err := os.Stat(filepath.Join(projectPath, readme)); err == nil {
-				paths = append(paths, filepath.Join(projectPath, readme))
-				break
-			}
-		}
-		paths = append(paths, findDocFiles(projectPath)...)
-	}
-	for _, path := range paths {
-		if _, err := b.IngestFromFile(ctx, projectPath, path); err != nil {
-			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
-		}
-	}
-	// A project that is introduced to the orchestrator also gets its rule file, once.
-	// Failing to write it (read-only checkout, a file named .nexus) must not fail the init.
-	if created, err := EnsureProjectPolicy(projectPath); err != nil {
-		log.Printf("brain_service: init project %s: policy: %v", projectPath, err)
-	} else if created {
-		log.Printf("brain_service: init project %s: wrote default %s", projectPath, PolicyFile)
-	}
-	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
-}
-
 // GetStatus returns the current brain status for a project.
 func (b *BrainServiceImpl) GetStatus(ctx context.Context, projectPath string) (domain.BrainStatus, error) {
 	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
@@ -308,22 +269,51 @@ func (b *BrainServiceImpl) buildOnboarding(ctx context.Context, projectPath stri
 		maxTokens = 800
 	}
 	clean := filepath.Clean(projectPath)
+	var policy domain.ProjectPolicy
+	var hasPolicy bool
+	var policyErr error
+	var projectRoot *os.Root
+	if b.workspaces != nil {
+		var err error
+		projectRoot, err = openPolicyProject(b.workspaces, clean)
+		if err != nil {
+			return "", fmt.Errorf("brain_service: onboarding policy: %w", err)
+		}
+		defer func() { _ = projectRoot.Close() }()
+		policy, hasPolicy, policyErr = loadProjectPolicyRoot(projectRoot)
+		paths := []string{".claude"}
+		if hasPolicy && policy.PlanFiles != nil {
+			paths = append(paths, normalizePlanFolders(policy.PlanFiles.Plans)...)
+			paths = append(paths, normalizePlanFolders(policy.PlanFiles.Tasks)...)
+		}
+		for _, path := range paths {
+			if err := b.workspaces.ValidateChild(clean, filepath.FromSlash(path)); err != nil {
+				return "", fmt.Errorf("brain_service: onboarding path: %w", err)
+			}
+		}
+	} else {
+		policy, hasPolicy, policyErr = LoadProjectPolicy(clean)
+	}
 
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# Project Onboarding: %s\n\n", filepath.Base(clean))
 	fmt.Fprintf(&sb, "**Path:** `%s`\n", clean)
-	stackParts := detectStack(clean)
+	var stackParts []string
+	if projectRoot != nil {
+		stackParts = detectStackRoot(projectRoot)
+	} else {
+		stackParts = detectStack(clean)
+	}
 	stackStr := "Generic"
 	if len(stackParts) > 0 {
 		stackStr = strings.Join(stackParts, ", ")
 	}
 	fmt.Fprintf(&sb, "**Stack:** %s\n\n", stackStr)
 
-	b.writeDevelopmentState(&sb, ctx, clean, withRules)
+	b.writeDevelopmentState(&sb, ctx, clean, withRules, policy, hasPolicy && policyErr == nil, projectRoot)
 
 	// Project rules go before everything that can be truncated: a fresh session
 	// must learn them even on a tight budget.
-	policy, hasPolicy, policyErr := LoadProjectPolicy(clean)
 	switch {
 	case policyErr != nil:
 		fmt.Fprintf(&sb, "## Workflow rules\n- The project's policy file is invalid and no rules are applied until it is fixed: %v\n\n", policyErr)
@@ -354,10 +344,20 @@ var stackMarkers = []struct {
 
 // detectStack names the languages of the project from the files in its root.
 func detectStack(root string) []string {
+	return detectStackWithStat(func(name string) (os.FileInfo, error) { return os.Stat(filepath.Join(root, name)) })
+}
+
+// detectStackRoot detects project markers using a confined root.
+func detectStackRoot(root *os.Root) []string {
+	return detectStackWithStat(root.Stat)
+}
+
+// detectStackWithStat names languages using the supplied filesystem operation.
+func detectStackWithStat(stat func(string) (os.FileInfo, error)) []string {
 	var parts []string
 	for _, m := range stackMarkers {
 		for _, f := range m.files {
-			if _, err := os.Stat(filepath.Join(root, f)); err == nil {
+			if _, err := stat(f); err == nil {
 				parts = append(parts, m.label)
 				break
 			}
@@ -367,10 +367,17 @@ func detectStack(root string) []string {
 }
 
 // writeDevelopmentState writes the active plan, the plan files found and, with the rules, the task counts.
-func (b *BrainServiceImpl) writeDevelopmentState(sb *strings.Builder, ctx context.Context, clean string, withRules bool) {
+func (b *BrainServiceImpl) writeDevelopmentState(sb *strings.Builder, ctx context.Context, clean string, withRules bool, pol domain.ProjectPolicy, hasPolicy bool, root *os.Root) {
 	sb.WriteString("## Active Development State\n")
 	activePlan := "None"
-	if data, err := os.ReadFile(filepath.Join(clean, ".claude", "orchestrator.json")); err == nil {
+	var data []byte
+	var err error
+	if root != nil {
+		data, err = root.ReadFile(filepath.Join(".claude", "orchestrator.json"))
+	} else {
+		data, err = os.ReadFile(filepath.Join(clean, ".claude", "orchestrator.json"))
+	}
+	if err == nil {
 		var orchConfig struct {
 			ActivePlanID string `json:"activePlanId"`
 		}
@@ -380,10 +387,10 @@ func (b *BrainServiceImpl) writeDevelopmentState(sb *strings.Builder, ctx contex
 	}
 	// Agents that do not keep orchestrator.json up to date still leave plan and task files.
 	var planCfg *domain.PlanFilesPolicy
-	if pol, ok, _ := LoadProjectPolicy(clean); ok {
+	if hasPolicy {
 		planCfg = pol.PlanFiles
 	}
-	scan := ScanPlanFiles(clean, planCfg)
+	scan := scanPlanFiles(clean, planCfg, root)
 	planFiles, taskFiles := scan.flat()
 	if activePlan == "None" {
 		if p, ok := activePlanFromFiles(planFiles); ok {

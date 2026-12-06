@@ -65,11 +65,19 @@ type UsageRepository interface {
 	// Summarize adds the calls made at or after since up per provider, model and role,
 	// largest consumers (input plus output tokens) first.
 	Summarize(ctx context.Context, since time.Time) ([]domain.UsageSummary, error)
+	// SummarizeForProject adds the calls made at or after since for a specific project.
+	SummarizeForProject(ctx context.Context, since time.Time, projectPath string) ([]domain.UsageSummary, error)
 }
 
 // UsageQuerier is what the inbound adapters need to read the ledger.
 type UsageQuerier interface {
 	GetUsage(ctx context.Context, since time.Time) ([]domain.UsageSummary, error)
+	GetUsageForProject(ctx context.Context, since time.Time, projectPath string) ([]domain.UsageSummary, error)
+}
+
+// UsageRecorder is what the inbound adapters need to write model call records to the ledger.
+type UsageRecorder interface {
+	RecordUsage(ctx context.Context, r domain.UsageRecord) error
 }
 
 // RoutingPreviewer is what the inbound adapters need to show how routing would order the providers for a
@@ -85,6 +93,18 @@ type PolicyManager interface {
 	GetProjectPolicy(ctx context.Context, projectPath string) (domain.ProjectPolicy, bool, error)
 	// SetProjectPolicy validates and writes the project's policy.
 	SetProjectPolicy(ctx context.Context, projectPath string, p domain.ProjectPolicy) error
+}
+
+// AutoModeManager drives Project Auto-Mode: autonomous end-to-end Brain -> Plan -> Execute -> Verify -> Learn loops.
+type AutoModeManager interface {
+	// StartAutoMode starts an autonomous loop for req.ProjectPath and returns its initial run snapshot.
+	StartAutoMode(ctx context.Context, req domain.AutoModeRequest) (domain.AutoModeRun, error)
+	// GetAutoModeRun returns the current snapshot of the auto-mode run with id.
+	GetAutoModeRun(id string) (domain.AutoModeRun, error)
+	// ListAutoModeRuns returns all runs (newest first), optionally filtered to projectPath when non-empty.
+	ListAutoModeRuns(projectPath string) []domain.AutoModeRun
+	// StopAutoMode cancels an active auto-mode run and its pending tasks.
+	StopAutoMode(id string) error
 }
 
 // TaskRepository is the port for persisting and querying Tasks.
@@ -111,10 +131,62 @@ type TaskRepository interface {
 	GetStaleProcessing(ctx context.Context, threshold time.Duration) ([]domain.Task, error)
 }
 
+// TaskOutputRepository persists and retrieves opt-in, immutable single-shot
+// task output snapshots. CompleteWithOutput must commit the snapshot and the
+// task's COMPLETED status atomically.
+type TaskOutputRepository interface {
+	CompleteWithOutput(ctx context.Context, output domain.TaskOutput) error
+	GetTaskOutput(ctx context.Context, taskID string) (domain.TaskOutput, error)
+}
+
+// TaskOutputReader is an optional inbound capability for explicit output
+// retrieval. It is separate from Orchestrator to keep existing client adapters
+// and test doubles source-compatible.
+type TaskOutputReader interface {
+	GetTaskOutput(taskID string) (domain.TaskOutput, error)
+}
+
+// IdempotencyRecord is the durable result associated with one daemon-wide
+// client key. ResultJSON is operation-specific (currently used for promotion).
+type IdempotencyRecord struct {
+	Operation     string
+	RequestSHA256 string
+	TaskID        string
+	ResultJSON    string
+}
+
+// IdempotencyRepository provides atomic task/key persistence. Implementations
+// must treat an expired key as absent and commit the task mutation and record
+// together.
+type IdempotencyRepository interface {
+	FindIdempotency(ctx context.Context, key string) (IdempotencyRecord, error)
+	SaveTaskWithIdempotency(ctx context.Context, task domain.Task, operation, key, requestSHA256 string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	PromoteWithIdempotency(ctx context.Context, taskID, expectedStatus, key, requestSHA256, resultJSON string, expiresAt time.Time) (IdempotencyRecord, bool, error)
+	GetTaskByIdempotencyKey(ctx context.Context, key string) (domain.Task, error)
+	CleanupExpiredIdempotency(ctx context.Context, now time.Time) error
+}
+
+// IdempotentTaskOperations is an optional inbound capability for clients that
+// supply a key. It keeps existing Orchestrator implementations source-compatible.
+type IdempotentTaskOperations interface {
+	SubmitTaskWithIdempotency(task domain.Task, key string) (taskID string, replayed bool, err error)
+	PromoteTaskWithIdempotency(id, key string) (result PromoteResult, replayed bool, err error)
+	GetTaskByIdempotencyKey(key string) (domain.Task, error)
+}
+
 // FileWriter is the port for reading context from disk and writing generated code back.
 type FileWriter interface {
 	WriteCodeToFile(projectPath, targetFile, code string) error
 	ReadContextFiles(projectPath string, files []string) (string, error)
+}
+
+// ProjectExplorer is the optional FileWriter capability of browsing directories and searching files
+// inside a project root. Implementations must keep all paths within projectPath.
+type ProjectExplorer interface {
+	// ListDir returns entry names (directories suffixed with "/") inside relDir under projectPath.
+	ListDir(projectPath, relDir string) ([]string, error)
+	// SearchFiles returns matching file paths or "path:line: text" hits for query under projectPath.
+	SearchFiles(projectPath, query string) ([]string, error)
 }
 
 // CommandRunner is the port for executing verification commands within a project directory.
@@ -283,6 +355,7 @@ const (
 	EventTaskDraft   EventType = "task.draft"
 	EventTaskBacklog EventType = "task.backlog"
 	EventTaskUpdated EventType = "task.updated"
+	EventTaskStatus  EventType = "task.status"
 	// EventTaskChunk carries a piece of the model's reply while it is being generated.
 	EventTaskChunk EventType = "task.chunk"
 	// EventTaskRestart tells subscribers to discard the text received so far: a new attempt
@@ -292,6 +365,7 @@ const (
 
 // TaskEvent is emitted by OrchestratorService on task lifecycle changes.
 type TaskEvent struct {
+	ID     int64             `json:"id,omitempty"`
 	Type   EventType         `json:"type"`
 	TaskID string            `json:"taskId"`
 	Status domain.TaskStatus `json:"status"`
@@ -299,6 +373,22 @@ type TaskEvent struct {
 	Text string `json:"text,omitempty"`
 	// Seq numbers the chunks of one attempt from 1, so a subscriber that was too slow can see a gap.
 	Seq int `json:"seq,omitempty"`
+}
+
+// TaskEventReplay is an ordered page of durable status events and the retained
+// range metadata needed to tell a client whether its cursor has a gap.
+type TaskEventReplay struct {
+	Events   []TaskEvent
+	OldestID int64
+	LatestID int64
+	Gap      bool
+}
+
+// TaskEventReplaySource reads the durable status-event log. Chunk/restart
+// events are intentionally not part of this source.
+type TaskEventReplaySource interface {
+	ReplayTaskEvents(ctx context.Context, since int64) (TaskEventReplay, error)
+	LatestTaskEventID(ctx context.Context) (int64, error)
 }
 
 // EventBroadcaster is the optional outbound port for publishing task lifecycle events.

@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
+	"nexus-orchestrator/internal/adapters/outbound/httperr"
 	"nexus-orchestrator/internal/adapters/outbound/usagebox"
 	"nexus-orchestrator/internal/core/domain"
 )
@@ -27,11 +29,12 @@ type Adapter struct {
 	httpClient   *http.Client
 	usagebox.Box // the usage of the last call, for ports.UsageReporter
 
-	infoMu       sync.Mutex
-	contextLimit int       // last read value; 0 = unknown
-	activeModel  string    // last read active model ID
-	infoAt       time.Time // when the model info was last read successfully
-	infoTried    time.Time // when the last attempt (successful or not) started
+	infoMu         sync.Mutex
+	contextLimit   int       // last read value; 0 = unknown
+	activeModel    string    // last read active model ID
+	availableModel string    // first available LLM for just-in-time loading
+	infoAt         time.Time // when the model info was last read successfully
+	infoTried      time.Time // when the last attempt (successful or not) started
 }
 
 // Package-level so tests can shorten them; production code never reassigns them.
@@ -46,6 +49,10 @@ var (
 // NewLMStudioAdapter creates an Adapter pointing at the given LM Studio base URL
 // (e.g. "http://127.0.0.1:1234/v1").
 func NewLMStudioAdapter(baseURL string) *Adapter {
+	baseURL = strings.TrimRight(baseURL, "/")
+	if parsed, err := url.Parse(baseURL); err == nil && parsed.Host != "" && parsed.Path == "" && parsed.RawQuery == "" && parsed.Fragment == "" {
+		baseURL += "/v1"
+	}
 	return &Adapter{
 		baseURL:    baseURL,
 		nativeBase: strings.TrimSuffix(baseURL, "/v1"),
@@ -86,73 +93,45 @@ func (a *Adapter) BaseURL() string { return a.baseURL }
 // them from LM Studio at most once per infoTTL (and, while LM Studio cannot be
 // reached, retrying at most once per infoRetry). Both are zero values when
 // unknown; a failed refresh keeps the last known values.
-func (a *Adapter) modelInfo(ctx context.Context) (model string, contextLimit int) {
+func (a *Adapter) modelInfo(ctx context.Context) (model string, contextLimit int, available string) {
 	a.infoMu.Lock()
 	defer a.infoMu.Unlock()
 	now := time.Now()
-	fresh := a.activeModel != "" && now.Sub(a.infoAt) < infoTTL
+	fresh := !a.infoAt.IsZero() && now.Sub(a.infoAt) < infoTTL
 	if !fresh && now.Sub(a.infoTried) >= infoRetry {
 		a.infoTried = now
-		if m, limit, ok := a.fetchModelInfo(ctx); ok {
-			a.activeModel, a.contextLimit, a.infoAt = m, limit, now
+		if info, ok := a.fetchModelInfo(ctx); ok {
+			a.activeModel, a.contextLimit, a.availableModel, a.infoAt = info.active, info.contextLimit, info.available, now
 		}
 	}
-	return a.activeModel, a.contextLimit
-}
-
-// fetchModelInfo queries the native /api/v0/model endpoint for the loaded model
-// and its context length. It falls back to the first ID of the OpenAI-compatible
-// /models list when the native endpoint is unavailable. ok is false when no
-// model identifier could be determined.
-func (a *Adapter) fetchModelInfo(ctx context.Context) (model string, contextLimit int, ok bool) {
-	resp, err := a.do(ctx, http.MethodGet, a.nativeBase+"/api/v0/model", nil)
-	if err == nil {
-		defer resp.Body.Close()
-		var result struct {
-			Identifier    string `json:"identifier"`
-			ContextLength int    `json:"contextLength"`
-		}
-		if resp.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(&result) == nil {
-			if result.ContextLength > 0 {
-				contextLimit = result.ContextLength
-			}
-			if result.Identifier != "" {
-				return result.Identifier, contextLimit, true
-			}
-		}
-	}
-	models, err2 := a.GetAvailableModels(ctx)
-	if err2 == nil && len(models) > 0 {
-		return models[0], contextLimit, true
-	}
-	return "", 0, false
+	return a.activeModel, a.contextLimit, a.availableModel
 }
 
 // ActiveModel returns the identifier of the model currently loaded in LM Studio.
-// It queries the native /api/v0/model endpoint; falls back to the first ID from
-// the OpenAI-compat /models list if the native endpoint is not available.
-// Returns empty string when LM Studio is not reachable.
+// It returns empty when no loaded model can be determined.
 func (a *Adapter) ActiveModel() string {
 	ctx, cancel := context.WithTimeout(context.Background(), infoTimeout)
 	defer cancel()
-	m, _ := a.modelInfo(ctx)
+	m, _, _ := a.modelInfo(ctx)
 	return m
 }
 
-// activeModelOrDefault returns the currently active model ID, or "local-model" as
-// the safe LM Studio default when the model ID cannot be determined.
+// activeModelOrDefault picks a loaded or available model for just-in-time loading.
 func (a *Adapter) activeModelOrDefault(ctx context.Context) string {
-	if m, _ := a.modelInfo(ctx); m != "" {
+	m, _, available := a.modelInfo(ctx)
+	if m != "" {
 		return m
+	}
+	if available != "" {
+		return available
 	}
 	return "local-model"
 }
 
 // ContextLimit returns the context-window size of the currently loaded model.
-// It queries the native LM Studio /api/v0/model endpoint which includes
-// contextLength; falls back to 0 when unavailable.
+// It returns 0 when the loaded instance's context is unavailable.
 func (a *Adapter) ContextLimit(ctx context.Context) int {
-	_, limit := a.modelInfo(ctx)
+	_, limit, _ := a.modelInfo(ctx)
 	return limit
 }
 
@@ -166,7 +145,7 @@ func (a *Adapter) Ping(ctx context.Context) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-// GetAvailableModels returns the list of model IDs loaded in LM Studio.
+// GetAvailableModels returns the model IDs visible to LM Studio's server.
 func (a *Adapter) GetAvailableModels(ctx context.Context) ([]string, error) {
 	resp, err := a.do(ctx, http.MethodGet, a.baseURL+"/models", nil)
 	if err != nil {
@@ -185,6 +164,9 @@ func (a *Adapter) GetAvailableModels(ctx context.Context) ([]string, error) {
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(&result); err != nil {
 		return nil, fmt.Errorf("lmstudio: decode models: %w", err)
+	}
+	if result.Data == nil {
+		return nil, fmt.Errorf("lmstudio: decode models: missing data array")
 	}
 
 	ids := make([]string, 0, len(result.Data))
@@ -235,7 +217,7 @@ func (a *Adapter) GenerateCode(ctx context.Context, prompt string) (string, erro
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("lmstudio: generate: unexpected status %d", resp.StatusCode)
+		return "", fmt.Errorf("lmstudio: generate: unexpected status %d%s", resp.StatusCode, httperr.Detail(resp.Body))
 	}
 
 	var result struct {
@@ -283,7 +265,7 @@ func (a *Adapter) Chat(ctx context.Context, messages []domain.Message) (string, 
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("lmstudio: chat: unexpected status %d", resp.StatusCode)
+		return "", fmt.Errorf("lmstudio: chat: unexpected status %d%s", resp.StatusCode, httperr.Detail(resp.Body))
 	}
 
 	return a.decodeChat(resp.Body)

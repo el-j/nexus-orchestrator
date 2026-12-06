@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"nexus-orchestrator/internal/adapters/outbound/lmstudioapi"
 	"nexus-orchestrator/internal/core/domain"
 )
 
@@ -75,7 +76,7 @@ func (r *NetworkProbeReader) ReadActivities(ctx context.Context, since time.Time
 
 	go func() {
 		defer wg.Done()
-		slots[0].acts = r.probeOpenAIModels(ctx, r.lmStudioURL, "lm-studio")
+		slots[0].acts = r.probeLMStudio(ctx)
 	}()
 	go func() {
 		defer wg.Done()
@@ -145,15 +146,40 @@ func (r *NetworkProbeReader) probeOpenAIModels(ctx context.Context, baseURL, pro
 		return nil
 	}
 
-	now := time.Now()
-	activities := make([]domain.AIActivity, 0, len(parsed.Data))
+	var ids []string
 	for _, m := range parsed.Data {
+		ids = append(ids, m.ID)
+	}
+	return modelActivities(ids, providerName, baseURL)
+}
+
+// probeLMStudio reports only native LLM instances known to be loaded.
+func (r *NetworkProbeReader) probeLMStudio(ctx context.Context) []domain.AIActivity {
+	base := strings.TrimSuffix(strings.TrimRight(r.lmStudioURL, "/"), "/v1")
+	models, err := lmstudioapi.ListModels(ctx, r.httpClient, base)
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, model := range models {
+		for _, instance := range model.Instances {
+			ids = append(ids, instance.ID)
+		}
+	}
+	return modelActivities(ids, "lm-studio", r.lmStudioURL)
+}
+
+// modelActivities builds the activity records for a provider's models.
+func modelActivities(ids []string, providerName, baseURL string) []domain.AIActivity {
+	now := time.Now()
+	activities := make([]domain.AIActivity, 0, len(ids))
+	for _, id := range ids {
 		activities = append(activities, domain.AIActivity{
-			ID:           fmt.Sprintf("network-probe-%s-%s", normalizeID(providerName), normalizeID(m.ID)),
+			ID:           fmt.Sprintf("network-probe-%s-%s", normalizeID(providerName), normalizeID(id)),
 			AgentName:    providerName,
 			ActivityType: domain.ActivityTypeGeneration,
-			Summary:      fmt.Sprintf("Model %s loaded", m.ID),
-			Model:        m.ID,
+			Summary:      fmt.Sprintf("Model %s loaded", id),
+			Model:        id,
 			Timestamp:    now,
 			Metadata:     map[string]string{"provider": providerName, "url": baseURL},
 		})

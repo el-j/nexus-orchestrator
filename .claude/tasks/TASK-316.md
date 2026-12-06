@@ -1,3 +1,11 @@
+---
+id: TASK-316
+title: 'sys_scanner ScanPlanFiles — detect 8+ plan file patterns'
+role: 'backend'
+planId: PLAN-048
+status: done
+---
+
 # TASK-316: sys_scanner ScanPlanFiles — detect 8+ plan file patterns
 
 **Plan:** PLAN-048

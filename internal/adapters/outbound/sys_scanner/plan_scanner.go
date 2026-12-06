@@ -18,6 +18,9 @@ var absPath = filepath.Abs
 
 // ScanPlanFiles scans rootPaths and their well-known subdirectories for plan/task/orchestration files.
 func (s *Scanner) ScanPlanFiles(_ context.Context, rootPaths []string) ([]domain.DiscoveredPlanFile, error) {
+	if s.workspaces != nil {
+		return s.scanConfinedPlanFiles(rootPaths)
+	}
 	home := userHome()
 	seen := map[string]bool{}
 	var results []domain.DiscoveredPlanFile
@@ -176,6 +179,11 @@ func appendBySuffix(results []domain.DiscoveredPlanFile, dir, suffix string, kin
 
 // classifyFile returns the Kind and Format for a given file, or empty strings if not recognised.
 func classifyFile(fullPath, dir, name string) (domain.PlanFileKind, string) {
+	return classifyFileWith(fullPath, dir, name, containsCrewAI, looksLikePlanMarkdown)
+}
+
+// classifyFileWith classifies a file using the supplied content checks.
+func classifyFileWith(fullPath, dir, name string, crewAI, planMarkdown func(string) bool) (domain.PlanFileKind, string) {
 	dirBase := filepath.Base(dir)
 	parentBase := filepath.Base(filepath.Dir(dir))
 
@@ -225,14 +233,14 @@ func classifyFile(fullPath, dir, name string) (domain.PlanFileKind, string) {
 		return domain.PlanFileKindMCPConfig, "json"
 	// CrewAI python files
 	case "crew.py", "agents.py":
-		if containsCrewAI(fullPath) {
+		if crewAI(fullPath) {
 			return domain.PlanFileKindCrewAI, "py"
 		}
 	}
 	if strings.HasSuffix(name, ".instructions.md") || strings.HasSuffix(name, ".prompt.md") {
 		return domain.PlanFileKindMarkdown, "md"
 	}
-	if strings.HasSuffix(name, ".md") && looksLikePlanMarkdown(fullPath) {
+	if strings.HasSuffix(name, ".md") && planMarkdown(fullPath) {
 		return domain.PlanFileKindMarkdown, "md"
 	}
 	return "", ""

@@ -13,12 +13,29 @@ import (
 
 // ContextSynthesizer dynamically formats and sizes knowledge context for specific model tiers and token budgets.
 type ContextSynthesizer struct {
-	repo ports.ProjectKnowledgeRepository
+	repo       ports.ProjectKnowledgeRepository
+	workspaces ports.WorkspacePolicy
 }
 
 // NewContextSynthesizer creates a new ContextSynthesizer backed by the given repository.
 func NewContextSynthesizer(repo ports.ProjectKnowledgeRepository) *ContextSynthesizer {
 	return &ContextSynthesizer{repo: repo}
+}
+
+// currentFrontierFamilies are the families of today's large cloud models that the older keyword list
+// does not know; the names are matched as substrings of the lower-case model id.
+var currentFrontierFamilies = []string{"fable", "gpt-5", "gpt-6", "codex", "grok", "kimi-k", "gemini-3", "gemini-4"}
+
+// isLightweightModel reports whether a lower-case model id names a small, fast model (haiku, flash, mini,
+// nano, lite or a "low" effort variant): good for routine work, not the first choice for real work.
+func isLightweightModel(lower string) bool {
+	for _, tok := range strings.FieldsFunc(lower, func(r rune) bool { return r == '-' || r == '.' || r == '/' || r == ':' || r == '_' }) {
+		switch tok {
+		case "haiku", "flash", "mini", "nano", "lite", "low":
+			return true
+		}
+	}
+	return false
 }
 
 // ResolveModelTier determines the model capability/cost tier from a model identifier or requested tier.
@@ -36,6 +53,15 @@ func ResolveModelTier(modelID string, requestedTier domain.ModelTier) domain.Mod
 		"gemini-1.5-pro", "gemini-2.0-flash-thinking", "claude-3-7", "claude-3-5", "claude-3-opus",
 	}
 	for _, kw := range frontierKeywords {
+		if strings.Contains(lower, kw) {
+			return domain.ModelTierFrontier
+		}
+	}
+
+	if isLightweightModel(lower) {
+		return domain.ModelTierStandard
+	}
+	for _, kw := range currentFrontierFamilies {
 		if strings.Contains(lower, kw) {
 			return domain.ModelTierFrontier
 		}
@@ -60,6 +86,11 @@ func ResolveModelTier(modelID string, requestedTier domain.ModelTier) domain.Mod
 
 // CalculateTokenBudget computes the dynamic context budget based on model tier, context window, and project policy.
 func CalculateTokenBudget(modelID string, requestedBudget int, projectPath string) int {
+	return calculateTokenBudget(modelID, requestedBudget, projectPath, nil)
+}
+
+// calculateTokenBudget optionally reads the policy through a confined workspace.
+func calculateTokenBudget(modelID string, requestedBudget int, projectPath string, workspaces ports.WorkspacePolicy) int {
 	tier := ResolveModelTier(modelID, "")
 	budget := requestedBudget
 	if budget <= 0 {
@@ -84,7 +115,7 @@ func CalculateTokenBudget(modelID string, requestedBudget int, projectPath strin
 	}
 
 	if projectPath != "" {
-		policy, _, _ := LoadProjectPolicy(projectPath)
+		policy, _, _ := loadWorkspacePolicy(workspaces, projectPath)
 		if policy.ContextBudget > 0 && budget > policy.ContextBudget {
 			budget = policy.ContextBudget
 		}
@@ -204,7 +235,7 @@ func SynthesizeSections(sections []domain.ContextSection, tier domain.ModelTier,
 // Synthesize assembles a tailored ContextResponse according to the query's model tier and budget.
 func (s *ContextSynthesizer) Synthesize(ctx context.Context, q domain.ContextQuery) (domain.ContextResponse, error) {
 	tier := ResolveModelTier(q.ModelID, q.ModelTier)
-	budget := CalculateTokenBudget(q.ModelID, q.MaxTokens, q.ProjectPath)
+	budget := calculateTokenBudget(q.ModelID, q.MaxTokens, q.ProjectPath, s.workspaces)
 
 	cleanPath := q.ProjectPath
 	if cleanPath != "" && cleanPath != "*" && cleanPath != "all" {

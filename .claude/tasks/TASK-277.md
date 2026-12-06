@@ -1,3 +1,10 @@
+---
+id: TASK-277
+title: 'Ports: `AgentScanner` interface + Orchestrator extensions'
+planId: PLAN-044
+status: done
+---
+
 # TASK-277 — Ports: `AgentScanner` interface + Orchestrator extensions
 
 **Plan:** PLAN-044  

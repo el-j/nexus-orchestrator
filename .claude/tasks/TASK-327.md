@@ -1,3 +1,10 @@
+---
+id: TASK-327
+title: 'Validate `make dev` full-stack startup'
+planId: PLAN-049
+status: done
+---
+
 # TASK-327: Validate `make dev` full-stack startup
 
 **Plan:** PLAN-049

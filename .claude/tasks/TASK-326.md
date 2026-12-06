@@ -1,3 +1,10 @@
+---
+id: TASK-326
+title: 'Validate `make nice` runs clean'
+planId: PLAN-049
+status: done
+---
+
 # TASK-326: Validate `make nice` runs clean
 
 **Plan:** PLAN-049

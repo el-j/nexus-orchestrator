@@ -1,3 +1,10 @@
+---
+id: TASK-373
+title: 'Fix CancelTask — allow NO_PROVIDER → CANCELLED transition'
+planId: PLAN-055
+status: done
+---
+
 # TASK-373: Fix CancelTask — allow NO_PROVIDER → CANCELLED transition
 
 **Plan:** PLAN-055 | **Wave:** 1 | **Status:** done | **Role:** backend

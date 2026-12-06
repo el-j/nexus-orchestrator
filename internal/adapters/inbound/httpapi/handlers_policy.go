@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -29,6 +30,10 @@ func (s *Server) handleGetPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	pol, found, err := pm.GetProjectPolicy(r.Context(), project)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -56,6 +61,10 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := pm.SetProjectPolicy(r.Context(), project, pol); err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}

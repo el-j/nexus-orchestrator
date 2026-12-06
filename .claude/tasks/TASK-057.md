@@ -1,3 +1,11 @@
+---
+id: TASK-057
+title: 'Wails binding: expose provider management + model picker to frontend'
+role: 'devops'
+planId: PLAN-006
+status: done
+---
+
 # TASK-057 — Wails binding: expose provider management + model picker to frontend
 
 **Plan:** PLAN-006  

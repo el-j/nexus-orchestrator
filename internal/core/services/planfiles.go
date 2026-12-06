@@ -2,7 +2,6 @@ package services
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -210,6 +209,11 @@ func normalizePlanFolders(dirs []string) []string {
 // front matter, else to the plan whose name its folder carries (tasks/PLAN-2/TASK-5.md), else to
 // the first plan its text mentions, else to a plan whose text mentions the task.
 func ScanPlanFiles(project string, cfg *domain.PlanFilesPolicy) PlanScan {
+	return scanPlanFiles(project, cfg, nil)
+}
+
+// scanPlanFiles optionally reads and walks through a confined project handle.
+func scanPlanFiles(project string, cfg *domain.PlanFilesPolicy, root *os.Root) PlanScan {
 	var plansDirs, tasksDirs []string
 	discover := true
 	if cfg != nil {
@@ -228,11 +232,17 @@ func ScanPlanFiles(project string, cfg *domain.PlanFilesPolicy) PlanScan {
 			return
 		}
 		seen[rel] = true
-		abs := filepath.Join(project, filepath.FromSlash(rel))
-		if info, err := os.Stat(abs); err != nil || info.Size() > maxPlanFileBytes {
-			return
+		var b []byte
+		var err error
+		if root != nil {
+			b, err = readRootPlanFile(root, rel)
+		} else {
+			abs := filepath.Join(project, filepath.FromSlash(rel))
+			if info, statErr := os.Stat(abs); statErr != nil || info.Size() > maxPlanFileBytes {
+				return
+			}
+			b, err = os.ReadFile(abs)
 		}
-		b, err := os.ReadFile(abs)
 		if err != nil {
 			return
 		}
@@ -248,7 +258,13 @@ func ScanPlanFiles(project string, cfg *domain.PlanFilesPolicy) PlanScan {
 		}
 	}
 	addFolder := func(dir, kind string) {
-		for _, rel := range markdownUnder(project, dir, maxPlanFolderDepth) {
+		var files []string
+		if root != nil {
+			files = markdownUnderRoot(root, dir, maxPlanFolderDepth)
+		} else {
+			files = markdownUnder(project, dir, maxPlanFolderDepth)
+		}
+		for _, rel := range files {
 			add(rel, kind)
 		}
 	}
@@ -265,69 +281,17 @@ func ScanPlanFiles(project string, cfg *domain.PlanFilesPolicy) PlanScan {
 		}
 	}
 	if discover {
-		for _, rel := range discoverMarkdown(project) {
+		var files []string
+		if root != nil {
+			files = discoverMarkdownRoot(root)
+		} else {
+			files = discoverMarkdown(project)
+		}
+		for _, rel := range files {
 			add(rel, "")
 		}
 	}
 	return linkPlanFiles(plans, tasks)
-}
-
-// markdownUnder lists the markdown files below dir (project-relative) down to depth levels.
-func markdownUnder(project, dir string, depth int) []string {
-	var out []string
-	root := filepath.Join(project, filepath.FromSlash(dir))
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		if d.IsDir() {
-			if rel != "." && strings.Count(filepath.ToSlash(rel), "/") >= depth {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if strings.EqualFold(filepath.Ext(d.Name()), ".md") {
-			out = append(out, path.Join(dir, filepath.ToSlash(rel)))
-		}
-		return nil
-	})
-	sort.Strings(out)
-	return out
-}
-
-// discoverMarkdown walks the project for markdown files that might be plans or tasks.
-func discoverMarkdown(project string) []string {
-	var out []string
-	visited := 0
-	_ = filepath.WalkDir(project, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if visited++; visited > maxPlanWalkEntries {
-			return filepath.SkipAll
-		}
-		rel, _ := filepath.Rel(project, p)
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			name := d.Name()
-			if rel == "." {
-				return nil
-			}
-			hidden := strings.HasPrefix(name, ".") && name != ".claude" && name != ".nexus" && name != ".github"
-			if hidden || planSkipDirs[name] || strings.Count(rel, "/") >= maxPlanWalkDepth {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		low := strings.ToLower(d.Name())
-		if strings.HasSuffix(low, ".md") && low != "readme.md" && low != "index.md" && low != "changelog.md" {
-			out = append(out, rel)
-		}
-		return nil
-	})
-	sort.Strings(out)
-	return out
 }
 
 // planOrder is the number at the end of a plan id, for sorting plans in numeric order.

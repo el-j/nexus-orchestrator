@@ -1,3 +1,10 @@
+---
+id: TASK-279
+title: 'SQLite: additive migrations for PLAN-044'
+planId: PLAN-044
+status: done
+---
+
 # TASK-279 — SQLite: additive migrations for PLAN-044
 
 **Plan:** PLAN-044  

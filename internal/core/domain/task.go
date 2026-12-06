@@ -7,10 +7,36 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ErrNotFound is returned when a task cannot be found by its ID.
 var ErrNotFound = errors.New("task not found")
+
+// ErrIdempotencyConflict means a client reused a live idempotency key for a
+// different operation or canonical request.
+var ErrIdempotencyConflict = errors.New("idempotency key was already used for a different request")
+
+// ErrIdempotencyUnsupported means the configured task repository cannot
+// persist idempotency records.
+var ErrIdempotencyUnsupported = errors.New("task idempotency is not supported by this repository")
+
+// ErrInvalidIdempotencyKey means a supplied key is outside the documented format.
+var ErrInvalidIdempotencyKey = errors.New("idempotency key must be 1-128 ASCII letters, digits, '.', '_', '~' or '-'")
+
+// MaxIdempotencyKeyLength is the maximum UTF-8 byte length of a client key.
+const MaxIdempotencyKeyLength = 128
+
+var idempotencyKeyRe = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
+
+// ValidateIdempotencyKey accepts non-empty, visible URL-safe ASCII keys only.
+// The empty string is reserved to mean that the caller did not supply a key.
+func ValidateIdempotencyKey(key string) error {
+	if key == "" || !utf8.ValidString(key) || len(key) > MaxIdempotencyKeyLength || !idempotencyKeyRe.MatchString(key) {
+		return ErrInvalidIdempotencyKey
+	}
+	return nil
+}
 
 // ErrQueueFull is returned when a task cannot be queued because the number of
 // QUEUED tasks has reached the configured queue cap. It is transient: callers
@@ -25,6 +51,37 @@ var ErrPathNotAllowed = errors.New("path not allowed")
 // ErrInputTooLarge is returned when caller-supplied content exceeds what the
 // daemon accepts (for example markdown uploaded for the project brain).
 var ErrInputTooLarge = errors.New("input too large")
+
+// ErrTaskOutputUnavailable means a completed task has no captured output (for
+// example, capture was not requested or this is a legacy task).
+var ErrTaskOutputUnavailable = errors.New("task output was not captured or is unavailable")
+
+// ErrTaskOutputNotTerminal means a task has not reached a terminal state yet.
+var ErrTaskOutputNotTerminal = errors.New("task has not reached a terminal state")
+
+// ErrTaskOutputFailed means the task reached a terminal state without completing.
+var ErrTaskOutputFailed = errors.New("task did not complete successfully")
+
+// ErrTaskOutputCancelled means the task was cancelled before it could complete.
+var ErrTaskOutputCancelled = errors.New("task was cancelled")
+
+// ErrTaskOutputTooLarge means the final captured output exceeds the explicit byte limit.
+var ErrTaskOutputTooLarge = errors.New("task output exceeds the capture limit")
+
+// ErrTaskOutputInvalidUTF8 means generated output is not valid UTF-8.
+var ErrTaskOutputInvalidUTF8 = errors.New("task output is not valid UTF-8")
+
+// ErrTaskOutputStorage means a captured output could not be persisted or read.
+var ErrTaskOutputStorage = errors.New("task output storage failure")
+
+// ErrTaskOutputUnsupported means durable capture is not supported for the task's execution mode.
+var ErrTaskOutputUnsupported = errors.New("durable task output is only supported for single-shot tasks")
+
+// ErrTaskStateChanged means a task left PROCESSING before an atomic completion.
+var ErrTaskStateChanged = errors.New("task state changed before completion")
+
+// MaxTaskOutputBytes is the maximum UTF-8 byte length of an opt-in task output snapshot.
+const MaxTaskOutputBytes = 1_048_576
 
 // ErrNoPlan is returned when an execute task is submitted but no prior plan exists for the project.
 var ErrNoPlan = errors.New("no plan exists; planning required before execution")
@@ -110,12 +167,19 @@ type Task struct {
 	// tool loop: the model may read and write files inside the project and run the
 	// task's verification command before it declares the work finished.
 	Agentic bool `json:"agentic,omitempty"`
+	// CaptureOutput opts in to storing a durable single-shot result snapshot.
+	// Agentic tasks cannot use this option. The output is never embedded in task
+	// reads or status events.
+	CaptureOutput bool `json:"captureOutput,omitempty"`
 	// MaxAgentTurns bounds the loop; zero means the engine default.
 	MaxAgentTurns int `json:"maxAgentTurns,omitempty"`
 	// Priority controls backlog ordering (1=highest, 2=medium default, 3+=low).
 	Priority int `json:"priority,omitempty"`
 	// Tags are free-form labels for organising ideas and backlog items.
 	Tags []string `json:"tags,omitempty"`
+	// DependsOn lists task IDs that must reach COMPLETED before this task may be claimed.
+	// If any dependency reaches FAILED or CANCELLED, this task is marked FAILED.
+	DependsOn []string `json:"dependsOn,omitempty"`
 	// Command classifies the task as planning, execution, or auto-routed.
 	// Empty is treated as CommandAuto.
 	Command    CommandType `json:"command,omitempty"`
@@ -139,6 +203,17 @@ type Task struct {
 	MaxCorrectionTurns int `json:"maxCorrectionTurns,omitempty"`
 	// VerificationOutput captures the stdout/stderr from the last verification run.
 	VerificationOutput string `json:"verificationOutput,omitempty"`
+}
+
+// TaskOutput is the immutable, versioned snapshot of a completed single-shot task.
+// Content is the exact extracted UTF-8 output written to TargetFile, when present.
+type TaskOutput struct {
+	TaskID     string    `json:"taskId"`
+	Version    int       `json:"version"`
+	Content    string    `json:"content"`
+	ByteLength int       `json:"byteLength"`
+	SHA256     string    `json:"sha256"`
+	CapturedAt time.Time `json:"capturedAt"`
 }
 
 // IsExecutable returns true if the task can enter the execution queue.

@@ -1,3 +1,10 @@
+---
+id: TASK-323
+title: 'Implement `make nice` Makefile target'
+planId: PLAN-049
+status: done
+---
+
 # TASK-323: Implement `make nice` Makefile target
 
 **Plan:** PLAN-049

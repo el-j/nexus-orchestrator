@@ -1,3 +1,10 @@
+---
+id: TASK-377
+title: 'Fix WorkspaceOrchView — LiveTasksGroupNode filter by project path'
+planId: PLAN-055
+status: done
+---
+
 # TASK-377: Fix WorkspaceOrchView — LiveTasksGroupNode filter by project path
 
 **Plan:** PLAN-055 | **Wave:** 2 | **Status:** done | **Role:** extension

@@ -247,6 +247,10 @@ func (s *Server) handleInitProject(w http.ResponseWriter, r *http.Request) {
 
 	status, err := s.brain.InitProject(r.Context(), req.ProjectPath, req.ClaudeMDPath)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, fmt.Errorf("httpapi: brain: init-project: %w", err).Error(), http.StatusInternalServerError)
 		return
 	}
@@ -350,6 +354,10 @@ func (s *Server) handleGetOnboardingContext(w http.ResponseWriter, r *http.Reque
 
 	summary, err := s.brain.GetOnboardingContext(r.Context(), projectPath, maxTokens)
 	if err != nil {
+		if errors.Is(err, domain.ErrPathNotAllowed) {
+			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			return
+		}
 		writeJSONError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

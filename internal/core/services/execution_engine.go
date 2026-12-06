@@ -43,7 +43,10 @@ var statusEventMap = map[domain.TaskStatus]ports.EventType{
 
 // statusEventType returns the event that announces a task status.
 func statusEventType(s domain.TaskStatus) ports.EventType {
-	return statusEventMap[s]
+	if eventType, ok := statusEventMap[s]; ok {
+		return eventType
+	}
+	return ports.EventTaskStatus
 }
 
 // emit publishes a TaskEvent if a broadcaster is configured.
@@ -56,6 +59,85 @@ func (o *OrchestratorService) emit(taskID string, status domain.TaskStatus) {
 		TaskID: taskID,
 		Status: status,
 	})
+	switch status {
+	case domain.StatusCompleted:
+		o.signalWorker()
+	case domain.StatusFailed, domain.StatusCancelled:
+		o.failBlockedDependents(taskID, status)
+	}
+}
+
+// ReplayTaskEvents exposes the repository's durable status-event window to
+// inbound adapters without coupling the core service to SQLite.
+func (o *OrchestratorService) ReplayTaskEvents(ctx context.Context, since int64) (ports.TaskEventReplay, error) {
+	source, ok := o.repo.(ports.TaskEventReplaySource)
+	if !ok {
+		return ports.TaskEventReplay{}, fmt.Errorf("orchestrator: replay task events: durable event replay unavailable")
+	}
+	return source.ReplayTaskEvents(ctx, since)
+}
+
+// LatestTaskEventID returns the durable task status-event sequence high-water mark.
+func (o *OrchestratorService) LatestTaskEventID(ctx context.Context) (int64, error) {
+	source, ok := o.repo.(ports.TaskEventReplaySource)
+	if !ok {
+		return 0, fmt.Errorf("orchestrator: latest task event ID: durable event replay unavailable")
+	}
+	return source.LatestTaskEventID(ctx)
+}
+
+// failBlockedDependents marks any QUEUED task that depends on failedID as FAILED so dependency
+// chains never deadlock when an upstream task fails or is cancelled.
+func (o *OrchestratorService) failBlockedDependents(failedID string, depStatus domain.TaskStatus) {
+	pending, err := o.repo.GetPending(o.dbCtx())
+	if err != nil {
+		return
+	}
+	for _, t := range pending {
+		if t.Status != domain.StatusQueued || !containsString(t.DependsOn, failedID) {
+			continue
+		}
+		ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), t.ID, domain.StatusQueued, domain.StatusFailed)
+		if err != nil || !ok {
+			continue
+		}
+		o.appendTaskLog(t.ID, fmt.Sprintf("not started: dependency %s ended with status %s", failedID, depStatus))
+		o.emit(t.ID, domain.StatusFailed)
+	}
+}
+
+// containsString reports whether slice contains target.
+func containsString(slice []string, target string) bool {
+	for _, s := range slice {
+		if s == target {
+			return true
+		}
+	}
+	return false
+}
+
+// activeTaskProvider returns the provider and model currently executing taskID in memory, if any.
+func (o *OrchestratorService) activeTaskProvider(taskID string) (string, string) {
+	o.runMu.Lock()
+	h := o.running[taskID]
+	o.runMu.Unlock()
+	if h == nil {
+		return "", ""
+	}
+	return h.primary()
+}
+
+// recordSelectedProvider persists the routed provider and model onto task so
+// Mission Control, Auto-Mode, and CLI show which backend is running it.
+func (o *OrchestratorService) recordSelectedProvider(task domain.Task, llm ports.LLMClient) domain.Task {
+	prov, model := llm.ProviderName(), llm.ActiveModel()
+	if task.ProviderName == prov && task.ModelID == model {
+		return task
+	}
+	task.ProviderName = prov
+	task.ModelID = model
+	_ = o.repo.Update(o.dbCtx(), task)
+	return task
 }
 
 // processNext takes the oldest queued task and runs it; it reports false when nothing was queued.
@@ -76,6 +158,14 @@ func (o *OrchestratorService) processNext() bool {
 	if cur, err := o.repo.GetByID(o.dbCtx(), task.ID); err == nil && cur.Status == domain.StatusCancelled {
 		return true
 	}
+	if err := o.validateWorkspaceTask(task); err != nil {
+		o.appendTaskLog(task.ID, "not started: "+err.Error())
+		if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
+			log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
+		}
+		o.emit(task.ID, domain.StatusFailed)
+		return true
+	}
 
 	chain, err := o.resolveProviderWithFallback(run.ctx, task)
 	if err != nil || len(chain) == 0 {
@@ -87,14 +177,12 @@ func (o *OrchestratorService) processNext() bool {
 		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logMsg); err2 != nil {
 			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 		}
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusNoProvider); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusNoProvider)
+		o.updateStatusAndEmit(task.ID, domain.StatusNoProvider)
 		return true
 	}
-	chain, run.ladder = o.routeChain(chain, task)
-	run.chain = chain
+	var ladder []string
+	chain, ladder = o.routeChain(chain, task)
+	run.setRoute(chain, ladder)
 	o.emit(task.ID, domain.StatusProcessing)
 
 	prompt, sessionHistory, err := o.prepareChatPrompt(task)
@@ -106,13 +194,16 @@ func (o *OrchestratorService) processNext() bool {
 	task, policy, prompt, err := o.applyProjectRules(run.ctx, task, chain, prompt)
 	if err != nil {
 		o.appendTaskLog(task.ID, "not started: "+err.Error())
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusFailed)
+		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 		return true
 	}
 
+	if !task.Agentic && o.commandRunner != nil && strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "" {
+		// Text cannot satisfy a check, and with no target file there is nowhere to write it: the model
+		// works in the project itself.
+		task.Agentic = true
+		o.appendTaskLog(task.ID, "no target file and a check to pass: running as an agent that edits the project")
+	}
 	if task.Agentic {
 		return o.runAgentLoop(run, task, chain, prompt, policy)
 	}
@@ -162,10 +253,7 @@ func (o *OrchestratorService) finishInterrupted(task domain.Task, run *runHandle
 	if run.userCancelled.Load() {
 		log.Printf("orchestrator: task %s cancelled while running", task.ID)
 		o.appendTaskLog(task.ID, "cancelled by user while running")
-		if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusCancelled); err != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-		}
-		o.emit(task.ID, domain.StatusCancelled)
+		o.updateStatusAndEmit(task.ID, domain.StatusCancelled)
 		return
 	}
 	log.Printf("orchestrator: task %s interrupted by shutdown; re-queued", task.ID)
@@ -241,6 +329,7 @@ func (o *OrchestratorService) executeWithFallbackChain(run *runHandle, task doma
 		}
 
 		// Success!
+		task = o.recordSelectedProvider(task, llm)
 		o.discovery.ClearCooldown(llm)
 		if i > 0 {
 			failoverNote := fmt.Sprintf("[failover: primary provider failed, executed via %s]", llm.ProviderName())
@@ -259,8 +348,7 @@ func (o *OrchestratorService) executeWithFallbackChain(run *runHandle, task doma
 	if allTooLarge && errors.Is(lastErr, errContextTooLarge) {
 		logEntry := "context too large: all candidate providers exceeded context limits"
 		_ = o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry)
-		_ = o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusTooLarge)
-		o.emit(task.ID, domain.StatusTooLarge)
+		o.updateStatusAndEmit(task.ID, domain.StatusTooLarge)
 		return true
 	}
 	if o.holdUntilReset(task, chain) || o.requeueForRetry(task) {
@@ -308,10 +396,7 @@ func (o *OrchestratorService) recordExchange(task domain.Task, prompt, answer st
 func (o *OrchestratorService) failAllProviders(task domain.Task, tried []string, lastErr error) {
 	failLog := fmt.Sprintf("all candidate providers failed: %s (last error: %v)", strings.Join(tried, ", "), lastErr)
 	_ = o.repo.UpdateLogs(o.dbCtx(), task.ID, failLog)
-	if err := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err != nil {
-		log.Printf("orchestrator: update status for task %s: %v", task.ID, err)
-	}
-	o.emit(task.ID, domain.StatusFailed)
+	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 }
 
 // executeGeneration dispatches to Chat (when sessionRepo is set) or GenerateCode,
@@ -336,10 +421,7 @@ func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task
 			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 			}
-			if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-				log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-			}
-			o.emit(task.ID, domain.StatusFailed)
+			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 			return "", err
 		}
 		return code, nil
@@ -359,10 +441,7 @@ func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task
 		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
 			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
 		}
-		if err2 := o.repo.UpdateStatus(o.dbCtx(), task.ID, domain.StatusFailed); err2 != nil {
-			log.Printf("orchestrator: update status for task %s: %v", task.ID, err2)
-		}
-		o.emit(task.ID, domain.StatusFailed)
+		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
 		return "", err
 	}
 	return code, nil

@@ -1,3 +1,10 @@
+---
+id: TASK-282
+title: 'VS Code: `AgentDetector` class'
+planId: PLAN-044
+status: done
+---
+
 # TASK-282 — VS Code: `AgentDetector` class
 
 **Plan:** PLAN-044  

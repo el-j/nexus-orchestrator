@@ -69,12 +69,14 @@ Reload the VS Code window after saving the configuration.
 
 ## Available Tools
 
-### Tasks (14)
+### Tasks (16)
 
 | Tool                   | Description                                                                                                 |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `submit_task`          | Submit a code-generation task with project path, target file, instruction, verification command, etc.       |
-| `get_task`             | Retrieve the status and output of a task by its ID (`id`, supports `compact` and `truncateLogs`)            |
+| `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput: true` opts in to durable single-shot output |
+| `get_task_by_key`      | Resolve a submit or promotion outcome with `idempotencyKey` while the key is retained                    |
+| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                       |
+| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`       |
 | `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`) |
 | `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                         |
 | `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                |
@@ -82,11 +84,17 @@ Reload the VS Code window after saving the configuration.
 | `update_task`          | Update mutable fields on an existing task (instruction, priority, provider, tags, status)                   |
 | `create_draft`         | Create a draft idea for a project without entering the execution queue                                      |
 | `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` view and `limit`)       |
-| `promote_task`         | Promote a draft or backlog task to the execution queue (`id`)                                               |
+| `promote_task`         | Promote a draft or backlog task (`id`); optional `idempotencyKey` makes retries safe                        |
 | `claim_task`           | Claim a QUEUED task for execution by an external AI session                                                 |
 | `update_task_status`   | Report task completion or failure from the executing AI session                                             |
 | `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                     |
 | `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                 |
+
+### Workspaces (1)
+
+| Tool | Description |
+| ---- | ----------- |
+| `list_workspaces` | List daemon roots and stable workspace IDs |
 
 ### AI Sessions (5)
 
@@ -145,6 +153,15 @@ Reload the VS Code window after saving the configuration.
 
 ## Usage Examples
 
+### Retry a Submit or Promotion Safely
+
+Pass `idempotencyKey` to `submit_task` or `promote_task`. Keys are 1-128 ASCII letters, digits, `.`, `_`,
+`~`, or `-`, and are unique daemon-wide across both operations. Same-key/same-request calls replay the
+original result; a different request with the same live key returns JSON-RPC error `-32009`. Call
+`get_task_by_key` with the same key to resolve an uncertain outcome; an unknown/expired key returns
+`-32004`. Keys are retained for 7 days by default; configure `NEXUS_IDEMPOTENCY_RETENTION` with a positive
+Go duration such as `168h`. Expired keys are treated as unused.
+
 ### Submit a Task
 
 **Request:**
@@ -160,11 +177,17 @@ Reload the VS Code window after saving the configuration.
       "projectPath": "/path/to/project",
       "targetFile": "handler.go",
       "instruction": "Add error handling to the HTTP handler",
-      "command": "execute"
+      "command": "execute",
+      "idempotencyKey": "release-42-submit"
     }
   }
 }
 ```
+
+### Resolve by Key
+
+Call the `get_task_by_key` MCP tool with `{"idempotencyKey":"release-42-submit"}`. It returns the task as
+JSON in the tool text result, or error `-32004` if the key is not known or has expired.
 
 **Response:**
 
@@ -200,6 +223,36 @@ Reload the VS Code window after saving the configuration.
   }
 }
 ```
+
+### Retrieve a Captured Result
+
+`submit_task` accepts optional `captureOutput: true` for single-shot tasks. It is off by default and
+unsupported for agentic tasks. Captured tasks are executed by Nexus's worker and cannot be claimed by an
+external session, because `update_task_status` does not provide an output payload. `get_task` and
+`wait_for_task` remain compact task/status views; use the
+separate output tool only when the exact final result is needed. A metadata-only call omits `content`:
+
+```json
+{
+  "name": "get_task_output",
+  "arguments": { "id": "abc-123" }
+}
+```
+
+To explicitly retrieve content, include a byte bound between 1 and 1,048,576. Nexus errors instead of
+truncating when the result exceeds that bound:
+
+```json
+{
+  "name": "get_task_output",
+  "arguments": { "id": "abc-123", "includeContent": true, "maxBytes": 65536 }
+}
+```
+
+The captured payload is the exact extracted final successful result after verification/correction, is
+persisted with `COMPLETED`, and survives daemon restart and workspace changes. SSE chunks from
+`wait_for_task` are lossy live progress only—not the durable output. See the [REST output contract](api-reference.md#get-captured-task-output)
+for response metadata, error codes, retention, sensitivity and authorization limitations.
 
 ### Check Available Providers
 

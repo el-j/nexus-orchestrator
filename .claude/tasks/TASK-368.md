@@ -1,3 +1,10 @@
+---
+id: TASK-368
+title: 'Plans view — Project Brain header card + group task files by parent plan'
+planId: PLAN-054
+status: done
+---
+
 # TASK-368: Plans view — Project Brain header card + group task files by parent plan
 
 **Plan:** PLAN-054 | **Wave:** 2 | **Status:** done | **Role:** frontend

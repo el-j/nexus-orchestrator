@@ -1,3 +1,11 @@
+---
+id: TASK-341
+title: 'Agent detail panel'
+role: 'UI Designer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-341: Agent detail panel
 
 **Plan:** PLAN-050 · Wave 4

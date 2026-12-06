@@ -1,3 +1,10 @@
+---
+id: TASK-382
+title: 'Frontend Vitest — composable unit tests'
+planId: PLAN-055
+status: done
+---
+
 # TASK-382: Frontend Vitest — composable unit tests
 
 **Plan:** PLAN-055 | **Wave:** 5 | **Status:** done | **Role:** testing

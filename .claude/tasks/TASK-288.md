@@ -1,3 +1,10 @@
+---
+id: TASK-288
+title: 'Extension wiring: integrate AgentDetector into extension.ts'
+planId: PLAN-044
+status: done
+---
+
 # TASK-288 — Extension wiring: integrate AgentDetector into extension.ts
 
 **Plan:** PLAN-044  

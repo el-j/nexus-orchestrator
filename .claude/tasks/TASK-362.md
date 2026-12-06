@@ -1,3 +1,10 @@
+---
+id: TASK-362
+title: 'Add comprehensive MCP transport tests'
+planId: PLAN-052
+status: done
+---
+
 # TASK-362: Add comprehensive MCP transport tests
 
 **Plan:** PLAN-052 | **Wave:** 6 | **Status:** done

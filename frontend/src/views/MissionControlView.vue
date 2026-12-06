@@ -31,6 +31,7 @@
 
     <!-- SCROLLABLE CONTENT -->
     <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+      <ProjectWorkflowPanel />
       <!-- ACTIVE WORK -->
       <section>
         <div class="flex items-center justify-between mb-3">
@@ -287,7 +288,12 @@
     <TaskSubmitForm class="shrink-0" @submitted="handleSubmitted" />
 
     <!-- DETAIL DRAWER -->
-    <TaskDetailDrawer v-model="detailOpen" :task="selectedTask" @cancelled="onCancelled" />
+    <TaskDetailDrawer
+      v-model="detailOpen"
+      :task="selectedTask"
+      @cancelled="onCancelled"
+      @retried="onCancelled"
+    />
   </div>
 </template>
 
@@ -311,6 +317,7 @@ import TaskStatusBadge from '../components/TaskStatusBadge.vue';
 import TaskDetailDrawer from '../components/TaskDetailDrawer.vue';
 import TaskSubmitForm from '../components/TaskSubmitForm.vue';
 import UsageCard from '../components/UsageCard.vue';
+import ProjectWorkflowPanel from '../components/ProjectWorkflowPanel.vue';
 import ProviderLimitBadges from '../components/ProviderLimitBadges.vue';
 
 // --- Composables ---

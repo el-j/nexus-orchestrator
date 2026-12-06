@@ -1,3 +1,11 @@
+---
+id: TASK-319
+title: 'MCP tools — get_discovered_plans + enrich agent tools'
+role: 'mcp'
+planId: PLAN-048
+status: done
+---
+
 # TASK-319: MCP tools — get_discovered_plans + enrich agent tools
 
 **Plan:** PLAN-048

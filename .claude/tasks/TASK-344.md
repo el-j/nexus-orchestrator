@@ -1,3 +1,11 @@
+---
+id: TASK-344
+title: 'VS Code extension — live activity tree'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-344: VS Code extension — live activity tree
 
 **Plan:** PLAN-050 · Wave 5

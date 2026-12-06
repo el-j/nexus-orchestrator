@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"nexus-orchestrator/internal/adapters/outbound/httperr"
 	"nexus-orchestrator/internal/adapters/outbound/sse"
 	"nexus-orchestrator/internal/core/domain"
 )
@@ -32,7 +33,7 @@ func (a *Adapter) ChatStream(ctx context.Context, messages []domain.Message, onC
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("lmstudio: chat: unexpected status %d", resp.StatusCode)
+		return "", fmt.Errorf("lmstudio: chat: unexpected status %d%s", resp.StatusCode, httperr.Detail(resp.Body))
 	}
 	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
 		reply, err := a.decodeChat(resp.Body)

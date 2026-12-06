@@ -30,8 +30,10 @@ func (s *Server) routeTasks(r chi.Router) {
 	r.Post("/api/tasks", s.handleCreateTask)
 	r.Get("/api/tasks", s.handleListTasks)
 	r.Get("/api/tasks/all", s.handleGetAllTasks)
+	r.Get("/api/tasks/by-key/{key}", s.handleGetTaskByIdempotencyKey)
 	r.Post("/api/tasks/draft", s.handleCreateDraft)
 	r.Get("/api/tasks/backlog", s.handleGetBacklog)
+	r.Get("/api/tasks/{id}/output", s.handleGetTaskOutput)
 	r.Get("/api/tasks/{id}", s.handleGetTask)
 	r.Delete("/api/tasks/{id}", s.handleCancelTask)
 	r.Post("/api/tasks/{id}/promote", s.handlePromoteTask)
@@ -76,13 +78,17 @@ func (s *Server) routeSessions(r chi.Router) {
 // routeSystem registers health, logs, settings, the event stream, the observatory (usage, routing,
 // policy, activity), plan files and the discovery documents.
 func (s *Server) routeSystem(r chi.Router) {
+	r.Get("/api/workspaces", s.handleListWorkspaces)
+	r.Post("/api/workspaces/probe", s.handleProbeWorkspace)
 	r.Get("/api/health", s.handleHealth)
 	r.Get("/api/logs", s.handleGetLogs)
 	r.Get("/api/config", s.handleGetConfig)
 	r.Put("/api/config", s.handlePutConfig)
+	r.Get("/api/events/latest", s.handleLatestEventID)
 	r.Get("/api/events", s.handleEvents)
 
 	r.Get("/api/usage", s.handleUsage)
+	r.Post("/api/usage", s.handleReportUsage)
 	r.Get("/api/routing", s.handleRouting)
 	r.Get("/api/policy", s.handleGetPolicy)
 	r.Put("/api/policy", s.handlePutPolicy)
@@ -91,6 +97,11 @@ func (s *Server) routeSystem(r chi.Router) {
 
 	r.Get("/api/plans/discovered", s.handleGetDiscoveredPlanFiles)
 	r.Post("/api/plans/discovered/scan", s.handleScanPlanFiles)
+
+	r.Post("/api/auto/start", s.handleStartAutoMode)
+	r.Get("/api/auto", s.handleListAutoModeRuns)
+	r.Get("/api/auto/{id}", s.handleGetAutoModeRun)
+	r.Post("/api/auto/{id}/stop", s.handleStopAutoMode)
 
 	r.Get("/api/howto", s.handleHowto)
 	r.Get("/.well-known/nexus.json", s.handleWellKnownNexus)
@@ -110,4 +121,11 @@ func (s *Server) routeBrain(r chi.Router) {
 	r.Delete("/api/brain/knowledge/{id}", s.handleDeleteKnowledge)
 	r.Get("/api/brain/file-map", s.handleGetFileMap)
 	r.Get("/api/brain/onboarding", s.handleGetOnboardingContext)
+}
+
+// routeGateway mounts the OpenAI-compatible gateway, when there is one, under /v1.
+func (s *Server) routeGateway(r chi.Router) {
+	if s.gateway != nil {
+		r.Handle("/v1/*", s.gateway)
+	}
 }

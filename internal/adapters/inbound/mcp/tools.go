@@ -34,6 +34,14 @@ func (s *Server) handleToolCall(w http.ResponseWriter, r *http.Request, req rpcR
 		writeError(w, req.ID, codeMethodNotFound, fmt.Sprintf("unknown tool: %s", p.Name))
 		return
 	}
+	if s.workspaces != nil {
+		args, err := s.validateWorkspaceArguments(p.Name, p.Arguments)
+		if err != nil {
+			writeError(w, req.ID, codeInvalidParams, "workspace path not allowed")
+			return
+		}
+		p.Arguments = args
+	}
 	call := toolCall{ctx: r.Context(), args: p.Arguments}
 	if p.Name == "wait_for_task" {
 		call.progress, w = startProgress(w, r, p.Meta)
@@ -67,6 +75,8 @@ func textResult(text string) callToolResult {
 func toolList() []toolDef {
 	var list []toolDef
 	list = append(list, taskToolDefs()...)
+	list = append(list, workspaceToolDefs()...)
+	list = append(list, taskOutputToolDefs()...)
 	list = append(list, waitToolDefs()...)
 	list = append(list, providerToolDefs()...)
 	list = append(list, sessionToolDefs()...)

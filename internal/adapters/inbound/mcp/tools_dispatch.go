@@ -37,8 +37,11 @@ func noArgs(f func(*Server) (callToolResult, error)) toolHandler {
 
 // toolHandlers maps every tool name of toolList to its handler; handleToolCall looks the call up here.
 var toolHandlers = map[string]toolHandler{
+	"list_workspaces":             noArgs((*Server).toolListWorkspaces),
 	"submit_task":                 argsOnly((*Server).toolSubmitTask),
+	"get_task_by_key":             argsOnly((*Server).toolGetTaskByKey),
 	"get_task":                    argsOnly((*Server).toolGetTask),
+	"get_task_output":             argsOnly((*Server).toolGetTaskOutput),
 	"get_queue":                   argsOnly((*Server).toolGetQueue),
 	"get_all_tasks":               argsOnly((*Server).toolGetAllTasks),
 	"cancel_task":                 argsOnly((*Server).toolCancelTask),

@@ -1,3 +1,10 @@
+---
+id: TASK-325
+title: 'Rewrite `make dev` with health-check and correct banner'
+planId: PLAN-049
+status: done
+---
+
 # TASK-325: Rewrite `make dev` with health-check and correct banner
 
 **Plan:** PLAN-049
