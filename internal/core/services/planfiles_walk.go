@@ -2,7 +2,6 @@ package services
 
 import (
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -76,19 +75,9 @@ func readRootPlanFile(root *os.Root, name string) ([]byte, error) {
 		return nil, fmt.Errorf("planfiles: open plan: %w", err)
 	}
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, fmt.Errorf("planfiles: stat plan: %w", err)
-	}
-	if !info.Mode().IsRegular() || info.Size() > maxPlanFileBytes {
-		return nil, fmt.Errorf("planfiles: invalid plan file")
-	}
-	data, err := io.ReadAll(io.LimitReader(f, maxPlanFileBytes+1))
+	data, err := readBoundedFile(f, maxPlanFileBytes)
 	if err != nil {
 		return nil, fmt.Errorf("planfiles: read plan: %w", err)
-	}
-	if len(data) > maxPlanFileBytes {
-		return nil, fmt.Errorf("planfiles: plan file too large")
 	}
 	return data, nil
 }

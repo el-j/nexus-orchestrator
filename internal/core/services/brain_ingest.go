@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"io"
 	"io/fs"
 	"log"
 	"nexus-orchestrator/internal/core/domain"
@@ -209,10 +208,10 @@ func (b *BrainServiceImpl) readWorkspaceIngestFile(projectPath, real string) ([]
 		return nil, fmt.Errorf("brain_service: resolve workspace project: %w", err)
 	}
 	rel, err := filepath.Rel(project, real)
-	if err != nil {
-		return nil, fmt.Errorf("brain_service: resolve workspace file: %w", err)
+	if err == nil {
+		err = b.workspaces.ValidateChild(project, rel)
 	}
-	if err := b.workspaces.ValidateChild(project, rel); err != nil {
+	if err != nil {
 		return nil, fmt.Errorf("brain_service: validate workspace file: %w", err)
 	}
 	root, err := b.workspaces.OpenProject(project)
@@ -225,19 +224,9 @@ func (b *BrainServiceImpl) readWorkspaceIngestFile(projectPath, real string) ([]
 		return nil, fmt.Errorf("brain_service: open workspace file: %w", err)
 	}
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, fmt.Errorf("brain_service: stat workspace file: %w", err)
-	}
-	if !info.Mode().IsRegular() || info.Size() > MaxIngestBytes {
-		return nil, fmt.Errorf("brain_service: invalid workspace file: %w", domain.ErrPathNotAllowed)
-	}
-	data, err := io.ReadAll(io.LimitReader(f, MaxIngestBytes+1))
+	data, err := readBoundedFile(f, MaxIngestBytes)
 	if err != nil {
 		return nil, fmt.Errorf("brain_service: read workspace file: %w", err)
-	}
-	if len(data) > MaxIngestBytes {
-		return nil, fmt.Errorf("brain_service: workspace file too large: %w", domain.ErrPathNotAllowed)
 	}
 	return data, nil
 }

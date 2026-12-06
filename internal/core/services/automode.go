@@ -240,19 +240,15 @@ func (o *OrchestratorService) runAutoMode(state *autoRunState, req domain.AutoMo
 	verifyErr := ""
 	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyCmd != "" && o.commandRunner != nil {
 		verifyErr = o.autoVerifyAndRepair(ctx, state, req, verifyCmd)
-		if ctx.Err() != nil {
-			o.markAutoStopped(state)
-			return
-		}
 	}
 
 	// Phase 4b: Diff audit (Haiku/Flash) + final advisor sign-off / multi-model panel (Opus Moment #3).
-	if req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyErr == "" {
+	if ctx.Err() == nil && req.Playbook != domain.PlaybookInvestigate && failed == 0 && verifyErr == "" {
 		verifyErr = o.autoReviewAndSignOff(ctx, state, req, verifyCmd)
-		if ctx.Err() != nil {
-			o.markAutoStopped(state)
-			return
-		}
+	}
+	if ctx.Err() != nil {
+		o.markAutoStopped(state)
+		return
 	}
 
 	// Phase 5: Continuous learning digestion into project brain.
