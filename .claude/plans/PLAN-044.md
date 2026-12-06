@@ -3,7 +3,7 @@
 **Status:** DESIGN  
 **Author:** UXArchitect  
 **Date:** 2026-03-14  
-**Scope:** Go daemon + VS Code extension + frontend dashboard  
+**Scope:** Go daemon + VS Code extension + frontend dashboard
 
 ---
 
@@ -17,23 +17,23 @@ The full loop: **detect → register → monitor → (optional) delegate**.
 
 ## Task Breakdown
 
-| Task | Title | Layer | Depends On |
-|------|-------|-------|------------|
-| TASK-276 | Domain: `DiscoveredAgent` type + `AISession` field extensions | Go · domain | — |
-| TASK-277 | Ports: `AgentScanner` interface + `DelegateToNexus` + `GetDiscoveredAgents` on `Orchestrator` | Go · ports | TASK-276 |
-| TASK-278 | sys_scanner: Agent-specific probes (Claude cfg, VS Code ext dir, MCP port sweep, process flags) | Go · outbound | TASK-276 |
-| TASK-279 | SQLite: additive migrations for new `ai_sessions` columns + `discovered_agents` table | Go · outbound | TASK-276 |
-| TASK-280 | OrchestratorService: `DelegateToNexus()` + `GetDiscoveredAgents()` implementations | Go · services | TASK-277, TASK-279 |
-| TASK-281 | HTTP API: `/api/ai-sessions/discovered`, `/api/ai-sessions/{id}/delegate`, SSE for session tasks | Go · inbound | TASK-280 |
-| TASK-282 | VS Code: `AgentDetector` class — 30 s polling loop + per-agent probe strategies | TS · extension | — |
-| TASK-283 | VS Code: `AISessionsTreeProvider` — live tree view of all registered sessions | TS · extension | TASK-285 |
-| TASK-284 | VS Code: `nexus.delegateToNexus` command — three delegation paths | TS · extension | TASK-282, TASK-285 |
-| TASK-285 | VS Code: `NexusClient` additions — delegate + discovered agents endpoints | TS · extension | TASK-281 |
-| TASK-286 | Frontend: "AI Agents" dashboard section — list + colour-coded status + "Delegate All" | Vue · frontend | TASK-281 |
-| TASK-287 | Frontend: Per-agent task timeline view | Vue · frontend | TASK-286 |
-| TASK-288 | Extension wiring: integrate `AgentDetector` into `extension.ts`, update `package.json` | TS · extension | TASK-282, TASK-283, TASK-284 |
-| TASK-289 | Tests: Go unit tests for new scanner probes + delegation service logic | Go · tests | TASK-278, TASK-280 |
-| TASK-290 | Tests: TS unit tests for `AgentDetector` + delegation command | TS · tests | TASK-282, TASK-284 |
+| Task     | Title                                                                                            | Layer          | Depends On                   |
+| -------- | ------------------------------------------------------------------------------------------------ | -------------- | ---------------------------- |
+| TASK-276 | Domain: `DiscoveredAgent` type + `AISession` field extensions                                    | Go · domain    | —                            |
+| TASK-277 | Ports: `AgentScanner` interface + `DelegateToNexus` + `GetDiscoveredAgents` on `Orchestrator`    | Go · ports     | TASK-276                     |
+| TASK-278 | sys_scanner: Agent-specific probes (Claude cfg, VS Code ext dir, MCP port sweep, process flags)  | Go · outbound  | TASK-276                     |
+| TASK-279 | SQLite: additive migrations for new `ai_sessions` columns + `discovered_agents` table            | Go · outbound  | TASK-276                     |
+| TASK-280 | OrchestratorService: `DelegateToNexus()` + `GetDiscoveredAgents()` implementations               | Go · services  | TASK-277, TASK-279           |
+| TASK-281 | HTTP API: `/api/ai-sessions/discovered`, `/api/ai-sessions/{id}/delegate`, SSE for session tasks | Go · inbound   | TASK-280                     |
+| TASK-282 | VS Code: `AgentDetector` class — 30 s polling loop + per-agent probe strategies                  | TS · extension | —                            |
+| TASK-283 | VS Code: `AISessionsTreeProvider` — live tree view of all registered sessions                    | TS · extension | TASK-285                     |
+| TASK-284 | VS Code: `nexus.delegateToNexus` command — three delegation paths                                | TS · extension | TASK-282, TASK-285           |
+| TASK-285 | VS Code: `NexusClient` additions — delegate + discovered agents endpoints                        | TS · extension | TASK-281                     |
+| TASK-286 | Frontend: "AI Agents" dashboard section — list + colour-coded status + "Delegate All"            | Vue · frontend | TASK-281                     |
+| TASK-287 | Frontend: Per-agent task timeline view                                                           | Vue · frontend | TASK-286                     |
+| TASK-288 | Extension wiring: integrate `AgentDetector` into `extension.ts`, update `package.json`           | TS · extension | TASK-282, TASK-283, TASK-284 |
+| TASK-289 | Tests: Go unit tests for new scanner probes + delegation service logic                           | Go · tests     | TASK-278, TASK-280           |
+| TASK-290 | Tests: TS unit tests for `AgentDetector` + delegation command                                    | TS · tests     | TASK-282, TASK-284           |
 
 ---
 
@@ -41,17 +41,20 @@ The full loop: **detect → register → monitor → (optional) delegate**.
 
 ### TASK-276 — Domain: `DiscoveredAgent` + `AISession` extensions
 
-Add a new `DiscoveredAgent` struct to `internal/core/domain/ai_session.go` (or a new file `discovered_agent.go`). This type represents an AI *agent* (a tool that processes instructions for the developer) as distinct from a `DiscoveredProvider` (an LLM *server* that processes tokens). Fields: `ID string`, `Name string`, `Kind AgentKind` (enum: `claude-cli`, `claude-desktop`, `antigravity`, `cline`, `continue`, `codegpt`, `cursor`, `copilot`, `aichat`, `generic`), `DetectionMethod string` (e.g., `"process"`, `"fs-config"`, `"vscode-extension"`, `"port-mcp"`), `ProcessName string`, `CLIPath string`, `ConfigPath string` (path to detected config file), `MCPEndpoint string` (if MCP-capable), `IsRunning bool`, `LastSeen time.Time`. Extend `AISession` with three new fields: `DelegatedToNexus bool` (JSON: `delegatedToNexus`), `DelegationTimestamp *time.Time` (JSON: `delegationTimestamp,omitempty`), `AgentCapabilities []string` (JSON: `agentCapabilities,omitempty`; values: `"file-write"`, `"code-execute"`, `"mcp-client"`, `"terminal"`, `"chat"`). Also add source constant `SessionSourceVSCodeDiscovered AISessionSource = "vscode-discovered"` for sessions registered by the new `AgentDetector`. Add `AgentKind` typed string and its constants to the same file. No framework imports anywhere in this package.
+Add a new `DiscoveredAgent` struct to `internal/core/domain/ai_session.go` (or a new file `discovered_agent.go`). This type represents an AI _agent_ (a tool that processes instructions for the developer) as distinct from a `DiscoveredProvider` (an LLM _server_ that processes tokens). Fields: `ID string`, `Name string`, `Kind AgentKind` (enum: `claude-cli`, `claude-desktop`, `antigravity`, `cline`, `continue`, `codegpt`, `cursor`, `copilot`, `aichat`, `generic`), `DetectionMethod string` (e.g., `"process"`, `"fs-config"`, `"vscode-extension"`, `"port-mcp"`), `ProcessName string`, `CLIPath string`, `ConfigPath string` (path to detected config file), `MCPEndpoint string` (if MCP-capable), `IsRunning bool`, `LastSeen time.Time`. Extend `AISession` with three new fields: `DelegatedToNexus bool` (JSON: `delegatedToNexus`), `DelegationTimestamp *time.Time` (JSON: `delegationTimestamp,omitempty`), `AgentCapabilities []string` (JSON: `agentCapabilities,omitempty`; values: `"file-write"`, `"code-execute"`, `"mcp-client"`, `"terminal"`, `"chat"`). Also add source constant `SessionSourceVSCodeDiscovered AISessionSource = "vscode-discovered"` for sessions registered by the new `AgentDetector`. Add `AgentKind` typed string and its constants to the same file. No framework imports anywhere in this package.
 
 ### TASK-277 — Ports: `AgentScanner` interface + Orchestrator extensions
 
 Add a new `AgentScanner` outbound port interface to `internal/core/ports/ports.go`:
+
 ```go
 type AgentScanner interface {
     ScanAgents(ctx context.Context) ([]domain.DiscoveredAgent, error)
 }
 ```
+
 `AgentScanner` is separate from `SystemScanner` to honour the single-responsibility principle and allow independent implementations or mocking. Add two new methods to the `Orchestrator` inbound port:
+
 - `GetDiscoveredAgents(ctx context.Context) ([]domain.DiscoveredAgent, error)` — returns results of last agent scan, triggering one on-demand if cache is stale (>30 s).
 - `DelegateToNexus(ctx context.Context, sessionID string) (delegationInstruction string, error)` — marks the session as delegated, writes the delegation instruction, and returns the instruction text for the caller to display or inject.
 
@@ -62,6 +65,7 @@ Extend `internal/adapters/outbound/sys_scanner/scanner.go` with agent-focused pr
 1. **Claude config probe** (`probeClaudeConfig`): `os.ReadFile(os.Getenv("HOME") + "/.claude/settings.json")`. If the file exists and is non-empty JSON, emit a `DiscoveredAgent{Kind: "claude-cli", DetectionMethod: "fs-config", ConfigPath: …, IsRunning: false}`. Separately, `ReadDir("~/Library/Application Support/Claude/")` on macOS (or `~/.config/Claude` on Linux); if the directory exists emit `Kind: "claude-desktop"`. Never fail on missing files — treat `os.IsNotExist` as "not installed".
 
 2. **VS Code extension directory probe** (`probeVSCodeExtensions`): `ReadDir("~/.vscode/extensions/")`. Match directory names against a static table of known AI extension ID prefixes:
+
    ```
    "saoudrizwan.claude-dev"   → "cline"
    "continue.continue"        → "continue"
@@ -70,6 +74,7 @@ Extend `internal/adapters/outbound/sys_scanner/scanner.go` with agent-focused pr
    "anysphere.cursor"         → "cursor"
    "github.copilot"           → "copilot"
    ```
+
    For each match, emit a `DiscoveredAgent{Kind: <kind>, DetectionMethod: "vscode-extension", IsRunning: false}`.
 
 3. **MCP port sweep** (`probeMCPPorts`): Dial and send a minimal JSON-RPC `{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"nexus-probe","version":"1"}}}` to ports 3000, 3001, 3100, 5100, 6006, 7007, 8008, 9009. If the response contains `"result"` and a `serverInfo.name` field, emit `DiscoveredAgent{Kind: "generic", DetectionMethod: "port-mcp", MCPEndpoint: "http://127.0.0.1:<port>/mcp", Name: serverInfo.name}`. Use a 500 ms per-port timeout.
@@ -85,6 +90,7 @@ Results are deduplicated by `Kind` — if multiple probes find the same agent ty
 Following the existing pattern in `internal/adapters/outbound/repo_sqlite/repo.go`, add to the `additiveColumnMigrations` loop:
 
 **On `ai_sessions` table:**
+
 ```sql
 ALTER TABLE ai_sessions ADD COLUMN delegated_to_nexus  INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE ai_sessions ADD COLUMN delegation_timestamp DATETIME;
@@ -93,6 +99,7 @@ ALTER TABLE ai_sessions ADD COLUMN detection_method     TEXT NOT NULL DEFAULT ''
 ```
 
 **New `discovered_agents` table** (created in the `CREATE TABLE IF NOT EXISTS` block):
+
 ```sql
 CREATE TABLE IF NOT EXISTS discovered_agents (
     id               TEXT PRIMARY KEY,
@@ -107,6 +114,7 @@ CREATE TABLE IF NOT EXISTS discovered_agents (
     last_seen        DATETIME NOT NULL
 );
 ```
+
 Add `CREATE INDEX IF NOT EXISTS idx_discovered_agents_kind ON discovered_agents(kind)`. Update `scanAISession` / `SaveAISession` in `ai_session_repo.go` to read/write the four new columns. Provide a `DiscoveredAgentRepo` struct (file: `discovered_agent_repo.go`) implementing `UpsertDiscoveredAgent(ctx, domain.DiscoveredAgent) error` and `ListDiscoveredAgents(ctx) ([]domain.DiscoveredAgent, error)`. `UpsertDiscoveredAgent` uses `INSERT OR REPLACE` keyed on `id = kind` (agents are singletons per kind on a host) plus `last_seen = CURRENT_TIMESTAMP`.
 
 ### TASK-280 — OrchestratorService: DelegateToNexus + GetDiscoveredAgents
@@ -128,11 +136,13 @@ Three additions to `internal/adapters/inbound/httpapi/server.go`:
 **`GET /api/ai-sessions/{id}/tasks` (upgrade to SSE-capable)** — the existing handler returns a JSON snapshot. Change it to honour `Accept: text/event-stream`: if the client requests SSE, subscribe to the `Hub`, filter events by `sessionID == id`, and stream `TaskEvent` messages as `data: <json>\n\n`. If `Accept` is `application/json` (default), keep the existing synchronous behaviour. This is an additive change — existing callers are unaffected.
 
 Register routes in `Handler()`:
+
 ```go
 r.Get("/api/ai-sessions/discovered", s.handleGetDiscoveredAgents)
 r.Post("/api/ai-sessions/{id}/delegate", s.handleDelegateToNexus)
 ```
-`discovered` must be registered *before* the `{id}` group to avoid chi routing the literal word as an ID.
+
+`discovered` must be registered _before_ the `{id}` group to avoid chi routing the literal word as an ID.
 
 ### TASK-282 — VS Code: `AgentDetector` class
 
@@ -141,6 +151,7 @@ New file: `vscode-extension/src/agentDetector.ts`.
 `AgentDetector` runs a 30-second `setInterval` polling loop (started by `start()`, stopped by `stop()`/`dispose()`). Each tick calls `detectAll()` which runs the following strategies in parallel (`Promise.allSettled`):
 
 **Strategy 1 — VS Code extension API** (`detectVSCodeExtensions`):
+
 ```typescript
 const knownAIExtensions: Record<string, string> = {
   'saoudrizwan.claude-dev': 'Cline',
@@ -159,6 +170,7 @@ for (const [extId, name] of Object.entries(knownAIExtensions)) {
 ```
 
 **Strategy 2 — Filesystem config sniffing** (`detectFromFilesystem`): Uses `vscode.workspace.fs` (or Node `fs.promises` with `os.homedir()`) to read:
+
 - `~/.claude/settings.json` → if parseable JSON with `apiKey`, emit `{ agentName: "Claude CLI", … }`
 - `~/Library/Application Support/Claude/` (macOS) or `~/.config/claude/` → if directory exists, emit `{ agentName: "Claude Desktop", … }`
 - `~/AppData/Roaming/Anthropic/Claude/` (Windows)
@@ -173,6 +185,7 @@ After collecting all detected agents, `AgentDetector` maintains an internal `Map
 ### TASK-283 — VS Code: `AISessionsTreeProvider`
 
 New file: `vscode-extension/src/aiSessionsTreeProvider.ts`. Implements `vscode.TreeDataProvider<AISessionItem>`. Registered as a new tree view `nexus.aiSessions` in `package.json` (contributes to the `nexus` view container, after `nexus.workspaceAgents`). Polls `GET /api/ai-sessions` every 15 s. Each `AISessionItem` displays:
+
 - Label: `agentName`
 - Description: `status` badge + `projectPath` (if set, shortened to last two path segments)
 - Icon: `$(robot)` for source=vscode-discovered, `$(gear)` for source=mcp, `$(person)` for source=vscode
@@ -186,23 +199,27 @@ Tree node `AISessionItem` carries the full `AISession` object for command dispat
 New file: `vscode-extension/src/commands/delegateToNexus.ts`. The command receives a `AISessionItem` tree node (or prompts the user to select a session via `vscode.window.showQuickPick` if invoked from the command palette). It calls `client.delegateSession(session.id)` (TASK-285) to get the `instruction` string from the daemon, then dispatches to one of three paths based on `session.source` and `session.agentName`:
 
 **Path A — CLI / Terminal agents** (`Claude CLI`, `Cline`, `Continue`, or any `terminal`-capable session):
+
 1. Write `<projectPath>/.nexus-delegate.md` with the delegation instruction via `vscode.workspace.fs.writeFile`.
 2. Open a new VS Code terminal: `vscode.window.createTerminal({ name: "Nexus Delegate" })`.
 3. Send `cat .nexus-delegate.md` to the terminal so the user sees the instruction, plus a comment: `# Paste above into your CLI session`.
 4. Show info message: `"Delegation instruction written to .nexus-delegate.md"`.
 
 **Path B — MCP-connected agents** (source=`mcp` or `agentName` matches `Claude Desktop`, `Antigravity`):
+
 1. Call `client.submitTask({ instruction: delegationInstruction, projectPath, targetFile: ".nexus-delegate.md", command: "auto" })` to create a QUEUED nexus task that captures the work.
 2. Open a new Copilot Chat (if `vscode.lm` is available) with the delegation text pre-filled via `vscode.commands.executeCommand("workbench.action.chat.open", { query: delegationInstruction })`.
 3. Notify: `"Task submitted to Nexus. MCP-connected agent will pick it up from the queue."`.
 
 **Path C — GitHub Copilot in VS Code**:
+
 1. Open Copilot Chat via `vscode.commands.executeCommand("workbench.action.chat.open", { query: delegationInstruction })`.
 2. No file write needed — the chat window is the delivery mechanism.
 
 After dispatch, refresh the `AISessionsTreeProvider` so the delegated session turns green.
 
 **Delegation instruction format** (canonical, generated by `DelegateToNexus` in Go):
+
 ```
 You are now operating under nexusOrchestrator coordination.
 
@@ -256,6 +273,7 @@ async delegateSession(sessionId: string): Promise<DelegateResponse> {
 ```
 
 Also extend `AISession` interface to include:
+
 ```typescript
 delegatedToNexus?: boolean;
 delegationTimestamp?: string;
@@ -265,11 +283,13 @@ agentCapabilities?: string[];
 ### TASK-286 — Frontend: "AI Agents" dashboard section
 
 Add a new route `/agents` to the Vue frontend router. New view file: `frontend/src/views/AIAgentsView.vue`. The view:
+
 - Polls `GET /api/ai-sessions` every 10 s (use the existing `useInterval` composable pattern).
 - Also fetches `GET /api/ai-sessions/discovered` every 30 s to show unregistered agents.
 - Renders two sections: **Registered Sessions** (top card per session) and **Discovered (Unregistered)** agents.
 
 **Registered session card** colour scheme:
+
 - ● Green (`#4ade80`): `status === "active"` AND `delegatedToNexus === true`
 - ● Yellow (`#facc15`): `status === "active"` AND `delegatedToNexus === false`
 - ● Orange (`#fb923c`): `status === "idle"`
@@ -286,12 +306,14 @@ Within `AIAgentsView.vue`, clicking a session card expands an inline timeline pa
 ### TASK-288 — Extension wiring
 
 In `vscode-extension/src/extension.ts`:
+
 1. Instantiate `AgentDetector` after `SessionMonitor`.
 2. Register views: `nexus.aiSessions` → `AISessionsTreeProvider`.
 3. Register commands: `nexus.delegateToNexus`, `nexus.refreshAISessions`.
 4. Wire `AgentDetector.onDidChange` → `aiSessionsTreeProvider.refresh()`.
 
 In `vscode-extension/package.json`:
+
 - Add view `nexus.aiSessions` to the `nexus` view container.
 - Add command `nexus.delegateToNexus` with title `"Send to Nexus Orchestrator"`, icon `$(arrow-up)`.
 - Add command `nexus.refreshAISessions` with title `"Refresh AI Agents"`, icon `$(refresh)`.
@@ -303,11 +325,13 @@ Wire `AgentDetector` into `context.subscriptions` so it is disposed on extension
 ### TASK-289 — Go tests
 
 In `internal/adapters/outbound/sys_scanner/agent_scanner_test.go`:
+
 - Test `probeVSCodeExtensions` with a temp dir containing fake extension directories (`saoudrizwan.claude-dev-1.2.3`, `continue.continue-0.9.0`).
 - Test `probeMCPPorts` with an `httptest.Server` responding with a valid MCP `initialize` response on a port added to the sweep list via a test hook.
 - Test `probeProcessFlags` is skipped on Windows (`runtime.GOOS == "windows"`).
 
 In `internal/core/services/orchestrator_delegate_test.go`:
+
 - Test `DelegateToNexus` on a session that exists → returns instruction string, session has `DelegatedToNexus = true`.
 - Test `DelegateToNexus` on a nonexistent session → returns `domain.ErrNotFound`.
 - Test `GetDiscoveredAgents` with a mock `AgentScanner` returning 2 agents → upserts both, returns 2.
@@ -318,11 +342,13 @@ Follow `CGO_ENABLED=1 go test -race ./...` — all tests must pass under `-race`
 ### TASK-290 — TS tests
 
 In `vscode-extension/src/agentDetector.test.ts` (vitest):
+
 - Mock `vscode.extensions.getExtension` to return a non-null value for `saoudrizwan.claude-dev` → assert `client.registerSession` called with `agentName: "Cline"`.
 - Mock the filesystem read for `~/.claude/settings.json` (use `vi.spyOn(fs.promises, 'readFile')`) to return `{"apiKey":"sk-ant-test"}` → assert Claude CLI session registered.
 - Simulate agent disappearance (present in tick 1, absent in tick 2) → assert `client.deregisterSession` called.
 
 In `vscode-extension/src/commands/delegateToNexus.test.ts`:
+
 - Mock `client.delegateSession` returning a test instruction.
 - For source=`"vscode"` / agentName=`"GitHub Copilot"` → assert `vscode.commands.executeCommand("workbench.action.chat.open", ...)` called.
 - For source=`"vscode-discovered"` / capabilities including `"terminal"` → assert `vscode.workspace.fs.writeFile` called with `.nexus-delegate.md`.
@@ -389,10 +415,10 @@ DetectionMethod      string     `json:"detectionMethod,omitempty"`
 export interface DetectedAgent {
   agentName: string;
   source: 'vscode-discovered';
-  externalId: string;          // e.g. "ext:saoudrizwan.claude-dev"
+  externalId: string; // e.g. "ext:saoudrizwan.claude-dev"
   projectPath?: string;
-  capabilities: string[];      // e.g. ["file-write", "code-execute", "mcp-client", "chat"]
-  detectionMethod: string;     // "vscode-extension" | "fs-config" | "terminal" | "lm-participant"
+  capabilities: string[]; // e.g. ["file-write", "code-execute", "mcp-client", "chat"]
+  detectionMethod: string; // "vscode-extension" | "fs-config" | "terminal" | "lm-participant"
 }
 ```
 
@@ -405,6 +431,7 @@ export interface DetectedAgent {
 Triggers (or returns cached) `AgentScanner.ScanAgents()` result.
 
 **Response 200:**
+
 ```json
 [
   {
@@ -432,6 +459,7 @@ Triggers (or returns cached) `AgentScanner.ScanAgents()` result.
 **Request body:** `{}` (no body required; sessionID is in path)
 
 **Response 200:**
+
 ```json
 {
   "instruction": "You are now operating under nexusOrchestrator coordination...",
@@ -440,6 +468,7 @@ Triggers (or returns cached) `AgentScanner.ScanAgents()` result.
 ```
 
 **Response 404:**
+
 ```json
 { "error": "task not found" }
 ```
@@ -448,21 +477,23 @@ Triggers (or returns cached) `AgentScanner.ScanAgents()` result.
 
 Existing: returns `[]Task` as JSON.  
 New: if `Accept: text/event-stream`, streams Server-Sent Events:
+
 ```
 data: {"type":"task.queued","taskId":"t-001","status":"QUEUED"}\n\n
 data: {"type":"task.completed","taskId":"t-001","status":"COMPLETED"}\n\n
 ```
+
 No breaking change — JSON clients unaffected.
 
 ---
 
 ## New VS Code Commands
 
-| Command ID | Title | Trigger | Description |
-|---|---|---|---|
-| `nexus.delegateToNexus` | Send to Nexus Orchestrator | Tree view item inline button + command palette | Delegate selected AI session to nexus queue |
-| `nexus.refreshAISessions` | Refresh AI Agents | Tree view title button | Manually trigger `AgentDetector.detectAll()` |
-| `nexus.delegateAllSessions` | Delegate All Active Agents | Command palette only | Fires delegation for every non-delegated active session |
+| Command ID                  | Title                      | Trigger                                        | Description                                             |
+| --------------------------- | -------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
+| `nexus.delegateToNexus`     | Send to Nexus Orchestrator | Tree view item inline button + command palette | Delegate selected AI session to nexus queue             |
+| `nexus.refreshAISessions`   | Refresh AI Agents          | Tree view title button                         | Manually trigger `AgentDetector.detectAll()`            |
+| `nexus.delegateAllSessions` | Delegate All Active Agents | Command palette only                           | Fires delegation for every non-delegated active session |
 
 ---
 
@@ -539,27 +570,35 @@ Wave 6 (parallel — tests, after implementations complete)
 ## Risks & Open Questions
 
 ### R1 — macOS API access for process list
+
 `pgrep -lf` works on macOS/Linux but is unavailable on Windows. `ScanAgents` must gate process probes behind `runtime.GOOS != "windows"`. As a Windows fallback, use `tasklist /FO CSV /NH` parsed to match process name patterns.
 
 ### R2 — VS Code filesystem read permissions
+
 `vscode.workspace.fs` can only read workspace-relative URIs. Reads of `~/.claude/settings.json` and other home-directory paths require Node's `fs.promises` module directly. This works inside the VS Code extension host (Node runtime) but requires graceful fallback when paths don't exist — all reads must be wrapped in try/catch.
 
 ### R3 — Terminal sniffing reliability
+
 `vscode.window.terminals` exposes terminal names but not live process output. Detection of "Claude CLI running in terminal X" is heuristic (name matching). False positives are possible. Mark such sessions with `detectionMethod: "terminal"` and lower confidence — they appear in the tree view but are greyish until a heartbeat confirms them.
 
 ### R4 — MCP port sweep side effects
+
 The MCP probe sends a JSON-RPC `initialize` to arbitrary localhost ports. This could produce unexpected behaviour on any service that happens to accept a TCP connection and reads from it. Mitigate with a 500 ms timeout and by only probing the short curated port list (not a full sweep). Add a `nexus.enableMCPPortSweep` VS Code setting defaulting to `true` with a clear description of what it does.
 
 ### R5 — Delegation instruction delivery for Claude Desktop (no stdin access)
+
 Claude Desktop has no programmatic API for injecting instructions. Path B (MCP tools/call) only works if Claude Desktop has nexus registered as an MCP server (`mcpServers` in its config). If it does, we can send a tool call. If not, delegation falls back to writing `.nexus-delegate.md` and showing the user a notification to paste it. Consider adding a "Copy to clipboard" action on the delegation instruction notification.
 
 ### R6 — `DelegationTimestamp` nil pointer in Go JSON serialisation
+
 The `*time.Time` field must be serialised as `null` when nil (not omitted by default since `omitempty` on pointer types omits `null`). Use `omitempty` tag consistently. In SQLite `SaveAISession`, write `NULL` when nil and parse nullable `DATETIME` back to `*time.Time` using `sql.NullString` + `time.Parse`.
 
 ### R7 — Concurrent scan + tree refresh
+
 `AgentDetector` runs every 30 s; if the VS Code window is unloaded mid-tick, `registerSession` calls will fail with network errors. Wrap every call in try/catch and log to the activity channel (do not surface as VS Code error notifications). Add an `isDisposed` guard checked before each API call.
 
 ### R8 — Session dedup with `externalId`
+
 The `externalId` scheme for vscode-discovered sessions must be globally unique per agent instance. Proposed format: `discover:<machineId>:<agentKind>:<workspacePath>`. The `<workspacePath>` component scopes the session to the VS Code instance's current workspace, so two VS Code windows with different workspaces get separate sessions for the same agent kind — which is correct.
 
 ---

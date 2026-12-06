@@ -20,19 +20,19 @@ When nexusOrchestrator starts, AIs connecting to it have no ambient knowledge of
 ## Port Reference (NEXUS T9 keypad: 63987)
 
 | Service    | Port  | Mnemonic |
-|------------|-------|----------|
+| ---------- | ----- | -------- |
 | HTTP API   | 63987 | NEXUS    |
 | MCP server | 63988 | NEXUS+1  |
 | Vite dev   | 63989 | NEXUS+2  |
 
 ## Task Breakdown
 
-| Task     | Title                                      | Role      |
-|----------|--------------------------------------------|-----------|
-| TASK-259 | HTTP howto endpoint + well-known beacon    | backend   |
-| TASK-260 | MCP howto tool + enriched initialize       | backend   |
-| TASK-261 | Tests: howto, well-known, MCP tool         | qa        |
-| TASK-262 | Startup banner + copilot-instructions sync | backend   |
+| Task     | Title                                      | Role    |
+| -------- | ------------------------------------------ | ------- |
+| TASK-259 | HTTP howto endpoint + well-known beacon    | backend |
+| TASK-260 | MCP howto tool + enriched initialize       | backend |
+| TASK-261 | Tests: howto, well-known, MCP tool         | qa      |
+| TASK-262 | Startup banner + copilot-instructions sync | backend |
 
 ## Design Decisions
 
@@ -69,16 +69,23 @@ When nexusOrchestrator starts, AIs connecting to it have no ambient knowledge of
   "description": "Multi-LLM AI task orchestration server",
   "api": {
     "base_url": "http://HOST/api",
-    "howto":    "http://HOST/api/howto",
-    "health":   "http://HOST/api/health",
-    "events":   "http://HOST/api/events"
+    "howto": "http://HOST/api/howto",
+    "health": "http://HOST/api/health",
+    "events": "http://HOST/api/events"
   },
   "mcp": {
     "protocol": "json-rpc-2.0",
-    "version":  "2024-11-05",
-    "note":     "MCP server runs on a separate port — default :63988"
+    "version": "2024-11-05",
+    "note": "MCP server runs on a separate port — default :63988"
   },
-  "capabilities": ["task-queue", "ai-session-registry", "provider-discovery", "llm-dispatch", "sse-events", "mcp-tools"]
+  "capabilities": [
+    "task-queue",
+    "ai-session-registry",
+    "provider-discovery",
+    "llm-dispatch",
+    "sse-events",
+    "mcp-tools"
+  ]
 }
 ```
 
@@ -87,9 +94,9 @@ When nexusOrchestrator starts, AIs connecting to it have no ambient knowledge of
 The `serverInfo` in the `initialize` response gets an `instructions` string:
 
 ```
-"You are connected to nexusOrchestrator — a multi-LLM AI task orchestration server. 
-Call the 'howto' tool first to receive a complete integration guide. 
-Use 'register_session' to identify yourself, 'get_queue' to see available tasks, 
+"You are connected to nexusOrchestrator — a multi-LLM AI task orchestration server.
+Call the 'howto' tool first to receive a complete integration guide.
+Use 'register_session' to identify yourself, 'get_queue' to see available tasks,
 and 'claim_task' to start working."
 ```
 

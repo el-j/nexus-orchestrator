@@ -7,8 +7,8 @@
 
 ## Problem Summary
 
-1. `version.yml` pushes a tag via `GITHUB_TOKEN`. GitHub intentionally does NOT trigger other workflows on events caused by `GITHUB_TOKEN` — so `release.yml` and `desktop.yml` never fire and no release artifacts are ever published.  
-2. Both `release.yml` and `desktop.yml` produce archives named `nexusOrchestrator-{os}-{arch}.tar.gz` — identical filenames, so one overwrites the other in the GitHub Release asset list.  
+1. `version.yml` pushes a tag via `GITHUB_TOKEN`. GitHub intentionally does NOT trigger other workflows on events caused by `GITHUB_TOKEN` — so `release.yml` and `desktop.yml` never fire and no release artifacts are ever published.
+2. Both `release.yml` and `desktop.yml` produce archives named `nexusOrchestrator-{os}-{arch}.tar.gz` — identical filenames, so one overwrites the other in the GitHub Release asset list.
 3. `docs/downloads.md` Desktop section and CLI section both link to the same URLs — one section always serves the wrong binary.
 
 ## Solution Architecture
@@ -21,9 +21,9 @@
 
 ## Tasks
 
-| ID | Title | Role | Dependencies |
-|----|-------|------|--------------|
-| TASK-108 | Create unified publish.yml CI/CD pipeline | devops | — |
-| TASK-109 | Fix desktop artifact naming in publish.yml + update downloads.md | devops+ui | TASK-108 |
-| TASK-110 | Remove superseded workflows | devops | TASK-108 |
-| TASK-111 | QA — validate YAML syntax + artifact consistency | qa | TASK-109, TASK-110 |
+| ID       | Title                                                            | Role      | Dependencies       |
+| -------- | ---------------------------------------------------------------- | --------- | ------------------ |
+| TASK-108 | Create unified publish.yml CI/CD pipeline                        | devops    | —                  |
+| TASK-109 | Fix desktop artifact naming in publish.yml + update downloads.md | devops+ui | TASK-108           |
+| TASK-110 | Remove superseded workflows                                      | devops    | TASK-108           |
+| TASK-111 | QA — validate YAML syntax + artifact consistency                 | qa        | TASK-109, TASK-110 |

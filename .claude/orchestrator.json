@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 683,
-    "nextPlanId": 85
+    "nextTaskId": 715,
+    "nextPlanId": 87
   },
-  "activePlanId": null,
+  "activePlanId": "PLAN-086",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -56,6 +56,45 @@
         "TASK-680",
         "TASK-681",
         "TASK-682"
+      ]
+    },
+    "PLAN-086": {
+      "id": "PLAN-086",
+      "title": "Agency infrastructure transition (v0.16.0)",
+      "status": "active",
+      "tasks": [
+        "TASK-683",
+        "TASK-684",
+        "TASK-685",
+        "TASK-686",
+        "TASK-687",
+        "TASK-688",
+        "TASK-689",
+        "TASK-690",
+        "TASK-691",
+        "TASK-692",
+        "TASK-693",
+        "TASK-694",
+        "TASK-695",
+        "TASK-696",
+        "TASK-697",
+        "TASK-698",
+        "TASK-699",
+        "TASK-700",
+        "TASK-701",
+        "TASK-702",
+        "TASK-703",
+        "TASK-704",
+        "TASK-705",
+        "TASK-706",
+        "TASK-707",
+        "TASK-708",
+        "TASK-709",
+        "TASK-710",
+        "TASK-711",
+        "TASK-712",
+        "TASK-713",
+        "TASK-714"
       ]
     }
   },
@@ -249,6 +288,294 @@
       "createdAt": "2026-12-06T00:00:00Z",
       "dependencies": ["TASK-676", "TASK-677", "TASK-678", "TASK-679"],
       "completedAt": "2026-12-06T00:00:00Z"
+    },
+    "TASK-683": {
+      "id": "TASK-683",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: remove dead code, unused parameters and style findings (Go)",
+      "role": "coder",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": []
+    },
+    "TASK-684": {
+      "id": "TASK-684",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: remove duplicated Go code in adapters (26 duplicate blocks)",
+      "role": "coder",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-683"]
+    },
+    "TASK-685": {
+      "id": "TASK-685",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: remove duplicated TypeScript and Vue code",
+      "role": "frontend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": []
+    },
+    "TASK-686": {
+      "id": "TASK-686",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: split oversized files by responsibility",
+      "role": "coder",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-684"]
+    },
+    "TASK-687": {
+      "id": "TASK-687",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: finish the complexity list from the 2026-12-06 audit",
+      "role": "coder",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-684"]
+    },
+    "TASK-688": {
+      "id": "TASK-688",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Weeding: make it stick with CI gates",
+      "role": "tooling",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-683", "TASK-684", "TASK-685", "TASK-686", "TASK-687"]
+    },
+    "TASK-689": {
+      "id": "TASK-689",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Decision D1: ownership and audience boundaries between Nexus and Virtual Agency",
+      "role": "owner",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": []
+    },
+    "TASK-690": {
+      "id": "TASK-690",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Contract inventory: routes, gateway, MCP tools, CLIs, extension, Wails bindings",
+      "role": "architecture",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-689"]
+    },
+    "TASK-691": {
+      "id": "TASK-691",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Capability and version discovery",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-690"]
+    },
+    "TASK-692": {
+      "id": "TASK-692",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Compatibility policy and consumer-driven contract fixtures",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-691"]
+    },
+    "TASK-693": {
+      "id": "TASK-693",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Task lifecycle and retry-safety specification",
+      "role": "architecture",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-692"]
+    },
+    "TASK-694": {
+      "id": "TASK-694",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Real-daemon failure-injection tests",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-693"]
+    },
+    "TASK-695": {
+      "id": "TASK-695",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Explicit execution policy: roots, command scope, budgets",
+      "role": "security",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-693"]
+    },
+    "TASK-696": {
+      "id": "TASK-696",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Project and namespace identity independent of paths",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-692"]
+    },
+    "TASK-697": {
+      "id": "TASK-697",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Knowledge provenance, refresh, retention, export and deletion",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-696"]
+    },
+    "TASK-698": {
+      "id": "TASK-698",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Artifact and context handoff contract",
+      "role": "architecture",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-696"]
+    },
+    "TASK-699": {
+      "id": "TASK-699",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Isolation test: no context leaks between projects",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-697", "TASK-698"]
+    },
+    "TASK-700": {
+      "id": "TASK-700",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Authoritative provider lifecycle and deterministic routing",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-692"]
+    },
+    "TASK-701": {
+      "id": "TASK-701",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Daemon gateway versus standalone nexus-router: document and test the differences",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-700"]
+    },
+    "TASK-702": {
+      "id": "TASK-702",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Secure provider migration, rotation and admin protection",
+      "role": "security",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-700"]
+    },
+    "TASK-703": {
+      "id": "TASK-703",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Decision D2: UI sunset policy",
+      "role": "owner",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-689"]
+    },
+    "TASK-704": {
+      "id": "TASK-704",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "UI capability inventory and classification",
+      "role": "architecture",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-703"]
+    },
+    "TASK-705": {
+      "id": "TASK-705",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Small operator UI: daemon, router, brain, runner",
+      "role": "frontend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-704", "TASK-691"]
+    },
+    "TASK-706": {
+      "id": "TASK-706",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Headless image and explicit surface-matrix exemptions",
+      "role": "tooling",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-704"]
+    },
+    "TASK-707": {
+      "id": "TASK-707",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Decision D3: authentication model between VA and Nexus",
+      "role": "owner",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-689"]
+    },
+    "TASK-708": {
+      "id": "TASK-708",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Service authentication, TLS guidance and host/origin policy",
+      "role": "security",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-707"]
+    },
+    "TASK-709": {
+      "id": "TASK-709",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Scoped access and the multi-tenant claim gate",
+      "role": "security",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-707", "TASK-699"]
+    },
+    "TASK-710": {
+      "id": "TASK-710",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Backup, restore and migration of the SQLite stores",
+      "role": "backend",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-692"]
+    },
+    "TASK-711": {
+      "id": "TASK-711",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Observability: readiness, backlog, errors, routing, cost and correlation IDs",
+      "role": "sre",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-691"]
+    },
+    "TASK-712": {
+      "id": "TASK-712",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Rollout safety: keep old artifacts and safe rollback",
+      "role": "sre",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-710"]
+    },
+    "TASK-713": {
+      "id": "TASK-713",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "VA integration proof against the release candidate",
+      "role": "tester",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-692", "TASK-694", "TASK-699", "TASK-705", "TASK-708"]
+    },
+    "TASK-714": {
+      "id": "TASK-714",
+      "planId": "PLAN-086",
+      "status": "todo",
+      "title": "Release v0.16.0",
+      "role": "tooling",
+      "createdAt": "2026-12-06T00:00:00Z",
+      "dependencies": ["TASK-713", "TASK-688", "TASK-712"]
     }
   },
   "orchestrator": {
