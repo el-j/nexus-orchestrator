@@ -80,7 +80,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                         | Role         | Status | Issue |
 | -------- | ------------------------------------------------------------- | ------------ | ------ | ----- |
-| TASK-696 | Project and namespace identity independent of paths           | backend      | todo   | #227  |
+| TASK-696 | Project and namespace identity independent of paths           | backend      | done   | #227  |
 | TASK-697 | Knowledge provenance, refresh, retention, export and deletion | backend      | todo   | #228  |
 | TASK-698 | Artifact and context handoff contract                         | architecture | todo   | #229  |
 | TASK-699 | Isolation test: no context leaks between projects             | tester       | todo   | #230  |

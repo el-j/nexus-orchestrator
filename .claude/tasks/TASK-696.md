@@ -4,7 +4,7 @@ title: 'Project and namespace identity independent of paths'
 role: backend
 planId: PLAN-086
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-692]
 issue: 227
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 3: Brain and artifact boundaries. Part of PLAN-086 and the v0.16.0 epic; s
 
 ## Acceptance criteria
 
-- [ ] Two clients with different mount paths address the same project; unauthorised paths are refused.
+- [x] Two clients with different mount paths address the same project; unauthorised paths are refused.
 
 ## Rules
 
