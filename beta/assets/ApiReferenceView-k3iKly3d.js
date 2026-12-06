@@ -1,4 +1,4 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-CfP98jBQ.js";import{t as u}from"./DocToc-DQe_Amn_.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-iC9klGuJ.js";import{t as u}from"./DocToc-DsLCcZj-.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -271,7 +271,9 @@ with <code>200 OK</code>; returns <code>404 Not Found</code> for an unknown or e
 <pre><code>POST /api/tasks/{id}/promote
 </code></pre>
 <p>Optionally send <code>Idempotency-Key</code> to make retries safe. Both the initial promotion and an exact replay
-return <code>200 OK</code>; reusing the key for another operation, task ID, or request returns <code>409 Conflict</code>.</p>
+return <code>200 OK</code>; reusing the key for another operation, task ID, or request returns <code>409 Conflict</code>. A task that
+cannot be queued (not a draft, backlog, failed or cancelled task) returns <code>409 Conflict</code>. Without a key a repeated
+promotion is therefore refused: read the task. See <a href="task-lifecycle.md">task lifecycle and retry safety</a>.</p>
 <hr>
 <p>Task reads and lists contain task fields and operational logs, not captured result content.</p>
 <hr>
@@ -378,7 +380,10 @@ task/database is administratively deleted (task deletion cascades to its snapsho
 </tr>
 </tbody></table>
 <p>When the daemon shuts down, a task that was running goes back to <code>QUEUED</code> (it is not marked failed).</p>
-<p><strong>Response:</strong> <code>204 No Content</code> on success, <code>404 Not Found</code> if the task doesn&#39;t exist, <code>409 Conflict</code> if its status cannot be cancelled.</p>
+<p><strong>Response:</strong> <code>204 No Content</code> on success, <code>404 Not Found</code> if the task doesn&#39;t exist, <code>409 Conflict</code> if its status cannot be cancelled.
+Cancelling a task that is already <code>CANCELLED</code> answers <code>204</code> again, so a repeat after a lost response is safe. For a
+running task <code>204</code> means the cancel was <strong>accepted</strong>; read the task for the outcome (see
+<a href="task-lifecycle.md">task lifecycle</a>).</p>
 <hr>
 <h3 id="list-providers">List Providers</h3>
 <pre><code>GET /api/providers
