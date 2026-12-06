@@ -21,10 +21,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
 		return
 	}
-	var req struct {
-		domain.Task
-		WorkspaceID string `json:"workspaceId"`
-	}
+	var req taskRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return

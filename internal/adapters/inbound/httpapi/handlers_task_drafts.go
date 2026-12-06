@@ -13,10 +13,7 @@ import (
 
 // handleCreateDraft stores a task in the backlog without running it.
 func (s *Server) handleCreateDraft(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		domain.Task
-		WorkspaceID string `json:"workspaceId"`
-	}
+	var req taskRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, "invalid JSON", http.StatusBadRequest)
 		return

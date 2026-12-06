@@ -21,10 +21,7 @@ func (s *Server) handleIngestKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		ProjectPath string `json:"projectPath"`
-		FilePath    string `json:"filePath"`
-	}
+	var req ingestFileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, "invalid JSON body", http.StatusBadRequest)
 		return
@@ -75,11 +72,7 @@ func (s *Server) handleIngestContent(w http.ResponseWriter, r *http.Request) {
 	// MaxBytesReader stops a huge upload before it is buffered; JSON escaping can
 	// roughly double the size, hence the headroom over the content limit.
 	r.Body = http.MaxBytesReader(w, r.Body, 2*domain.MaxIngestBytes+4096)
-	var req struct {
-		ProjectPath string `json:"projectPath"`
-		Name        string `json:"name"`
-		Content     string `json:"content"`
-	}
+	var req ingestContentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
@@ -229,10 +222,7 @@ func (s *Server) handleInitProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		ProjectPath  string `json:"projectPath"`
-		ClaudeMDPath string `json:"claudeMDPath"`
-	}
+	var req initProjectRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, "invalid JSON body", http.StatusBadRequest)
 		return

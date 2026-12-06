@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Published service contract** in `docs/contract/`, generated from the code (`make contract`): `openapi.json` (every REST operation with its parameters, request and reply types, auth and streaming), `mcp-tools.json` (the MCP endpoints and all 47 tools) and `surfaces.json` (CLI commands and flags, desktop bindings, editor commands). A test fails when a route, tool, command or payload changes without the contract being regenerated, and when a REST route has no description. Contract version 1.0.0.
+
+### Changed
+
+- Decision D1 recorded in `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus is the complete system for agentic work; Virtual Agency is the control instance for the agency, and each works without the other.
+- The REST request bodies are named types (`taskRequest`, `claimRequest`, ...) and the bearer-token rule is one function (`requiresToken`); behaviour is unchanged.
+
 ## [0.15.0] — 2026-12-06
 
 ### Changed

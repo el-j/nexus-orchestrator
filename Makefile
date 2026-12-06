@@ -76,7 +76,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-model build-gui build-gui-windows-amd64 build-all test vet lint clean help \
+.PHONY: contract bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-model build-gui build-gui-windows-amd64 build-all test vet lint clean help \
         build-linux-amd64 build-linux-arm64 \
         build-darwin-amd64 build-darwin-arm64 \
         build-windows-amd64 \
@@ -473,6 +473,10 @@ mutation:
 	./scripts/mutation.sh
 
 # Local performance check against scripts/bench-baseline.txt (`./scripts/bench.sh --record` rewrites it).
+# Regenerate docs/contract/ from the code. A test fails when the committed files differ (CI runs it).
+contract:
+	CGO_CFLAGS="$(CGO_CFLAGS)" go run ./cmd/nexus-contract
+
 bench:
 	./scripts/bench.sh
 
@@ -634,6 +638,7 @@ help:
 	@echo "  make test                   All tests with -race"
 	@echo "  make test-unit              Core service tests only"
 	@echo "  make test-cover             Tests + HTML coverage report"
+	@echo "  make contract               Regenerate the published service contract (docs/contract/) from the code"
 	@echo "  make vet                    go vet ./..."
 	@echo "  make lint                   golangci-lint run ./..."
 	@echo "  make nice                   Fix + check everything (Go and frontend/docs)"

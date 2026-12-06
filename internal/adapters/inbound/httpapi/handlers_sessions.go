@@ -79,9 +79,7 @@ func (s *Server) handleHeartbeatAISession(w http.ResponseWriter, r *http.Request
 // handleTerminateAISession ends a session; force kills a process that does not stop.
 func (s *Server) handleTerminateAISession(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var body struct {
-		Force bool `json:"force"`
-	}
+	var body terminateRequest
 	if r.ContentLength > 0 {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeJSONError(w, "invalid JSON body", http.StatusBadRequest)
