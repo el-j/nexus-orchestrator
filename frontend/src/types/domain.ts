@@ -164,6 +164,8 @@ export interface ProjectPolicy {
   ladder?: Record<string, string[]>;
   contextBudget?: number;
   historyBudget?: number;
+  /** A task whose context files do not fit `contextBudget` fails instead of being trimmed. */
+  contextStrict?: boolean;
   /** Daily token budget per provider name. */
   budgets?: Record<string, { dailyTokens: number }>;
   planFiles?: { plans?: string[]; tasks?: string[] };
