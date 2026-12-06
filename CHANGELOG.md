@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-06
+
 ### Changed
 
 - The docs site renders its guides and the API reference to HTML at build time, so the markdown parser no longer ships to the browser (docs bundle 137.3 to 127.0 KiB gz). The frontend drops Vue's unused Options API support and the modulepreload polyfill (110.3 to 108.5 KiB gz). Bundle budgets are unchanged.
@@ -520,7 +522,11 @@ This release makes Nexus usable day to day: tasks stream while the model writes,
 - HTTP body size cap prevents memory exhaustion from malformed or malicious API requests
 - SQLite `PRAGMA foreign_keys=ON` prevents referential integrity violations; WAL mode reduces write contention
 
-[Unreleased]: https://github.com/el-j/nexus-orchestrator/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/el-j/nexus-orchestrator/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/el-j/nexus-orchestrator/compare/v0.9.4...v0.10.0
 [0.9.4]: https://github.com/el-j/nexus-orchestrator/compare/v0.9.3...v0.9.4
