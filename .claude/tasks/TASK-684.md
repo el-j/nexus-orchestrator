@@ -4,7 +4,7 @@ title: 'Weeding: remove duplicated Go code in adapters (26 duplicate blocks)'
 role: coder
 planId: PLAN-086
 phase: 0
-status: todo
+status: done
 dependencies: [TASK-683]
 issue: 215
 createdAt: 2026-12-06T00:00:00Z
@@ -21,8 +21,8 @@ Phase 0: Weeding. Part of PLAN-086 and the v0.16.0 epic; source: `docs/2026-12-0
 
 ## Acceptance criteria
 
-- [ ] `golangci-lint` with dupl threshold 70 reports 0 findings.
-- [ ] Coverage 100%, no file over 500 lines.
+- [x] `golangci-lint` with dupl threshold 70 reports 0 findings.
+- [x] Coverage 100%, no file over 500 lines.
 
 ## Rules
 

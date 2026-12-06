@@ -1,0 +1,1087 @@
+{
+  "contractVersion": "1.0.0",
+  "endpoints": [
+    "POST /mcp",
+    "GET /sse",
+    "POST /messages",
+    "GET /health"
+  ],
+  "tools": [
+    {
+      "name": "submit_task",
+      "description": "Submit a new code-generation task to the orchestrator.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agentic": {
+            "type": "boolean",
+            "description": "Run as a multi-turn tool loop: the model reads/writes project files and re-verifies before finishing (optional)."
+          },
+          "captureOutput": {
+            "type": "boolean",
+            "description": "Opt in to durable retrieval of the final extracted single-shot output (max 1,048,576 UTF-8 bytes)."
+          },
+          "command": {
+            "type": "string",
+            "description": "Task type: plan, execute, or auto (default: auto)."
+          },
+          "contextFiles": {
+            "type": "array",
+            "description": "Optional list of relative file paths to include as context.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."
+          },
+          "instruction": {
+            "type": "string",
+            "description": "Natural-language instruction for the LLM."
+          },
+          "maxAgentTurns": {
+            "type": "integer",
+            "description": "Upper bound on model turns for an agentic task (default 8, max 25)."
+          },
+          "maxCorrectionTurns": {
+            "type": "integer",
+            "description": "Max self-healing attempts if verification fails (default: 2)."
+          },
+          "modelId": {
+            "type": "string",
+            "description": "Model that must process the task (optional)."
+          },
+          "priority": {
+            "type": "integer",
+            "description": "Priority 1=high, 2=medium, 3=low (default 2)."
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root."
+          },
+          "providerHint": {
+            "type": "string",
+            "description": "Preferred provider when several serve the model (optional)."
+          },
+          "providerName": {
+            "type": "string",
+            "description": "Exact provider name to lock routing to (optional)."
+          },
+          "role": {
+            "type": "string",
+            "description": "Routing tier hint: architect, techlead, coder, tester or linter (optional)."
+          },
+          "tags": {
+            "type": "array",
+            "description": "Labels (optional).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetFile": {
+            "type": "string",
+            "description": "Relative path of the file to generate or modify."
+          },
+          "verificationCommand": {
+            "type": "string",
+            "description": "Optional command (e.g. 'go test ./...', 'npm test') to verify output and trigger self-healing if it fails."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional workspace ID; projectPath is relative to that workspace."
+          }
+        },
+        "required": [
+          "projectPath",
+          "instruction"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_task_by_key",
+      "description": "Resolve a submit_task or promote_task outcome by its live daemon-wide idempotency key.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "description": "The 1-128 character client key used on submit_task or promote_task."
+          }
+        },
+        "required": [
+          "idempotencyKey"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_task",
+      "description": "Get task status and execution logs by ID. Captured result content is available separately through get_task_output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns a lightweight summary omitting bulky result strings to conserve context tokens."
+          },
+          "id": {
+            "type": "string",
+            "description": "Task ID returned by submit_task."
+          },
+          "truncateLogs": {
+            "type": "integer",
+            "description": "Truncate the logs output to this maximum number of characters."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_queue",
+      "description": "List all tasks currently in the queue, optionally filtered by project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of queued tasks to return."
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Optional absolute path to filter tasks by project."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_all_tasks",
+      "description": "Return every task regardless of status, optionally filtered by project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of tasks to return."
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Optional absolute path to filter tasks by project."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "cancel_task",
+      "description": "Cancel a pending task by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID to cancel."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "create_draft",
+      "description": "Create a draft idea for a project without entering the execution queue.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "description": "What the task should do."
+          },
+          "modelId": {
+            "type": "string",
+            "description": "Model to use (optional)."
+          },
+          "priority": {
+            "type": "integer",
+            "description": "Priority 1=high, 2=medium, 3=low (default 2)."
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project."
+          },
+          "providerHint": {
+            "type": "string",
+            "description": "Preferred provider when several serve the model (optional)."
+          },
+          "providerName": {
+            "type": "string",
+            "description": "Exact provider name for routing (optional)."
+          },
+          "role": {
+            "type": "string",
+            "description": "Routing tier hint: architect, techlead, coder, tester or linter (optional)."
+          },
+          "tags": {
+            "type": "array",
+            "description": "Labels (optional).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetFile": {
+            "type": "string",
+            "description": "File to write output to (optional)."
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional workspace ID; projectPath is relative to that workspace."
+          }
+        },
+        "required": [
+          "projectPath",
+          "instruction"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_backlog",
+      "description": "List draft and backlog items for a project, ordered by priority.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns lightweight summaries to conserve context tokens."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of backlog drafts to return."
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project."
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "promote_task",
+      "description": "Promote a draft or backlog task to the execution queue.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID to promote."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "update_task",
+      "description": "Update mutable fields on an existing task (instruction, targetFile, priority, provider, providerHint, tags, status).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID to update."
+          },
+          "instruction": {
+            "type": "string",
+            "description": "Updated instruction."
+          },
+          "modelId": {
+            "type": "string",
+            "description": "Updated model ID."
+          },
+          "priority": {
+            "type": "integer",
+            "description": "Updated priority."
+          },
+          "providerHint": {
+            "type": "string",
+            "description": "Updated provider hint."
+          },
+          "providerName": {
+            "type": "string",
+            "description": "Updated provider name."
+          },
+          "status": {
+            "type": "string",
+            "description": "Updated status (DRAFT or BACKLOG)."
+          },
+          "tags": {
+            "type": "array",
+            "description": "Updated tags.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetFile": {
+            "type": "string",
+            "description": "Updated target file."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "list_workspaces",
+      "description": "List configured workspace roots and their stable IDs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_task_output",
+      "description": "Retrieve metadata for a captured task result; set includeContent=true and a bounded maxBytes to explicitly retrieve exact content.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID returned by submit_task."
+          },
+          "includeContent": {
+            "type": "boolean",
+            "description": "Explicitly include content; defaults to false (metadata only)."
+          },
+          "maxBytes": {
+            "type": "integer",
+            "description": "Required with includeContent=true; maximum accepted content size, from 1 through 1,048,576 bytes. Oversize requests fail without truncation."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "wait_for_task",
+      "description": "Block until a task has finished (completed, failed, cancelled, …) and return it like get_task. Send a progressToken in _meta and Accept: text/event-stream to receive the model's reply as notifications/progress while it is written. A timeout returns the task as it is with timedOut: true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Task ID returned by submit_task."
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "description": "How long to wait (default 300, max 3600)."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_providers",
+      "description": "List available LLM providers and their models.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns a lightweight summary of provider names and active models to conserve context tokens."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "health",
+      "description": "Check that the nexusOrchestrator daemon is reachable.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "discover_providers",
+      "description": "Scan the local system for installed AI providers/agents and return discovered results",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "promote_provider",
+      "description": "Promote a discovered provider to an active LLM backend",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the discovered provider to promote"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "list_provider_configs",
+      "description": "List all persisted LLM provider configuration records.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "add_provider_config",
+      "description": "Add a new LLM provider configuration and register it when enabled=true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "description": "API key if required."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "API base URL (e.g. http://127.0.0.1:1234/v1)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether to activate the provider immediately."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Provider kind (e.g. lmstudio, ollama, openai, anthropic)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the provider."
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "update_provider_config",
+      "description": "Update an existing LLM provider configuration by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "description": "API key."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "API base URL."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the provider is active."
+          },
+          "id": {
+            "type": "string",
+            "description": "Provider config ID to update."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Provider kind."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "remove_provider_config",
+      "description": "Delete a persisted provider configuration and deregister its adapter.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Provider config ID to remove."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "register_session",
+      "description": "Announce this AI agent session to nexusOrchestrator for visualisation and orchestration. Call once when starting, and periodically as a heartbeat to update last_activity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent_name": {
+            "type": "string",
+            "description": "Human-readable name of this AI agent (e.g. 'Claude Desktop', 'GitHub Copilot')"
+          },
+          "external_id": {
+            "type": "string",
+            "description": "Caller-provided correlation token for deduplication (optional)"
+          },
+          "project_path": {
+            "type": "string",
+            "description": "Absolute path of the project this agent is working on (optional)"
+          }
+        },
+        "required": [
+          "agent_name"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_ai_sessions",
+      "description": "Return the list of all known external AI agent sessions registered with this nexusOrchestrator instance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "compact": {
+            "type": "boolean",
+            "description": "When true, returns a lightweight summary of registered sessions to conserve context tokens."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "claim_task",
+      "description": "Claim a QUEUED task for execution by the specified AI session, transitioning it to PROCESSING.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session claiming the task."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "ID of the task to claim."
+          }
+        },
+        "required": [
+          "task_id",
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "update_task_status",
+      "description": "Report task completion or failure from the executing AI session. Only the session that claimed the task may update it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cached_tokens": {
+            "type": "number",
+            "description": "Optional cached tokens read or written."
+          },
+          "cost_usd": {
+            "type": "number",
+            "description": "Optional estimated cost in USD."
+          },
+          "logs": {
+            "type": "string",
+            "description": "Optional output or log message."
+          },
+          "model": {
+            "type": "string",
+            "description": "Optional model name used by the agent."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Optional provider name (e.g. 'Antigravity', 'Claude')."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session that claimed the task."
+          },
+          "status": {
+            "type": "string",
+            "description": "New status: COMPLETED or FAILED."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "ID of the task to update."
+          },
+          "tokens_in": {
+            "type": "number",
+            "description": "Optional input tokens consumed by the agent."
+          },
+          "tokens_out": {
+            "type": "number",
+            "description": "Optional output tokens generated by the agent."
+          }
+        },
+        "required": [
+          "task_id",
+          "session_id",
+          "status"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "heartbeat_task",
+      "description": "Keep a PROCESSING task alive — prevents the watchdog from marking it failed. Call periodically while the task is being worked on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session that claimed the task."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "ID of the PROCESSING task to keep alive."
+          }
+        },
+        "required": [
+          "task_id",
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "terminate_ai_session",
+      "description": "Terminate an external AI agent session. Sends SIGTERM by default, or SIGKILL when force=true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "description": "Send SIGKILL instead of SIGTERM (default false)."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session to terminate."
+          }
+        },
+        "required": [
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "deregister_ai_session",
+      "description": "Soft-disconnect an AI agent session, marking it as disconnected without killing the process.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session to deregister."
+          }
+        },
+        "required": [
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "heartbeat_ai_session",
+      "description": "Refresh the last-activity timestamp of an AI session to keep it alive.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session to heartbeat."
+          }
+        },
+        "required": [
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "purge_disconnected_sessions",
+      "description": "Delete all AI sessions with status 'disconnected' that have been inactive for more than 2 hours. Returns the number purged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_discovered_agents",
+      "description": "Return AI agent tools detected on the local system (Claude CLI, VS Code Copilot, etc.).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "delegate_to_nexus",
+      "description": "Delegate an AI agent session to the nexus task queue and return the workflow instruction string.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session to delegate."
+          }
+        },
+        "required": [
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_discovered_plans",
+      "description": "Scan for plan/task/orchestration files in a project directory. Returns nexus orchestrator.json, markdown task files, Cursor rules, MCP configs, and more. The response includes projectPath, fileCount, byKind (counts per tool kind), activeTool (dominant AI tool detected), and files (full list).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root to scan"
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_usage",
+      "description": "Tokens and cost the models consumed, added up per provider, model and role, from the usage ledger: input, output and cached tokens, and the list-price cost when the provider reports it. Use it to see which role or model burns the quota.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_path": {
+            "type": "string",
+            "description": "Optional project repository path to filter usage for a specific project."
+          },
+          "since": {
+            "type": "string",
+            "description": "Start of the window: a duration back from now (90m, 24h, 7d), an RFC 3339 time, or all. Default 24h."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_routing",
+      "description": "Show how Nexus would order the providers for a task of a role in a project right now: the project's model ladder (cheapest first), which providers are cooling down after a limit, and the plan's own quota readings. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root"
+          },
+          "role": {
+            "type": "string",
+            "description": "The task role, for example coder, tester, architect"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "howto",
+      "description": "Return a complete integration guide — what nexusOrchestrator does, all tools, workflow patterns for worker/planner/orchestrator roles, and HTTP endpoint reference. Call this first when you connect.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "howto_brief",
+      "description": "Get the ultra-compact integration guide (~200 tokens). RECOMMENDED as first call for small-context models (\u003c 64K token context window). Use howto for the full guide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
+      "name": "get_onboarding_context",
+      "description": "Get a token-budgeted (\u003c 800 tokens) Tier 0/1 onboarding summary of the project for agent bootstrap (stack, invariants, test commands, active plan/tasks).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxTokens": {
+            "type": "number",
+            "description": "Maximum tokens to return (default: 800)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "get_project_context",
+      "description": "Get the macro context for a project (Architectures, Conventions, File Maps) bounded by a token budget.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxTokens": {
+            "type": "number",
+            "description": "Maximum tokens to return (default: 400)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "get_focused_context",
+      "description": "Get task-specific micro context (Learning, Definitions, Gotchas) bounded by a token budget.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxTokens": {
+            "type": "number",
+            "description": "Maximum tokens to return (default: 400)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root, or '*' / empty to search across all projects"
+          },
+          "question": {
+            "type": "string",
+            "description": "Semantic search query to match against knowledge"
+          }
+        },
+        "required": [
+          "projectPath",
+          "question"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "search_knowledge",
+      "description": "Perform full-text search across the project's knowledge base or across all projects.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Max results to return"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root, or '*' / empty to search across all projects"
+          },
+          "query": {
+            "type": "string",
+            "description": "The FTS query"
+          }
+        },
+        "required": [
+          "projectPath",
+          "query"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "get_brain_status",
+      "description": "Check the knowledge repository status for a project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "ingest_knowledge",
+      "description": "Ingest either a markdown file (filePath) or a single structured knowledge entry (kind, topic, content) into the project knowledge repository.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Markdown content for a single knowledge entry"
+          },
+          "filePath": {
+            "type": "string",
+            "description": "Path to the markdown file to ingest (when ingesting a file)"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Knowledge kind: architecture, convention, learning, glossary, decision, file_map (when ingesting a single entry)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project root"
+          },
+          "topic": {
+            "type": "string",
+            "description": "Topic title for a single knowledge entry"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "init_project",
+      "description": "Auto-ingest CLAUDE.md and initialize a project's knowledge base",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "claudeMDPath": {
+            "type": "string",
+            "description": "Path to CLAUDE.md (optional, auto-detected if empty)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "list_knowledge",
+      "description": "List all knowledge entries for a project, optionally filtered by kind",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Knowledge kind filter (optional)"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "delete_knowledge",
+      "description": "Delete a knowledge entry by ID",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Knowledge entry ID"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "brainServer": true
+    },
+    {
+      "name": "get_file_map",
+      "description": "Get the file path map for a project from the knowledge base",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "focusArea": {
+            "type": "string",
+            "description": "Optional focus area filter"
+          },
+          "projectPath": {
+            "type": "string",
+            "description": "Absolute path to the project"
+          }
+        },
+        "required": [
+          "projectPath"
+        ]
+      },
+      "brainServer": true
+    }
+  ]
+}

@@ -153,14 +153,7 @@ func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Only guard /api/* and the gateway under /v1. UI routes remain public so the app can load.
-		path := r.URL.Path
-		if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/v1/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-		// Allow unauthenticated health and discovery docs.
-		if path == "/api/health" || path == "/api/howto" || path == "/.well-known/nexus.json" {
+		if !requiresToken(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -194,6 +187,13 @@ func (s *Server) Handler() http.Handler {
 	r.Use(s.workspaceMiddleware)
 	r.Use(securityHeaders)
 
+	s.mount(r)
+	return r
+}
+
+// mount registers every route of the server on r. Handler and the published contract both use it, so
+// the contract lists exactly the routes that are served.
+func (s *Server) mount(r chi.Router) {
 	s.routeUI(r)
 	s.routeTasks(r)
 	s.routeProviders(r)
@@ -201,8 +201,20 @@ func (s *Server) Handler() http.Handler {
 	s.routeSystem(r)
 	s.routeBrain(r)
 	s.routeGateway(r)
+}
 
-	return r
+// requiresToken reports whether a request path needs the bearer token when one is configured. Only
+// /api/* and the gateway under /v1 are guarded; UI routes stay public so the app can load, and health
+// and the discovery documents are public so a client can find out how to authenticate.
+func requiresToken(path string) bool {
+	if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/v1/") {
+		return false
+	}
+	switch path {
+	case "/api/health", "/api/howto", "/.well-known/nexus.json":
+		return false
+	}
+	return true
 }
 
 // writeJSONError sets Content-Type to application/json, writes the HTTP status

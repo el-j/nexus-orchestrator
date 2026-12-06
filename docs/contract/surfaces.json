@@ -1,0 +1,753 @@
+{
+  "cli": [
+    {
+      "binary": "nexus-brain",
+      "command": "",
+      "summary": "Nexus Brain — Standalone RAG, semantic search, and knowledge management"
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "context",
+      "summary": "Assemble a token-budget-constrained context response for a project",
+      "flags": [
+        "max-tokens",
+        "project",
+        "question"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "delete",
+      "summary": "Delete a knowledge entry by ID",
+      "flags": [
+        "id"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "file-map",
+      "summary": "Print the file map entries for a project",
+      "flags": [
+        "focus",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "ingest",
+      "summary": "Ingest a markdown file or a single knowledge entry into the project knowledge repository",
+      "flags": [
+        "content",
+        "file",
+        "kind",
+        "project",
+        "topic"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "init",
+      "summary": "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
+      "flags": [
+        "file",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "list",
+      "summary": "List knowledge entries for a project, optionally filtered by kind",
+      "flags": [
+        "kind",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "mcp",
+      "summary": "Run a dedicated Nexus Brain MCP server exposing knowledge tools",
+      "flags": [
+        "port",
+        "stdio"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "search",
+      "summary": "Search the knowledge base for a specific project or across all projects",
+      "flags": [
+        "all",
+        "limit",
+        "project",
+        "query"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "status",
+      "summary": "Get the knowledge base status for a project",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "",
+      "summary": "nexusOrchestrator — Local-first AI orchestrator CLI"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "auto",
+      "summary": "Drive Project Auto-Mode (autonomous Brain -\u003e Plan -\u003e Execute -\u003e Verify -\u003e Learn loop)"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "auto start",
+      "summary": "Start Auto-Mode for a project (decomposes goal or executes backlog)",
+      "flags": [
+        "json",
+        "max-repairs",
+        "max-tasks",
+        "max-turns",
+        "panel",
+        "playbook",
+        "project",
+        "verify",
+        "wait"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "auto status",
+      "summary": "Show Auto-Mode run status",
+      "flags": [
+        "json",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "auto stop",
+      "summary": "Stop an active Auto-Mode run"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "backlog",
+      "summary": "List backlog (DRAFT/BACKLOG) tasks for a project",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain",
+      "summary": "Manage the Nexus Brain project knowledge repository"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain context",
+      "summary": "Assemble a token-budget-constrained context response for a project",
+      "flags": [
+        "max-tokens",
+        "project",
+        "question"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain delete",
+      "summary": "Delete a knowledge entry by ID",
+      "flags": [
+        "id"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain file-map",
+      "summary": "Print the file map entries for a project",
+      "flags": [
+        "focus",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain ingest",
+      "summary": "Ingest a markdown file or a single knowledge entry into the project knowledge repository",
+      "flags": [
+        "content",
+        "file",
+        "kind",
+        "project",
+        "topic"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain init",
+      "summary": "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
+      "flags": [
+        "file",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain list",
+      "summary": "List knowledge entries for a project, optionally filtered by kind",
+      "flags": [
+        "kind",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain mcp",
+      "summary": "Run a dedicated Nexus Brain MCP server exposing knowledge tools",
+      "flags": [
+        "port",
+        "stdio"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain search",
+      "summary": "Search the knowledge base for a specific project or across all projects",
+      "flags": [
+        "all",
+        "limit",
+        "project",
+        "query"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain status",
+      "summary": "Get the knowledge base status for a project",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "connect",
+      "summary": "Connect the AI agents on this machine (Antigravity, Cursor, Claude Code) to the Nexus MCP server",
+      "flags": [
+        "agent",
+        "write"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "draft",
+      "summary": "Create a draft task without queuing it",
+      "flags": [
+        "instruction",
+        "model",
+        "priority",
+        "project",
+        "provider",
+        "provider-hint",
+        "role",
+        "tags",
+        "target"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "execute",
+      "summary": "Execute task code generation with self-healing verification",
+      "flags": [
+        "cmd",
+        "heal",
+        "instruction",
+        "project",
+        "target",
+        "task",
+        "task-file",
+        "turns"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "inspect",
+      "summary": "Inspect project repository for file size and quality invariant compliance",
+      "flags": [
+        "json",
+        "policy",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "orchestrate",
+      "summary": "Execute an end-to-end unified orchestration pipeline",
+      "flags": [
+        "json",
+        "max-turns",
+        "model",
+        "project",
+        "role",
+        "target",
+        "verify"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "policy",
+      "summary": "Show or change a project's routing and token policy (.nexus/policy.json)"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "policy set",
+      "summary": "Change fields of the project's policy; fields not given stay as they are",
+      "flags": [
+        "budget",
+        "context-budget",
+        "history-budget",
+        "ladder",
+        "project",
+        "quota-threshold"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "policy show",
+      "summary": "Print the project's policy as JSON",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "promote",
+      "summary": "Promote a draft/backlog task to the execution queue"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "providers",
+      "summary": "Show the status of all registered LLM backends"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "queue",
+      "summary": "Manage the task queue"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "queue cancel",
+      "summary": "Cancel a queued task by ID"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "queue get",
+      "summary": "Fetch details for a specific task by ID"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "queue list",
+      "summary": "List all pending and processing tasks"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "routing",
+      "summary": "Show the order in which providers would be tried for a role in a project (ladder, cooldowns, quota)",
+      "flags": [
+        "project",
+        "role"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "update",
+      "summary": "Update mutable fields on an existing task",
+      "flags": [
+        "instruction",
+        "model",
+        "priority",
+        "provider",
+        "provider-hint",
+        "status",
+        "tags",
+        "target"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "usage",
+      "summary": "Show the tokens and cost the models consumed, per provider, model and role",
+      "flags": [
+        "project",
+        "since"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "verify",
+      "summary": "Enforce project quality invariants and execute verification commands",
+      "flags": [
+        "cmd",
+        "file",
+        "max-source",
+        "max-test",
+        "policy",
+        "project",
+        "proof",
+        "test-first"
+      ]
+    },
+    {
+      "binary": "nexus-router",
+      "command": "",
+      "summary": "nexus-router — Standalone LLM Gateway \u0026 OpenAI-compatible proxy"
+    },
+    {
+      "binary": "nexus-router",
+      "command": "prompt",
+      "summary": "Send a prompt directly through the optimal provider ladder",
+      "flags": [
+        "model",
+        "project",
+        "role",
+        "stream"
+      ]
+    },
+    {
+      "binary": "nexus-router",
+      "command": "providers",
+      "summary": "List registered providers in JSON format"
+    },
+    {
+      "binary": "nexus-router",
+      "command": "routing",
+      "summary": "Preview provider routing chain and ladder",
+      "flags": [
+        "project",
+        "role"
+      ]
+    },
+    {
+      "binary": "nexus-router",
+      "command": "serve",
+      "summary": "Start the OpenAI-compatible reverse proxy HTTP server",
+      "flags": [
+        "api-key",
+        "host",
+        "port",
+        "project",
+        "role"
+      ]
+    },
+    {
+      "binary": "nexus-router",
+      "command": "status",
+      "summary": "Show status of LLM providers and active cooldowns"
+    },
+    {
+      "binary": "nexus-runner",
+      "command": "",
+      "summary": "nexus-runner — Standalone verification gate \u0026 task execution engine"
+    },
+    {
+      "binary": "nexus-runner",
+      "command": "execute",
+      "summary": "Execute task code generation with self-healing verification",
+      "flags": [
+        "cmd",
+        "heal",
+        "instruction",
+        "project",
+        "target",
+        "task",
+        "task-file",
+        "turns"
+      ]
+    },
+    {
+      "binary": "nexus-runner",
+      "command": "inspect",
+      "summary": "Inspect project repository for file size and quality invariant compliance",
+      "flags": [
+        "json",
+        "policy",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-runner",
+      "command": "verify",
+      "summary": "Enforce project quality invariants and execute verification commands",
+      "flags": [
+        "cmd",
+        "file",
+        "max-source",
+        "max-test",
+        "policy",
+        "project",
+        "proof",
+        "test-first"
+      ]
+    }
+  ],
+  "contractVersion": "1.0.0",
+  "desktopBindings": [
+    {
+      "name": "AddProviderConfig",
+      "summary": "AddProviderConfig persists a new provider configuration and registers its adapter."
+    },
+    {
+      "name": "CancelTask",
+      "summary": "CancelTask cancels a queued task."
+    },
+    {
+      "name": "ClaimTask",
+      "summary": "ClaimTask assigns a QUEUED task to the given AI session."
+    },
+    {
+      "name": "CreateDraft",
+      "summary": "CreateDraft creates a task idea (DRAFT status) without entering the execution queue."
+    },
+    {
+      "name": "DeleteKnowledge",
+      "summary": "DeleteKnowledge removes a knowledge entry by ID."
+    },
+    {
+      "name": "DeregisterAISession",
+      "summary": "DeregisterAISession removes the AI session with the given ID."
+    },
+    {
+      "name": "GetActivityTimeline",
+      "summary": "GetActivityTimeline returns a cross-agent chronological activity feed."
+    },
+    {
+      "name": "GetAllTasks",
+      "summary": "GetAllTasks returns every task regardless of status."
+    },
+    {
+      "name": "GetBacklog",
+      "summary": "GetBacklog returns DRAFT and BACKLOG tasks for the given project path."
+    },
+    {
+      "name": "GetBrainStatus",
+      "summary": "GetBrainStatus retrieves the state of the project knowledge store."
+    },
+    {
+      "name": "GetDiscoveredProviders",
+      "summary": "GetDiscoveredProviders returns system-detected AI tools (not yet promoted)."
+    },
+    {
+      "name": "GetFileMap",
+      "summary": "GetFileMap returns the ordered list of file paths from file_map knowledge entries."
+    },
+    {
+      "name": "GetFocusedContext",
+      "summary": "GetFocusedContext searches the brain context relative to a specific reasoning query."
+    },
+    {
+      "name": "GetProjectContext",
+      "summary": "GetProjectContext fetches top-level context for the project footprint."
+    },
+    {
+      "name": "GetProviderModels",
+      "summary": "GetProviderModels returns the model catalogue of the named provider."
+    },
+    {
+      "name": "GetProviders",
+      "summary": "GetProviders returns the status of all registered LLM backends."
+    },
+    {
+      "name": "GetQueue",
+      "summary": "GetQueue returns all pending tasks for the dashboard."
+    },
+    {
+      "name": "GetRecentActivities",
+      "summary": "GetRecentActivities returns recent AI activities for the observatory dashboard."
+    },
+    {
+      "name": "GetRuntimeConfig",
+      "summary": "GetRuntimeConfig returns the current effective runtime configuration."
+    },
+    {
+      "name": "GetServerAddr",
+      "summary": "GetServerAddr returns the base HTTP URL of the embedded API server so the"
+    },
+    {
+      "name": "GetTask",
+      "summary": "GetTask retrieves a specific task by ID."
+    },
+    {
+      "name": "HeartbeatAISession",
+      "summary": "HeartbeatAISession refreshes the last-activity timestamp of the AI session with the given ID."
+    },
+    {
+      "name": "IngestContent",
+      "summary": "IngestContent adds markdown supplied by the UI (the contents of a file picked"
+    },
+    {
+      "name": "IngestKnowledge",
+      "summary": "IngestKnowledge processes a markdown file to be added to the project's brain."
+    },
+    {
+      "name": "InitProject",
+      "summary": "InitProject initialises the project brain, optionally seeding from a CLAUDE.md file."
+    },
+    {
+      "name": "ListAISessions",
+      "summary": "ListAISessions returns all registered AI sessions."
+    },
+    {
+      "name": "ListKnowledge",
+      "summary": "ListKnowledge returns all knowledge entries for a project, optionally filtered by kind."
+    },
+    {
+      "name": "ListProviderConfigs",
+      "summary": "ListProviderConfigs returns all persisted provider configuration records."
+    },
+    {
+      "name": "PromoteTask",
+      "summary": "PromoteTask transitions a DRAFT or BACKLOG task to QUEUED and enqueues it for execution."
+    },
+    {
+      "name": "PurgeDisconnectedSessions",
+      "summary": "PurgeDisconnectedSessions deletes all AI sessions that are disconnected and"
+    },
+    {
+      "name": "RegisterAISession",
+      "summary": "RegisterAISession registers a new AI session and returns it with a server-assigned ID."
+    },
+    {
+      "name": "RegisterCloudProvider",
+      "summary": "RegisterCloudProvider adds a new LLM backend from the UI."
+    },
+    {
+      "name": "RemoveProvider",
+      "summary": "RemoveProvider deregisters the named LLM backend."
+    },
+    {
+      "name": "RemoveProviderConfig",
+      "summary": "RemoveProviderConfig deletes a persisted provider configuration by ID."
+    },
+    {
+      "name": "SearchKnowledge",
+      "summary": "SearchKnowledge allows full text search on the sqlite index store."
+    },
+    {
+      "name": "SubmitTask",
+      "summary": "SubmitTask forwards a task from the frontend to the orchestrator."
+    },
+    {
+      "name": "TriggerScan",
+      "summary": "TriggerScan requests an immediate system scan for AI providers."
+    },
+    {
+      "name": "UnwatchWorkspace",
+      "summary": "UnwatchWorkspace unregisters a workspace directory from active file monitoring."
+    },
+    {
+      "name": "UpdateProviderConfig",
+      "summary": "UpdateProviderConfig overwrites an existing provider configuration."
+    },
+    {
+      "name": "UpdateRuntimeConfig",
+      "summary": "UpdateRuntimeConfig applies a partial update to the runtime configuration."
+    },
+    {
+      "name": "UpdateTask",
+      "summary": "UpdateTask updates mutable fields on an existing task."
+    },
+    {
+      "name": "UpdateTaskStatus",
+      "summary": "UpdateTaskStatus allows an external AI session to report task completion or failure."
+    },
+    {
+      "name": "WatchWorkspace",
+      "summary": "WatchWorkspace registers a workspace directory to be actively monitored for file changes."
+    }
+  ],
+  "editorCommands": [
+    {
+      "id": "nexus.brain.ingest",
+      "title": "Nexus: Ingest Knowledge into Brain"
+    },
+    {
+      "id": "nexus.brain.init",
+      "title": "Nexus: Initialize Project Brain"
+    },
+    {
+      "id": "nexus.brain.search",
+      "title": "Nexus: Search Project Brain"
+    },
+    {
+      "id": "nexus.brain.status",
+      "title": "Nexus: Get Brain Status"
+    },
+    {
+      "id": "nexus.cancelTask",
+      "title": "Nexus: Cancel Task"
+    },
+    {
+      "id": "nexus.configurePlanFolders",
+      "title": "Nexus: Choose Plan and Task Folders"
+    },
+    {
+      "id": "nexus.connectAgent",
+      "title": "Nexus: Connect This Editor's Agent"
+    },
+    {
+      "id": "nexus.delegateAllSessions",
+      "title": "Delegate All Active Agents"
+    },
+    {
+      "id": "nexus.delegateToNexus",
+      "title": "Send to Nexus Orchestrator"
+    },
+    {
+      "id": "nexus.reconnect",
+      "title": "Nexus: Reconnect to Daemon"
+    },
+    {
+      "id": "nexus.refreshAISessions",
+      "title": "Refresh AI Agents"
+    },
+    {
+      "id": "nexus.refreshWorkspaceAgents",
+      "title": "Nexus: Refresh Workspace Agents"
+    },
+    {
+      "id": "nexus.selectProvider",
+      "title": "Nexus: Select Provider / Model"
+    },
+    {
+      "id": "nexus.sendCurrentContext",
+      "title": "Nexus: Send Current Context To Queue"
+    },
+    {
+      "id": "nexus.showActivityLog",
+      "title": "Nexus: Show Activity Log"
+    },
+    {
+      "id": "nexus.showLiveOutput",
+      "title": "Nexus: Show Live Task Output"
+    },
+    {
+      "id": "nexus.showProviders",
+      "title": "Nexus: Show Providers"
+    },
+    {
+      "id": "nexus.statusBarAction",
+      "title": "Nexus: Status Bar Actions"
+    },
+    {
+      "id": "nexus.submitTask",
+      "title": "Nexus: Compose Manual Task"
+    },
+    {
+      "id": "nexus.toggleWorkspaceScope",
+      "title": "Nexus: Toggle Workspace Scope"
+    },
+    {
+      "id": "nexus.viewQueue",
+      "title": "Nexus: View Task Queue"
+    }
+  ]
+}

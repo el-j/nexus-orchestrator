@@ -4,7 +4,7 @@ title: 'Decision D1: ownership and audience boundaries between Nexus and Virtual
 role: owner
 planId: PLAN-086
 phase: 1
-status: todo
+status: done
 issue: 220
 createdAt: 2026-12-06T00:00:00Z
 ---
@@ -20,7 +20,7 @@ Phase 1: Service contract. Part of PLAN-086 and the v0.16.0 epic; source: `docs/
 
 ## Acceptance criteria
 
-- [ ] Written decision, linked from the epic. Blocks 690 to 692.
+- [x] Written decision, linked from the epic. Blocks 690 to 692.
 
 ## Rules
 

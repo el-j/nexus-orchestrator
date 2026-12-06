@@ -31,3 +31,9 @@ Phase 0: Weeding. Part of PLAN-086 and the v0.16.0 epic; source: `docs/2026-12-0
 - Never lower a gate; ask the owner instead.
 
 Depends on: TASK-683, TASK-684, TASK-685, TASK-686, TASK-687
+
+## Progress
+
+Done (PRs #248, #250): dupl, revive unused-\*, gocritic httpNoBody/octalLiteral and gocognit 25 are on in
+golangci-lint; gocyclo ratchet is 19.
+Left: TypeScript duplicate check, and the 400/600 file-size cap (needs the frontend splits in TASK-686).

@@ -1,0 +1,4383 @@
+{
+  "components": {
+    "schemas": {
+      "AIActivity": {
+        "properties": {
+          "activityType": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "model": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tokensIn": {
+            "type": "integer"
+          },
+          "tokensOut": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AISession": {
+        "properties": {
+          "agentCapabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentActivity": {
+            "type": "string"
+          },
+          "delegatedToNexus": {
+            "type": "boolean"
+          },
+          "delegationTimestamp": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detectionMethod": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastActivity": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastMessage": {
+            "type": "string"
+          },
+          "messageCount": {
+            "type": "integer"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "routedTaskIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tokensUsed": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AutoModeRequest": {
+        "properties": {
+          "delegateToSessions": {
+            "type": "boolean"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "maxAgentTurns": {
+            "type": "integer"
+          },
+          "maxRepairAttempts": {
+            "type": "integer"
+          },
+          "maxTasks": {
+            "type": "integer"
+          },
+          "playbook": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "reviewPanel": {
+            "type": "boolean"
+          },
+          "verifyCommand": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AutoModeRun": {
+        "properties": {
+          "activeRole": {
+            "type": "string"
+          },
+          "completedTasks": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "failedTasks": {
+            "type": "integer"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "learningsSaved": {
+            "type": "integer"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "playbook": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "repairAttempts": {
+            "type": "integer"
+          },
+          "reviewPanel": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "taskIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "BrainStatus": {
+        "properties": {
+          "entryCount": {
+            "type": "integer"
+          },
+          "initialized": {
+            "type": "boolean"
+          },
+          "kindCounts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "lastUpdated": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "totalTokens": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ContextQuery": {
+        "properties": {
+          "focusArea": {
+            "type": "string"
+          },
+          "maxTokens": {
+            "type": "integer"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "modelTier": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ContextResponse": {
+        "properties": {
+          "modelTier": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSection"
+            },
+            "type": "array"
+          },
+          "suggestedFiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tokenBudget": {
+            "type": "integer"
+          },
+          "tokensSaved": {
+            "type": "integer"
+          },
+          "tokensUsed": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ContextSection": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "integer"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DiscoveredAgent": {
+        "properties": {
+          "cliPath": {
+            "type": "string"
+          },
+          "configPath": {
+            "type": "string"
+          },
+          "detectionMethod": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isRunning": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastSeen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mcpEndpoint": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentAgentId": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          },
+          "processName": {
+            "type": "string"
+          },
+          "subAgentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workingDir": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DiscoveredPlanFile": {
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastModified": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LogEntry": {
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlanFilesPolicy": {
+        "properties": {
+          "discover": {
+            "type": "boolean"
+          },
+          "plans": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectKnowledge": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "embedding": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "relevanceScore": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "tokenCount": {
+            "type": "integer"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectPolicy": {
+        "properties": {
+          "budgets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProviderBudget"
+            },
+            "type": "object"
+          },
+          "contextBudget": {
+            "type": "integer"
+          },
+          "historyBudget": {
+            "type": "integer"
+          },
+          "ladder": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "maxFileLines": {
+            "type": "integer"
+          },
+          "planFiles": {
+            "$ref": "#/components/schemas/PlanFilesPolicy"
+          },
+          "quotaThreshold": {
+            "type": "number"
+          },
+          "remember": {
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "testsFirst": {
+            "type": "boolean"
+          },
+          "verify": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProviderBudget": {
+        "properties": {
+          "dailyTokens": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ProviderConfig": {
+        "properties": {
+          "apiKey": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProviderInfo": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "activeModel": {
+            "type": "string"
+          },
+          "baseURL": {
+            "type": "string"
+          },
+          "consecutiveFails": {
+            "type": "integer"
+          },
+          "contextLimit": {
+            "type": "integer"
+          },
+          "cooldownReason": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "lastChecked": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "latencyMs": {
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/QuotaReading"
+          },
+          "rateLimited": {
+            "type": "boolean"
+          },
+          "rateLimitedUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timeoutSec": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "QuotaReading": {
+        "properties": {
+          "resetsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "utilization": {
+            "type": "number"
+          },
+          "window": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RoutingEntry": {
+        "properties": {
+          "cooldownReason": {
+            "type": "string"
+          },
+          "coolingUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "rung": {
+            "type": "integer"
+          },
+          "utilization": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "RoutingPreview": {
+        "properties": {
+          "ladder": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingEntry"
+            },
+            "type": "array"
+          },
+          "quotaThreshold": {
+            "type": "number"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Task": {
+        "properties": {
+          "agentic": {
+            "type": "boolean"
+          },
+          "aiSessionId": {
+            "type": "string"
+          },
+          "captureOutput": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "contextFiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dependsOn": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "logs": {
+            "type": "string"
+          },
+          "maxAgentTurns": {
+            "type": "integer"
+          },
+          "maxCorrectionTurns": {
+            "type": "integer"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "providerHint": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "ranBy": {
+            "type": "string"
+          },
+          "retryCount": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targetFile": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationCommand": {
+            "type": "string"
+          },
+          "verificationOutput": {
+            "type": "string"
+          },
+          "waitUntil": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Workspace": {
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "writable": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "claimRequest": {
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "errorBody": {
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "heartbeatRequest": {
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "howToConnection": {
+        "properties": {
+          "dashboard": {
+            "type": "string"
+          },
+          "discovery": {
+            "type": "string"
+          },
+          "http_api": {
+            "type": "string"
+          },
+          "mcp_endpoint": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "howToDoc": {
+        "properties": {
+          "ai_workflows": {
+            "$ref": "#/components/schemas/howToWorkflows"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/howToConnection"
+          },
+          "description": {
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/howToExample"
+            },
+            "type": "array"
+          },
+          "http_endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/howToEndpoint"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quick_start": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "howToEndpoint": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "howToExample": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "howToWorkflows": {
+        "properties": {
+          "as_orchestrator": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "as_planner": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "as_worker": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ingestContentRequest": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ingestFileRequest": {
+        "properties": {
+          "filePath": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "initProjectRequest": {
+        "properties": {
+          "claudeMDPath": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "nexusDiscoveryAPI": {
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "string"
+          },
+          "health": {
+            "type": "string"
+          },
+          "howto": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "nexusDiscoveryDoc": {
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/nexusDiscoveryAPI"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "mcp": {
+            "$ref": "#/components/schemas/nexusDiscoveryMCP"
+          },
+          "name": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "nexusDiscoveryMCP": {
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "policyReply": {
+        "properties": {
+          "found": {
+            "type": "boolean"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ProjectPolicy"
+          }
+        },
+        "type": "object"
+      },
+      "putRuntimeConfigRequest": {
+        "properties": {
+          "apiToken": {
+            "type": "string"
+          },
+          "defaultLadder": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "mcpToken": {
+            "type": "string"
+          },
+          "queueCap": {
+            "type": "integer"
+          },
+          "rotateApiToken": {
+            "type": "boolean"
+          },
+          "rotateMcpToken": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "runtimeConfigResponse": {
+        "properties": {
+          "apiToken": {
+            "type": "string"
+          },
+          "apiTokenEnabled": {
+            "type": "boolean"
+          },
+          "defaultLadder": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "mcpToken": {
+            "type": "string"
+          },
+          "mcpTokenEnabled": {
+            "type": "boolean"
+          },
+          "queueCap": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "taskAcceptedReply": {
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "taskRequest": {
+        "properties": {
+          "agentic": {
+            "type": "boolean"
+          },
+          "aiSessionId": {
+            "type": "string"
+          },
+          "captureOutput": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "contextFiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dependsOn": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "logs": {
+            "type": "string"
+          },
+          "maxAgentTurns": {
+            "type": "integer"
+          },
+          "maxCorrectionTurns": {
+            "type": "integer"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "providerHint": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "ranBy": {
+            "type": "string"
+          },
+          "retryCount": {
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targetFile": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationCommand": {
+            "type": "string"
+          },
+          "verificationOutput": {
+            "type": "string"
+          },
+          "waitUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "taskStatusRequest": {
+        "properties": {
+          "logs": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "terminateRequest": {
+        "properties": {
+          "force": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "Required on /api/* and /v1/* when the daemon has an API token (NEXUS_API_TOKEN or the setting). Without a token the API is open on the loopback.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Generated from the daemon's route table and types; do not edit. See docs/contract/README.md.",
+    "title": "Nexus Orchestrator REST API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/.well-known/nexus.json": {
+      "get": {
+        "operationId": "get__well_known_nexus_json",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/nexusDiscoveryDoc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [],
+        "summary": "Discovery document: where the REST and MCP servers are",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/activities": {
+      "get": {
+        "operationId": "get_api_activities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AIActivity"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agent activity of a project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/activities/timeline": {
+      "get": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "get_api_activities_timeline",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Activity grouped over time",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/ai-sessions": {
+      "delete": {
+        "description": "Reply: {deleted: number}.",
+        "operationId": "delete_api_ai_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Purge sessions that have been disconnected for a long time",
+        "tags": [
+          "agents"
+        ]
+      },
+      "get": {
+        "operationId": "get_api_ai_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AISession"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List agent sessions",
+        "tags": [
+          "agents"
+        ]
+      },
+      "post": {
+        "operationId": "post_api_ai_sessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AISession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AISession"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register an agent session",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/discovered": {
+      "get": {
+        "operationId": "get_api_ai_sessions_discovered",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredAgent"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List agent tools found on this machine",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/{id}": {
+      "delete": {
+        "operationId": "delete_api_ai_sessions_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deregister a session",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/{id}/delegate": {
+      "post": {
+        "description": "Reply: {instruction, sessionId}.",
+        "operationId": "post_api_ai_sessions_by_id_delegate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand a session's work to Nexus",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/{id}/heartbeat": {
+      "post": {
+        "operationId": "post_api_ai_sessions_by_id_heartbeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a session alive",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/{id}/tasks": {
+      "get": {
+        "operationId": "get_api_ai_sessions_by_id_tasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the tasks a session has claimed",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/ai-sessions/{id}/terminate": {
+      "post": {
+        "operationId": "post_api_ai_sessions_by_id_terminate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/terminateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a session; force kills a process that does not stop",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/auto": {
+      "get": {
+        "operationId": "get_api_auto",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutoModeRun"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List Auto-Mode runs",
+        "tags": [
+          "auto-mode"
+        ]
+      }
+    },
+    "/api/auto/start": {
+      "post": {
+        "operationId": "post_api_auto_start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoModeRun"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start an Auto-Mode run for a project",
+        "tags": [
+          "auto-mode"
+        ]
+      }
+    },
+    "/api/auto/{id}": {
+      "get": {
+        "operationId": "get_api_auto_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoModeRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one Auto-Mode run",
+        "tags": [
+          "auto-mode"
+        ]
+      }
+    },
+    "/api/auto/{id}/stop": {
+      "post": {
+        "description": "Reply: {id, stopped: true}.",
+        "operationId": "post_api_auto_by_id_stop",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop an Auto-Mode run",
+        "tags": [
+          "auto-mode"
+        ]
+      }
+    },
+    "/api/brain/context": {
+      "post": {
+        "operationId": "post_api_brain_context",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assemble a token-budgeted briefing for a project",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/file-map": {
+      "get": {
+        "description": "Reply: {filePaths: string[]}.",
+        "operationId": "get_api_brain_file_map",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "focusArea",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The file paths the brain knows",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/focused-context": {
+      "post": {
+        "operationId": "post_api_brain_focused_context",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assemble a briefing focused on a question",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/ingest": {
+      "post": {
+        "description": "Reply: {ingestedSections: number}.",
+        "operationId": "post_api_brain_ingest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ingestFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a file into the project brain",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/ingest-content": {
+      "post": {
+        "description": "Reply: {ingestedSections: number}.",
+        "operationId": "post_api_brain_ingest_content",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ingestContentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put uploaded text into the project brain",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/init": {
+      "post": {
+        "operationId": "post_api_brain_init",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/initProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrainStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Introduce a project: read its instruction files and write a default policy",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/knowledge": {
+      "get": {
+        "operationId": "get_api_brain_knowledge",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectKnowledge"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List knowledge entries",
+        "tags": [
+          "brain"
+        ]
+      },
+      "post": {
+        "operationId": "post_api_brain_knowledge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectKnowledge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectKnowledge"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Store one knowledge entry",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/knowledge/{id}": {
+      "delete": {
+        "operationId": "delete_api_brain_knowledge_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a knowledge entry",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/onboarding": {
+      "get": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "get_api_brain_onboarding",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxTokens",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Everything an agent needs to start on a project",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/search": {
+      "get": {
+        "description": "Reply: {results: ContextSection[]}.",
+        "operationId": "get_api_brain_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the brain",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/brain/status": {
+      "get": {
+        "operationId": "get_api_brain_status",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrainStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "How much the brain knows about a project",
+        "tags": [
+          "brain"
+        ]
+      }
+    },
+    "/api/config": {
+      "get": {
+        "operationId": "get_api_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/runtimeConfigResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the runtime configuration (tokens are reported as on or off)",
+        "tags": [
+          "system"
+        ]
+      },
+      "put": {
+        "operationId": "put_api_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/putRuntimeConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/runtimeConfigResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the runtime configuration",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/events": {
+      "get": {
+        "description": "Send Last-Event-ID or ?since= to replay events missed. See docs/streaming.md.",
+        "operationId": "get_api_events",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stream task and log events (Server-Sent Events)",
+        "tags": [
+          "events"
+        ],
+        "x-stream": true
+      }
+    },
+    "/api/events/latest": {
+      "get": {
+        "description": "Reply: {id: number}.",
+        "operationId": "get_api_events_latest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The id of the newest task event, for resuming a stream",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Reply: {status: ok, service}.",
+        "operationId": "get_api_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [],
+        "summary": "Is the daemon up",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/howto": {
+      "get": {
+        "operationId": "get_api_howto",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/howToDoc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [],
+        "summary": "The machine-readable integration guide",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "operationId": "get_api_logs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Recent daemon log lines",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/plans/discovered": {
+      "get": {
+        "operationId": "get_api_plans_discovered",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredPlanFile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Plan and task files found in the project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/plans/discovered/scan": {
+      "post": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "post_api_plans_discovered_scan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Scan for plan and task files now",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/policy": {
+      "get": {
+        "operationId": "get_api_policy",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/policyReply"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read a project's .nexus/policy.json",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "put_api_policy",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/policyReply"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Write a project's .nexus/policy.json",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/providers": {
+      "get": {
+        "operationId": "get_api_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderInfo"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the running providers with their models and health",
+        "tags": [
+          "providers"
+        ]
+      },
+      "post": {
+        "description": "Reply: {name, kind}.",
+        "operationId": "post_api_providers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register a provider at runtime",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/config": {
+      "get": {
+        "description": "The API key is masked in every reply.",
+        "operationId": "get_api_providers_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderConfig"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List stored provider configurations",
+        "tags": [
+          "providers"
+        ]
+      },
+      "post": {
+        "description": "The API key is masked in every reply.",
+        "operationId": "post_api_providers_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderConfig"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Store a provider configuration",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/config/{id}": {
+      "delete": {
+        "operationId": "delete_api_providers_config_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a stored provider configuration",
+        "tags": [
+          "providers"
+        ]
+      },
+      "put": {
+        "operationId": "put_api_providers_config_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderConfig"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a stored provider configuration",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/discovered": {
+      "get": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "get_api_providers_discovered",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List providers found on this machine",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/discovered/scan": {
+      "post": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "post_api_providers_discovered_scan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Scan this machine for providers now",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/promote/{id}": {
+      "post": {
+        "operationId": "post_api_providers_promote_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn a discovered provider into a running one",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/{name}": {
+      "delete": {
+        "operationId": "delete_api_providers_by_name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a running provider",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/providers/{name}/models": {
+      "get": {
+        "operationId": "get_api_providers_by_name_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the models a provider offers",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/routing": {
+      "get": {
+        "operationId": "get_api_routing",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutingPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview which providers a role would use for a project",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "get_api_tasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List queued and processing tasks",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "description": "Send an Idempotency-Key header to make the submit safe to retry. A replay answers 200 with the same task_id; a new task answers 201.",
+        "operationId": "post_api_tasks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/taskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/taskAcceptedReply"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a task to the queue",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/all": {
+      "get": {
+        "operationId": "get_api_tasks_all",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List every task, newest first",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/backlog": {
+      "get": {
+        "operationId": "get_api_tasks_backlog",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List draft and backlog tasks",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/by-key/{key}": {
+      "get": {
+        "operationId": "get_api_tasks_by_key_by_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find the task a submit created, by its Idempotency-Key",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/draft": {
+      "post": {
+        "description": "Reply: {id, status: DRAFT}.",
+        "operationId": "post_api_tasks_draft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/taskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Store a task in the backlog without running it",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}": {
+      "delete": {
+        "operationId": "delete_api_tasks_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a task",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "get": {
+        "operationId": "get_api_tasks_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one task",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "put": {
+        "operationId": "put_api_tasks_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Task"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change fields of a draft or backlog task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/claim": {
+      "post": {
+        "operationId": "post_api_tasks_by_id_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/claimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Let a registered session take a task and work on it itself",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/tasks/{id}/heartbeat": {
+      "post": {
+        "operationId": "post_api_tasks_by_id_heartbeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/heartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a claimed task alive",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/tasks/{id}/output": {
+      "get": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "get_api_tasks_by_id_output",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the output captured for a task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/promote": {
+      "post": {
+        "description": "JSON object; fields are listed in docs/api-reference.md.",
+        "operationId": "post_api_tasks_by_id_promote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a draft or backlog task into the queue",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/status": {
+      "put": {
+        "operationId": "put_api_tasks_by_id_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/taskStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report progress, a result or a failure for a claimed task",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "description": "Reply: {since, totals, usage[]}.",
+        "operationId": "get_api_usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Token and call usage per provider and model",
+        "tags": [
+          "system"
+        ]
+      },
+      "post": {
+        "description": "Reply: {ok: true}.",
+        "operationId": "post_api_usage",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report usage a client spent outside Nexus",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/workspaces": {
+      "get": {
+        "operationId": "get_api_workspaces",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Workspace"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the workspaces the daemon serves",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/workspaces/probe": {
+      "post": {
+        "description": "Reply: {matched, writable}.",
+        "operationId": "post_api_workspaces_probe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check that a path is inside an allowed workspace",
+        "tags": [
+          "system"
+        ]
+      }
+    }
+  }
+}

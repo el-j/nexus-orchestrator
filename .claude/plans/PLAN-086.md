@@ -52,9 +52,9 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                                | Role     | Status | Issue |
 | -------- | -------------------------------------------------------------------- | -------- | ------ | ----- |
-| TASK-683 | Weeding: remove dead code, unused parameters and style findings (Go) | coder    | todo   | #214  |
-| TASK-684 | Weeding: remove duplicated Go code in adapters (26 duplicate blocks) | coder    | todo   | #215  |
-| TASK-685 | Weeding: remove duplicated TypeScript and Vue code                   | frontend | todo   | #216  |
+| TASK-683 | Weeding: remove dead code, unused parameters and style findings (Go) | coder    | done   | #214  |
+| TASK-684 | Weeding: remove duplicated Go code in adapters (26 duplicate blocks) | coder    | done   | #215  |
+| TASK-685 | Weeding: remove duplicated TypeScript and Vue code                   | frontend | done   | #216  |
 | TASK-686 | Weeding: split oversized files by responsibility                     | coder    | todo   | #217  |
 | TASK-687 | Weeding: finish the complexity list from the 2026-12-06 audit        | coder    | todo   | #218  |
 | TASK-688 | Weeding: make it stick with CI gates                                 | tooling  | todo   | #219  |
@@ -63,8 +63,8 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                                           | Role         | Status | Issue |
 | -------- | ------------------------------------------------------------------------------- | ------------ | ------ | ----- |
-| TASK-689 | Decision D1: ownership and audience boundaries between Nexus and Virtual Agency | owner        | todo   | #220  |
-| TASK-690 | Contract inventory: routes, gateway, MCP tools, CLIs, extension, Wails bindings | architecture | todo   | #221  |
+| TASK-689 | Decision D1: ownership and audience boundaries between Nexus and Virtual Agency | owner        | done   | #220  |
+| TASK-690 | Contract inventory: routes, gateway, MCP tools, CLIs, extension, Wails bindings | architecture | done   | #221  |
 | TASK-691 | Capability and version discovery                                                | backend      | todo   | #222  |
 | TASK-692 | Compatibility policy and consumer-driven contract fixtures                      | tester       | todo   | #223  |
 

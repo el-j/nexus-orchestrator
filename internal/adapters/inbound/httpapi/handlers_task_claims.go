@@ -14,9 +14,7 @@ import (
 // handleClaimTask lets a session take a queued task to work on itself.
 func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var body struct {
-		SessionID string `json:"sessionId"`
-	}
+	var body claimRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SessionID == "" {
 		writeJSONError(w, "sessionId is required", http.StatusBadRequest)
 		return
@@ -54,11 +52,7 @@ func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 // handleUpdateTaskStatus lets the claiming session report progress, a result or a failure.
 func (s *Server) handleUpdateTaskStatus(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var body struct {
-		SessionID string `json:"sessionId"`
-		Status    string `json:"status"`
-		Logs      string `json:"logs"`
-	}
+	var body taskStatusRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SessionID == "" || body.Status == "" {
 		writeJSONError(w, "sessionId and status are required", http.StatusBadRequest)
 		return
@@ -94,10 +88,7 @@ func (s *Server) handleHeartbeatTask(w http.ResponseWriter, r *http.Request) {
 	taskID := chi.URLParam(r, "id")
 	// "sessionId" is canonical (as for /claim and /status); "session_id" is
 	// accepted for older callers and the MCP parameter naming.
-	var body struct {
-		SessionID       string `json:"sessionId"`
-		LegacySessionID string `json:"session_id"`
-	}
+	var body heartbeatRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSONError(w, "sessionId is required", http.StatusBadRequest)
 		return

@@ -4,7 +4,7 @@ title: 'Contract inventory: routes, gateway, MCP tools, CLIs, extension, Wails b
 role: architecture
 planId: PLAN-086
 phase: 1
-status: todo
+status: done
 dependencies: [TASK-689]
 issue: 221
 createdAt: 2026-12-06T00:00:00Z
@@ -21,8 +21,8 @@ Phase 1: Service contract. Part of PLAN-086 and the v0.16.0 epic; source: `docs/
 
 ## Acceptance criteria
 
-- [ ] A test fails when a route or tool exists that the contract does not list.
-- [ ] Surface matrix, API reference and changelog updated.
+- [x] A test fails when a route or tool exists that the contract does not list.
+- [x] Surface matrix, API reference and changelog updated.
 
 ## Rules
 
