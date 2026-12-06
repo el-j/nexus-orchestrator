@@ -1,4 +1,4 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-B7Wa6qP3.js";import{t as u}from"./DocToc-DjZwBYcw.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-CfP98jBQ.js";import{t as u}from"./DocToc-DQe_Amn_.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -8,7 +8,7 @@ import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}fro
 <p>By default the daemon trusts local callers. Three layers protect it:</p>
 <ul>
 <li><strong>Bearer token (optional).</strong> Set <code>NEXUS_API_TOKEN</code> (or rotate one via <code>PUT /api/config</code>) and every <code>/api/*</code>
-request except <code>/api/health</code>, <code>/api/howto</code> and <code>/.well-known/nexus.json</code> must send
+request except <code>/api/health</code>, <code>/api/howto</code>, <code>/api/capabilities</code> and <code>/.well-known/nexus.json</code> must send
 <code>Authorization: Bearer &lt;token&gt;</code>. The MCP server uses <code>NEXUS_MCP_TOKEN</code> the same way.</li>
 <li><strong>Browser origin check (always on).</strong> A request carrying an <code>Origin</code> header that is not a local origin
 (<code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code>, <code>wails://wails.localhost</code>) is rejected with <code>403</code>. This stops a web page
@@ -667,6 +667,38 @@ status history; chunks and restarts remain lossy. After a replay gap, re-read ta
 <pre><code class="language-json">{ &quot;status&quot;: &quot;ok&quot; }
 </code></pre>
 <hr>
+<h3 id="capabilities">Capabilities</h3>
+<pre><code>GET /api/capabilities[?clientContract=MAJOR.MINOR.PATCH]
+</code></pre>
+<p>Public, like the health check: a client can ask before it authenticates. It answers what this daemon is and what it can and cannot do, so a client discovers capabilities instead of assuming them.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;service&quot;: &quot;nexusOrchestrator&quot;,
+  &quot;build&quot;: { &quot;version&quot;: &quot;0.16.0&quot;, &quot;commit&quot;: &quot;abc1234&quot;, &quot;buildDate&quot;: &quot;2026-12-06T10:00:00Z&quot; },
+  &quot;apiVersion&quot;: &quot;1.0.0&quot;,
+  &quot;auth&quot;: { &quot;active&quot;: &quot;bearer&quot;, &quot;modes&quot;: [&quot;none&quot;, &quot;bearer&quot;] },
+  &quot;capabilities&quot;: [
+    {
+      &quot;name&quot;: &quot;idempotent-submit&quot;,
+      &quot;supported&quot;: true,
+      &quot;detail&quot;: &quot;Idempotency-Key header on REST submit and promote, ...&quot;
+    },
+    {
+      &quot;name&quot;: &quot;per-client-identity&quot;,
+      &quot;supported&quot;: false,
+      &quot;detail&quot;: &quot;all callers share one token; ...&quot;
+    }
+  ],
+  &quot;compatibility&quot;: { &quot;clientContract&quot;: &quot;1.0.0&quot;, &quot;compatible&quot;: true }
+}
+</code></pre>
+<ul>
+<li><code>apiVersion</code> is the version of the published contract (<code>docs/contract/</code>). A client built against another <strong>major</strong> version, or against a newer <strong>minor</strong> version than the daemon serves, is reported as <code>&quot;compatible&quot;: false</code> with a <code>reason</code>; the reply is still <code>200</code>, because the report is what was asked for. An older client of the same major always works.</li>
+<li><code>compatibility</code> appears only when <code>clientContract</code> is sent.</li>
+<li><code>auth.active</code> is <code>bearer</code> when an API token is set (environment or settings) and <code>none</code> otherwise.</li>
+<li>Capabilities the daemon does not offer are listed with <code>&quot;supported&quot;: false</code> and the reason. Names today: <code>idempotent-submit</code>, <code>event-replay</code>, <code>captured-output</code>, <code>task-claims</code>, <code>project-brain</code>, <code>workspaces</code>, <code>per-client-identity</code>, <code>artifact-handoff</code>.</li>
+<li>The same report is the MCP tool <code>get_capabilities</code>, <code>nexus capabilities</code> on the CLI, and <code>GetCapabilities</code> in the desktop app.</li>
+</ul>
 <h3 id="ingest-project-knowledge">Ingest Project Knowledge</h3>
 <pre><code>POST /api/brain/ingest
 </code></pre>
@@ -1446,7 +1478,7 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>projectPath</code>, <code>maxTokens?</code></td>
 </tr>
 </tbody></table>
-<h4 id="discovery-system-8">Discovery &amp; System (8)</h4>
+<h4 id="discovery-system-9">Discovery &amp; System (9)</h4>
 <table>
 <thead>
 <tr>
@@ -1484,6 +1516,11 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>health</code></td>
 <td>Check daemon reachable and operational</td>
 <td>—</td>
+</tr>
+<tr>
+<td><code>get_capabilities</code></td>
+<td>Daemon build, API version, auth mode and supported capabilities; checks a client version</td>
+<td><code>clientContract?</code></td>
 </tr>
 <tr>
 <td><code>get_routing</code></td>
@@ -1655,4 +1692,4 @@ daemon, also after a restart. It is not a failure and uses up no retry. A <code>
 <td>Default GitHub Copilot model</td>
 </tr>
 </tbody></table>
-`,toc:[{id:`http-rest-api`,label:`HTTP REST API`,depth:2},{id:`authentication-and-local-access-protection`,label:`Authentication and local-access protection`,depth:3},{id:`discovery`,label:`Discovery`,depth:3},{id:`submit-task`,label:`Submit Task`,depth:3},{id:`list-tasks`,label:`List Tasks`,depth:3},{id:`get-task`,label:`Get Task`,depth:3},{id:`get-task-by-idempotency-key`,label:`Get Task by Idempotency Key`,depth:3},{id:`promote-task`,label:`Promote Task`,depth:3},{id:`get-captured-task-output`,label:`Get Captured Task Output`,depth:3},{id:`cancel-task`,label:`Cancel Task`,depth:3},{id:`list-providers`,label:`List Providers`,depth:3},{id:`usage-ledger`,label:`Usage ledger`,depth:3},{id:`routing-preview`,label:`Routing preview`,depth:3},{id:`project-policy`,label:`Project policy`,depth:3},{id:`register-provider`,label:`Register Provider`,depth:3},{id:`remove-provider`,label:`Remove Provider`,depth:3},{id:`get-provider-models`,label:`Get Provider Models`,depth:3},{id:`sse-event-stream`,label:`SSE Event Stream`,depth:3},{id:`health-check`,label:`Health Check`,depth:3},{id:`ingest-project-knowledge`,label:`Ingest Project Knowledge`,depth:3},{id:`store-one-knowledge-entry`,label:`Store One Knowledge Entry`,depth:3},{id:`ingest-uploaded-content`,label:`Ingest Uploaded Content`,depth:3},{id:`get-brain-status`,label:`Get Brain Status`,depth:3},{id:`get-project-context`,label:`Get Project Context`,depth:3},{id:`search-knowledge`,label:`Search Knowledge`,depth:3},{id:`get-focused-context`,label:`Get Focused Context`,depth:3},{id:`initialize-knowledge-base`,label:`Initialize Knowledge Base`,depth:3},{id:`list-knowledge-entries`,label:`List Knowledge Entries`,depth:3},{id:`delete-knowledge-entry`,label:`Delete Knowledge Entry`,depth:3},{id:`get-file-map`,label:`Get File Map`,depth:3},{id:`backlog-and-planning`,label:`Backlog and planning`,depth:3},{id:`provider-discovery-and-configuration`,label:`Provider discovery and configuration`,depth:3},{id:`task-coordination-for-ai-agents`,label:`Task coordination (for AI agents)`,depth:3},{id:`ai-sessions`,label:`AI sessions`,depth:3},{id:`logs-activity-and-plans`,label:`Logs, activity and plans`,depth:3},{id:`project-auto-mode`,label:`Project Auto-Mode`,depth:3},{id:`dashboard`,label:`Dashboard`,depth:3},{id:`openai-compatible-endpoint-v1`,label:`OpenAI-compatible endpoint (/v1)`,depth:3},{id:`workspaces`,label:`Workspaces`,depth:2},{id:`mcp-server`,label:`MCP Server`,depth:2},{id:`protocol`,label:`Protocol`,depth:3},{id:`available-tools`,label:`Available Tools`,depth:3},{id:`example-submit-task-via-mcp`,label:`Example: Submit Task via MCP`,depth:3},{id:`example-get-task-status-via-mcp`,label:`Example: Get Task Status via MCP`,depth:3},{id:`task-lifecycle`,label:`Task Lifecycle`,depth:2},{id:`environment-variables`,label:`Environment Variables`,depth:2}]},f={class:`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16`},p={class:`grid grid-cols-1 lg:grid-cols-4 gap-12`},m={class:`lg:col-span-3`},h={class:`mb-10`},g={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},_=[`innerHTML`],v=s(l({__name:`ApiReferenceView`,setup(s){let{html:l,toc:v}=d;return(s,d)=>(r(),c(`div`,f,[i(`div`,p,[t(u,{items:e(v),scrollable:``},null,8,[`items`]),i(`main`,m,[i(`div`,h,[i(`div`,g,[t(n,{name:`server`,class:`text-xs`}),d[0]||=a(` HTTP REST + MCP `,-1)]),d[1]||=o(`<h1 class="text-4xl font-black mb-4" data-v-3db1509e><span class="gradient-text" data-v-3db1509e>API Reference</span></h1><p class="text-lg text-slate-400" data-v-3db1509e> Complete reference for all HTTP REST API endpoints and MCP tools. </p><div class="mt-4 flex flex-wrap gap-3" data-v-3db1509e><span class="px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono" data-v-3db1509e>Base URL: http://localhost:63987</span><span class="px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono" data-v-3db1509e>MCP: http://localhost:63988/mcp</span></div><p class="mt-4 text-sm text-slate-500" data-v-3db1509e> Generated from <a class="text-violet-400 hover:underline" href="https://github.com/el-j/nexus-orchestrator/blob/main/docs/api-reference.md" target="_blank" rel="noopener" data-v-3db1509e>docs/api-reference.md</a> in the repository, so it cannot drift from it. </p>`,4)]),i(`article`,{class:`api-doc`,"data-testid":`api-doc`,innerHTML:e(l)},null,8,_)])])]))}}),[[`__scopeId`,`data-v-3db1509e`]]);export{v as default};
+`,toc:[{id:`http-rest-api`,label:`HTTP REST API`,depth:2},{id:`authentication-and-local-access-protection`,label:`Authentication and local-access protection`,depth:3},{id:`discovery`,label:`Discovery`,depth:3},{id:`submit-task`,label:`Submit Task`,depth:3},{id:`list-tasks`,label:`List Tasks`,depth:3},{id:`get-task`,label:`Get Task`,depth:3},{id:`get-task-by-idempotency-key`,label:`Get Task by Idempotency Key`,depth:3},{id:`promote-task`,label:`Promote Task`,depth:3},{id:`get-captured-task-output`,label:`Get Captured Task Output`,depth:3},{id:`cancel-task`,label:`Cancel Task`,depth:3},{id:`list-providers`,label:`List Providers`,depth:3},{id:`usage-ledger`,label:`Usage ledger`,depth:3},{id:`routing-preview`,label:`Routing preview`,depth:3},{id:`project-policy`,label:`Project policy`,depth:3},{id:`register-provider`,label:`Register Provider`,depth:3},{id:`remove-provider`,label:`Remove Provider`,depth:3},{id:`get-provider-models`,label:`Get Provider Models`,depth:3},{id:`sse-event-stream`,label:`SSE Event Stream`,depth:3},{id:`health-check`,label:`Health Check`,depth:3},{id:`capabilities`,label:`Capabilities`,depth:3},{id:`ingest-project-knowledge`,label:`Ingest Project Knowledge`,depth:3},{id:`store-one-knowledge-entry`,label:`Store One Knowledge Entry`,depth:3},{id:`ingest-uploaded-content`,label:`Ingest Uploaded Content`,depth:3},{id:`get-brain-status`,label:`Get Brain Status`,depth:3},{id:`get-project-context`,label:`Get Project Context`,depth:3},{id:`search-knowledge`,label:`Search Knowledge`,depth:3},{id:`get-focused-context`,label:`Get Focused Context`,depth:3},{id:`initialize-knowledge-base`,label:`Initialize Knowledge Base`,depth:3},{id:`list-knowledge-entries`,label:`List Knowledge Entries`,depth:3},{id:`delete-knowledge-entry`,label:`Delete Knowledge Entry`,depth:3},{id:`get-file-map`,label:`Get File Map`,depth:3},{id:`backlog-and-planning`,label:`Backlog and planning`,depth:3},{id:`provider-discovery-and-configuration`,label:`Provider discovery and configuration`,depth:3},{id:`task-coordination-for-ai-agents`,label:`Task coordination (for AI agents)`,depth:3},{id:`ai-sessions`,label:`AI sessions`,depth:3},{id:`logs-activity-and-plans`,label:`Logs, activity and plans`,depth:3},{id:`project-auto-mode`,label:`Project Auto-Mode`,depth:3},{id:`dashboard`,label:`Dashboard`,depth:3},{id:`openai-compatible-endpoint-v1`,label:`OpenAI-compatible endpoint (/v1)`,depth:3},{id:`workspaces`,label:`Workspaces`,depth:2},{id:`mcp-server`,label:`MCP Server`,depth:2},{id:`protocol`,label:`Protocol`,depth:3},{id:`available-tools`,label:`Available Tools`,depth:3},{id:`example-submit-task-via-mcp`,label:`Example: Submit Task via MCP`,depth:3},{id:`example-get-task-status-via-mcp`,label:`Example: Get Task Status via MCP`,depth:3},{id:`task-lifecycle`,label:`Task Lifecycle`,depth:2},{id:`environment-variables`,label:`Environment Variables`,depth:2}]},f={class:`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16`},p={class:`grid grid-cols-1 lg:grid-cols-4 gap-12`},m={class:`lg:col-span-3`},h={class:`mb-10`},g={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},_=[`innerHTML`],v=s(l({__name:`ApiReferenceView`,setup(s){let{html:l,toc:v}=d;return(s,d)=>(r(),c(`div`,f,[i(`div`,p,[t(u,{items:e(v),scrollable:``},null,8,[`items`]),i(`main`,m,[i(`div`,h,[i(`div`,g,[t(n,{name:`server`,class:`text-xs`}),d[0]||=a(` HTTP REST + MCP `,-1)]),d[1]||=o(`<h1 class="text-4xl font-black mb-4" data-v-3db1509e><span class="gradient-text" data-v-3db1509e>API Reference</span></h1><p class="text-lg text-slate-400" data-v-3db1509e> Complete reference for all HTTP REST API endpoints and MCP tools. </p><div class="mt-4 flex flex-wrap gap-3" data-v-3db1509e><span class="px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono" data-v-3db1509e>Base URL: http://localhost:63987</span><span class="px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono" data-v-3db1509e>MCP: http://localhost:63988/mcp</span></div><p class="mt-4 text-sm text-slate-500" data-v-3db1509e> Generated from <a class="text-violet-400 hover:underline" href="https://github.com/el-j/nexus-orchestrator/blob/main/docs/api-reference.md" target="_blank" rel="noopener" data-v-3db1509e>docs/api-reference.md</a> in the repository, so it cannot drift from it. </p>`,4)]),i(`article`,{class:`api-doc`,"data-testid":`api-doc`,innerHTML:e(l)},null,8,_)])])]))}}),[[`__scopeId`,`data-v-3db1509e`]]);export{v as default};
