@@ -14,7 +14,7 @@ import (
 // every such marker names a guarantee that is on the page. A guarantee cannot be written down without a
 // test, and a test cannot claim a guarantee the page does not make.
 func TestEveryLifecycleGuaranteeHasATestAndEveryMarkerAGuarantee(t *testing.T) {
-	page := read(t, "docs/task-lifecycle.md")
+	page := read(t, "docs/task-lifecycle.md") + read(t, "docs/execution-policy.md")
 
 	documented := map[string]bool{}
 	for _, m := range regexp.MustCompile(`(?m)^\| \*\*([A-Z]\d+)\*\*\s*\|`).FindAllStringSubmatch(page, -1) {

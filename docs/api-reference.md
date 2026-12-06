@@ -1224,22 +1224,23 @@ A task moves through these states:
 
 ## Environment Variables
 
-| Variable                    | Default                      | Description                                     |
-| --------------------------- | ---------------------------- | ----------------------------------------------- |
-| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                       |
-| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                         |
-| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                       |
-| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`     |
-| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API  |
-| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated) |
-| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds    |
-| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from |
-| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)         |
-| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`   |
-| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`          |
-| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)        |
-| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                            |
-| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)  |
-| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                         |
-| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                            |
-| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                    |
+| Variable                    | Default                      | Description                                                                                                  |
+| --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                                                                                    |
+| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                                                                                      |
+| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                                                                                    |
+| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`                                                                  |
+| `NEXUS_VERIFY_ALLOW`        | — (no restriction)           | Programs a verification command may start with, comma-separated; see [execution policy](execution-policy.md) |
+| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API                                                               |
+| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated)                                                              |
+| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds                                                                 |
+| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from                                                              |
+| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)                                                                      |
+| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`                                                                |
+| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`                                                                       |
+| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)                                                                     |
+| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                                                                                         |
+| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)                                                               |
+| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                                                                                      |
+| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                                                                                         |
+| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                                                                                 |

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -16,6 +17,7 @@ type Config struct {
 	ScanInterval         time.Duration    // provider re-scan period (NEXUS_SCAN_INTERVAL)
 	IdempotencyRetention time.Duration    // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
 	WorkspaceRoots       []string         // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
+	VerifyAllow          []string         // programs a verification command may start with (NEXUS_VERIFY_ALLOW); empty means no restriction
 	Build                domain.BuildInfo // which build is running, reported by the capability endpoint; set from linker flags
 }
 
@@ -37,6 +39,11 @@ func ConfigFromEnv() Config {
 	}
 	if v := os.Getenv("NEXUS_WORKSPACE_ROOTS"); v != "" {
 		cfg.WorkspaceRoots = filepath.SplitList(v)
+	}
+	for _, program := range strings.Split(os.Getenv("NEXUS_VERIFY_ALLOW"), ",") {
+		if program = strings.TrimSpace(program); program != "" {
+			cfg.VerifyAllow = append(cfg.VerifyAllow, program)
+		}
 	}
 	if v := os.Getenv("NEXUS_IDEMPOTENCY_RETENTION"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
