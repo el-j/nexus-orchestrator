@@ -29,10 +29,12 @@ Without `workspaceId`, `projectPath` is the daemon-side absolute path, as before
 
 ## Guarantees
 
-| ID      | Guarantee                                                                                                                                                                                                             | Asserted by                                                    |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **ID1** | A client that names a project by workspace ID and relative path, and one that names it by the daemon-side path, read and write the same tasks and the same knowledge.                                                 | `TestIdentityTwoClientsWithDifferentMountPathsShareOneProject` |
-| **ID2** | A path the daemon is not configured for is refused with `403` however it is named: an unknown workspace ID, a relative path that leaves the workspace, an absolute path outside it, or a relative path without an ID. | `TestIdentityUnauthorisedPathsAreRefused`                      |
+| ID      | Guarantee                                                                                                                                                                                                                  | Asserted by                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **ID1** | A client that names a project by workspace ID and relative path, and one that names it by the daemon-side path, read and write the same tasks and the same knowledge.                                                      | `TestIdentityTwoClientsWithDifferentMountPathsShareOneProject` |
+| **ID2** | A path the daemon is not configured for is refused with `403` however it is named: an unknown workspace ID, a relative path that leaves the workspace, an absolute path outside it, or a relative path without an ID.      | `TestIdentityUnauthorisedPathsAreRefused`                      |
+| **S1**  | Two projects with near-identical knowledge never see each other's content through search, context, focused context, file map, list, export, onboarding or status; deleting one project's knowledge leaves the other whole. | `TestIsolationSimilarProjectsNeverSeeEachOthersKnowledge`      |
+| **S2**  | A project's task reads never list another project's tasks.                                                                                                                                                                 | `TestIsolationTasksAreNeverListedUnderAnotherProject`          |
 
 ## Limits
 
