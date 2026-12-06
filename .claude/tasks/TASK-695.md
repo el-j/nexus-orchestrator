@@ -4,7 +4,7 @@ title: 'Explicit execution policy: roots, command scope, budgets'
 role: security
 planId: PLAN-086
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-693]
 issue: 226
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 2: Reliable task execution. Part of PLAN-086 and the v0.16.0 epic; source:
 
 ## Acceptance criteria
 
-- [ ] Policy documented in `docs/` and enforced by tests that try to escape it.
+- [x] Policy documented in `docs/` and enforced by tests that try to escape it.
 
 ## Rules
 

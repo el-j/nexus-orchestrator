@@ -95,7 +95,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	brain.SetWorkspaces(workspacePolicy)
 	configureEmbedding(brain)
 	orch := services.NewOrchestrator(discoverySvc, repo, writer, sessionRepo,
-		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain),
+		services.WithCommandRunner(CommandRunner(cfg)), services.WithBrain(brain),
 		services.WithIdempotencyRetention(cfg.IdempotencyRetention), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
@@ -252,4 +252,14 @@ func (r *Runtime) Close() {
 		r.Orchestrator.Stop()
 		_ = r.repo.Close()
 	})
+}
+
+// CommandRunner returns the runner for verification commands: the plain shell runner, or, when
+// NEXUS_VERIFY_ALLOW names programs, one that refuses every command outside that scope.
+func CommandRunner(cfg Config) ports.CommandRunner {
+	plain := cmd_runner.New()
+	if len(cfg.VerifyAllow) == 0 {
+		return plain
+	}
+	return cmd_runner.NewScoped(plain, cfg.VerifyAllow)
 }
