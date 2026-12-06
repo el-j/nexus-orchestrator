@@ -134,6 +134,9 @@ type Runtime struct {
 // newWatcher creates the workspace watcher; tests replace it to make creation fail.
 var newWatcher = fs_watcher.New
 
+// newConfinedWriter builds the workspace-confined file writer; tests replace it to fail.
+var newConfinedWriter = fs_writer.NewWithRoots
+
 // Start opens the database, wires every service and starts the REST API, the
 // MCP server and the background scans. The servers run until ctx is cancelled or
 // Close is called. The caller must Close the returned Runtime. Log output is
@@ -252,7 +255,7 @@ func configureWorkspaces(cfg Config) (ports.WorkspacePolicy, ports.FileWriter, e
 	if err != nil {
 		return nil, nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
 	}
-	confinedWriter, err := fs_writer.NewWithRoots(cfg.WorkspaceRoots)
+	confinedWriter, err := newConfinedWriter(cfg.WorkspaceRoots)
 	if err != nil {
 		return nil, nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
 	}

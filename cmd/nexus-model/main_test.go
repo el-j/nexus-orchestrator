@@ -236,3 +236,177 @@ func TestRunMainRejectsMissingModel(t *testing.T) {
 		t.Fatalf("runMain exit code = %d, want 2", code)
 	}
 }
+
+func TestHostOnly(t *testing.T) {
+	for in, want := range map[string]string{"127.0.0.1:80": "127.0.0.1", "[::1]:80": "::1", "[::1]": "::1", "localhost": "localhost"} {
+		if got := hostOnly(in); got != want {
+			t.Errorf("hostOnly(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRequireLoopback(t *testing.T) {
+	if err := requireLoopback(&net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 1}); err != nil {
+		t.Errorf("loopback refused: %v", err)
+	}
+	if err := requireLoopback(&net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 1}); err == nil {
+		t.Error("a public address was accepted")
+	}
+	if err := requireLoopback(&net.UnixAddr{Name: "/tmp/x", Net: "unix"}); err == nil {
+		t.Error("a non-TCP address was accepted")
+	}
+}
+
+func TestServeOutcome(t *testing.T) {
+	if err := serveOutcome(http.ErrServerClosed); err != nil {
+		t.Errorf("a deliberate shutdown is an error: %v", err)
+	}
+	if err := serveOutcome(errors.New("boom")); err == nil {
+		t.Error("a serve failure was hidden")
+	}
+}
+
+type failingCloser struct{}
+
+func (failingCloser) Close() error { return errors.New("close failed") }
+
+func TestCloseModelLogsFailuresAndIgnoresNil(t *testing.T) {
+	closeModel(nil, "x")
+	closeModel(failingCloser{}, "x")
+	closer := &modelCloser{}
+	closeModel(closer, "x")
+	if !closer.closed {
+		t.Error("model not closed")
+	}
+}
+
+func TestShutdownServerForcesAStuckServerClosed(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	started := make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(started)
+		<-release
+	})}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(listener) }()
+	go func() {
+		resp, err := http.Get("http://" + listener.Addr().String())
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+	<-started
+	err = shutdownServer(srv, done, time.Millisecond)
+	close(release)
+	if err == nil || !strings.Contains(err.Error(), "shutdown") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRunReportsAServerThatStopsOnItsOwn(t *testing.T) {
+	for name, factory := range map[string]func(chan struct{}) handlerFactory{
+		"during loading": func(release chan struct{}) handlerFactory {
+			return func(...string) (http.Handler, io.Closer, error) { <-release; return nil, nil, errors.New("late") }
+		},
+		"after loading": func(chan struct{}) handlerFactory {
+			return func(...string) (http.Handler, io.Closer, error) { return http.NotFoundHandler(), &modelCloser{}, nil }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			listeners := make(chan net.Listener, 1)
+			old := listen
+			listen = func(ctx context.Context, addr string) (net.Listener, error) {
+				l, err := old(ctx, addr)
+				listeners <- l
+				return l, err
+			}
+			defer func() { listen = old }()
+			release := make(chan struct{})
+			defer close(release)
+			result := make(chan error, 1)
+			go func() { result <- run(context.Background(), config{addr: "127.0.0.1:0", model: "m"}, factory(release)) }()
+			l := <-listeners
+			time.Sleep(50 * time.Millisecond) // let the model load in the "after loading" case
+			_ = l.Close()
+			select {
+			case err := <-result:
+				if err == nil || !strings.Contains(err.Error(), "serve") {
+					t.Fatalf("err = %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("run did not return after the server failed")
+			}
+		})
+	}
+}
+
+func TestRunReportsAModelThatCannotBeClosed(t *testing.T) {
+	old := listen
+	listeners := make(chan net.Listener, 1)
+	listen = func(ctx context.Context, addr string) (net.Listener, error) {
+		l, err := old(ctx, addr)
+		listeners <- l
+		return l, err
+	}
+	defer func() { listen = old }()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		result <- run(ctx, config{addr: "127.0.0.1:0", model: "m"}, func(...string) (http.Handler, io.Closer, error) {
+			return http.NotFoundHandler(), failingCloser{}, nil
+		})
+	}()
+	<-listeners
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	if err := <-result; err == nil || !strings.Contains(err.Error(), "close model") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRunClosesAModelThatLoadsAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	release := make(chan struct{})
+	closed := make(chan struct{})
+	result := make(chan error, 1)
+	go func() {
+		result <- run(ctx, config{addr: "127.0.0.1:0", model: "m"}, func(...string) (http.Handler, io.Closer, error) {
+			close(started)
+			<-release
+			return nil, signalCloser(closed), nil
+		})
+	}()
+	<-started
+	cancel()
+	<-result
+	close(release)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a model that finished loading after cancellation was leaked")
+	}
+}
+
+// publicListener reports a non-loopback address.
+type publicListener struct{ net.Listener }
+
+func (publicListener) Addr() net.Addr { return &net.TCPAddr{IP: net.ParseIP("10.0.0.1"), Port: 1} }
+
+func TestRunRefusesAListenerThatIsNotLoopback(t *testing.T) {
+	old := listen
+	listen = func(ctx context.Context, addr string) (net.Listener, error) {
+		l, err := old(ctx, addr)
+		return publicListener{l}, err
+	}
+	defer func() { listen = old }()
+	err := run(context.Background(), config{addr: "127.0.0.1:0", model: "m"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "not loopback") {
+		t.Fatalf("err = %v", err)
+	}
+}
