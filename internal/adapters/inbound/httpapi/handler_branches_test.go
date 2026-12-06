@@ -66,6 +66,8 @@ func TestHandlers_ClaimAndStatusMapDomainRulesToHTTPStatuses(t *testing.T) {
 		"claim disconnected":    {"ClaimTask", "POST", "/api/tasks/t/claim", `{"sessionId":"s"}`, "session is disconnected", http.StatusConflict},
 		"status foreign owner":  {"UpdateTaskStatus", "PUT", "/api/tasks/t/status", `{"sessionId":"s","status":"COMPLETED"}`, "session does not own task", http.StatusForbidden},
 		"status not processing": {"UpdateTaskStatus", "PUT", "/api/tasks/t/status", `{"sessionId":"s","status":"FAILED"}`, "task is not PROCESSING", http.StatusConflict},
+		"promote finished task": {"PromoteTask", "POST", "/api/tasks/t/promote", ``, "orchestrator: promote task: cannot promote task with status COMPLETED", http.StatusConflict},
+		"promote raced":         {"PromoteTask", "POST", "/api/tasks/t/promote", ``, "orchestrator: promote task: task state changed during promotion", http.StatusConflict},
 		"status invalid target": {"UpdateTaskStatus", "PUT", "/api/tasks/t/status", `{"sessionId":"s","status":"FAILED"}`, "invalid target status", http.StatusConflict},
 	} {
 		t.Run(name, func(t *testing.T) {

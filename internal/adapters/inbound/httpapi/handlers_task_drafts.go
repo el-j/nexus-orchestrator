@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
+
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
 
@@ -96,6 +98,10 @@ func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, domain.ErrQueueFull) {
 			writeQueueFull(w)
+			return
+		}
+		if strings.Contains(err.Error(), "cannot promote task with status") || strings.Contains(err.Error(), "state changed during promotion") {
+			writeJSONError(w, err.Error(), http.StatusConflict) // the task is in a state that cannot be queued
 			return
 		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)

@@ -176,6 +176,7 @@ func TestStartupRecoverySignalsExistingQueuedTask(t *testing.T) {
 	t.Fatalf("task did not reach COMPLETED from persisted queued state; final status: %s", saved.Status)
 }
 
+// guarantee: L9
 // TestRetryLimit verifies that a task whose LLM calls always fail is retried
 // exactly maxRetries times and then permanently set to StatusFailed.
 func TestRetryLimit(t *testing.T) {

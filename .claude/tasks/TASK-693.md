@@ -4,7 +4,7 @@ title: 'Task lifecycle and retry-safety specification'
 role: architecture
 planId: PLAN-086
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-692]
 issue: 224
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 2: Reliable task execution. Part of PLAN-086 and the v0.16.0 epic; source:
 
 ## Acceptance criteria
 
-- [ ] `docs/` page plus tests that assert each stated guarantee.
+- [x] `docs/` page plus tests that assert each stated guarantee.
 
 ## Rules
 
