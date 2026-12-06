@@ -87,72 +87,99 @@ func (o *OrchestratorService) GetTasksForProject(projectPath string) ([]domain.T
 	return o.repo.GetByProjectPath(o.dbCtx(), filepath.Clean(projectPath))
 }
 
-// CancelTask removes a QUEUED or NO_PROVIDER task before it is processed.
+// CancelTask cancels a task that has not finished. A task that is not running is CANCELLED at once; one this
+// engine is running is told to stop, and the worker settles it as CANCELLED when its work has ended (the
+// call returns before that); a task an external agent works on is only taken off the board. Cancelling a
+// task that is already CANCELLED succeeds without a second event; a COMPLETED, FAILED or TOO_LARGE task
+// refuses, because its work happened.
 func (o *OrchestratorService) CancelTask(id string) error {
+	// The worker can move a task between the checks below (PROCESSING to NO_PROVIDER, WAITING or QUEUED),
+	// so a task that is still cancellable when the checks end is tried again instead of refused.
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		var retry bool
+		if retry, err = o.cancelOnce(id); !retry {
+			return err
+		}
+	}
+	return err
+}
+
+// cancelOnce makes one pass over the states a task can be cancelled from. retry is true when the task
+// was left in a state that can be cancelled, which means it moved while the pass ran.
+func (o *OrchestratorService) cancelOnce(id string) (retry bool, err error) {
 	// First try QUEUED → CANCELLED
 	ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusQueued, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	// A task waiting for a quota reset can be cancelled like a queued one.
 	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusWaiting, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	// Also allow NO_PROVIDER → CANCELLED (task was stuck waiting for provider)
 	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusNoProvider, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	// Allow dismissing non-executing backlog items.
 	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusDraft, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusBacklog, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	// A task this engine is executing: abort its in-flight generation. The worker
 	// settles it as CANCELLED (see finishInterrupted), so there is nothing to write here.
 	if o.abortRun(id) {
-		return nil
+		return false, nil
 	}
 	// PROCESSING but not executed by this engine, e.g. claimed by an external agent
 	// session: it cannot be interrupted, so the task is just taken off the board.
 	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusProcessing, domain.StatusCancelled)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
 	if ok {
 		o.emit(id, domain.StatusCancelled)
-		return nil
+		return false, nil
 	}
 	task, err := o.repo.GetByID(o.dbCtx(), id)
 	if err != nil {
-		return fmt.Errorf("orchestrator: cancel task: %w", err)
+		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
-	return fmt.Errorf("orchestrator: cancel task: cannot cancel task with status %s", task.Status)
+	if task.Status == domain.StatusCancelled {
+		// The cancel was already accepted, so a repeat after a lost response gets the same answer.
+		return false, nil
+	}
+	switch task.Status {
+	case domain.StatusQueued, domain.StatusProcessing, domain.StatusWaiting, domain.StatusNoProvider:
+		return true, fmt.Errorf("orchestrator: cancel task: cannot cancel task with status %s", task.Status)
+	}
+	return false, fmt.Errorf("orchestrator: cancel task: cannot cancel task with status %s", task.Status)
 }
 
 // UpdateTask merges non-zero fields from updates into the stored task and persists.
