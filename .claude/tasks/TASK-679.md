@@ -3,7 +3,7 @@ id: TASK-679
 title: 'Shrink the frontend and docs bundles under their budgets'
 role: frontend
 planId: PLAN-085
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-06T00:00:00Z
 ---

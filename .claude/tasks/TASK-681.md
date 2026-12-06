@@ -3,7 +3,7 @@ id: TASK-681
 title: 'Reduce complexity and duplication found by the audit'
 role: coder
 planId: PLAN-085
-status: todo
+status: done
 dependencies: [TASK-680]
 createdAt: 2026-12-06T00:00:00Z
 ---

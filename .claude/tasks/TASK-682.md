@@ -3,7 +3,7 @@ id: TASK-682
 title: 'Verify the full CI matrix before pushing'
 role: tester
 planId: PLAN-085
-status: todo
+status: done
 dependencies: [TASK-676, TASK-677, TASK-678, TASK-679]
 createdAt: 2026-12-06T00:00:00Z
 ---

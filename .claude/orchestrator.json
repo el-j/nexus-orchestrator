@@ -45,7 +45,7 @@
     "PLAN-085": {
       "id": "PLAN-085",
       "title": "Green CI and a full code-quality audit",
-      "status": "active",
+      "status": "completed",
       "tasks": [
         "TASK-674",
         "TASK-675",
@@ -213,11 +213,12 @@
     "TASK-679": {
       "id": "TASK-679",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Shrink the frontend and docs bundles under their budgets",
       "role": "frontend",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": []
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-680": {
       "id": "TASK-680",
@@ -232,20 +233,22 @@
     "TASK-681": {
       "id": "TASK-681",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Reduce complexity and duplication found by the audit",
       "role": "coder",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": ["TASK-680"]
+      "dependencies": ["TASK-680"],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-682": {
       "id": "TASK-682",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Verify the full CI matrix before pushing",
       "role": "tester",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": ["TASK-676", "TASK-677", "TASK-678", "TASK-679"]
+      "dependencies": ["TASK-676", "TASK-677", "TASK-678", "TASK-679"],
+      "completedAt": "2026-12-06T00:00:00Z"
     }
   },
   "orchestrator": {
