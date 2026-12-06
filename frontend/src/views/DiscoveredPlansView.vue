@@ -4,36 +4,30 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Plans</h1>
-        <p class="text-xs text-slate-500">
-          <span class="font-semibold text-cyan-400">{{ plans.length }}</span>
-          discovered across
-          <span class="font-semibold text-cyan-400">{{ Object.keys(projectGroups).length }}</span>
-          project{{ Object.keys(projectGroups).length !== 1 ? 's' : '' }}
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          @click="allCollapsed ? expandAll() : collapseAll()"
-        >
-          {{ allCollapsed ? '⊞ Expand All' : '⊟ Collapse All' }}
-        </button>
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          :disabled="loading"
-          @click="scan"
-        >
-          <UiIcon name="search" :class="['text-xs mr-1', loading && 'animate-spin']" />
-          {{ loading ? 'Scanning…' : 'Scan Now' }}
-        </button>
-      </div>
-    </header>
+    <PageHeader title="Plans">
+      <span class="font-semibold text-cyan-400">{{ plans.length }}</span>
+      discovered across
+      <span class="font-semibold text-cyan-400">{{ Object.keys(projectGroups).length }}</span>
+      project{{ Object.keys(projectGroups).length !== 1 ? 's' : '' }}
+      <template #actions>
+        <div class="flex items-center gap-2">
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            @click="allCollapsed ? expandAll() : collapseAll()"
+          >
+            {{ allCollapsed ? '⊞ Expand All' : '⊟ Collapse All' }}
+          </button>
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            :disabled="loading"
+            @click="scan"
+          >
+            <UiIcon name="search" :class="['text-xs mr-1', loading && 'animate-spin']" />
+            {{ loading ? 'Scanning…' : 'Scan Now' }}
+          </button>
+        </div>
+      </template>
+    </PageHeader>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto p-5">
@@ -244,6 +238,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { computed, ref, watch } from 'vue';
 import { useToast } from '../composables/useToast';

@@ -4,17 +4,9 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Settings</h1>
-        <p class="text-xs text-slate-500">
-          Provider connections, queue limits, and server addresses
-        </p>
-      </div>
-    </header>
+    <PageHeader title="Settings">
+      Provider connections, queue limits, and server addresses
+    </PageHeader>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto p-5 space-y-6">
@@ -281,6 +273,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../components/PageHeader.vue';
 import { ref, onMounted, computed, reactive } from 'vue';
 import type { RuntimeConfig } from '../types/domain';
 import { getRuntimeConfig, updateRuntimeConfig, getApiToken, setApiToken } from '../types/wails';

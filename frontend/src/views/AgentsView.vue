@@ -4,47 +4,41 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Agents</h1>
-        <p class="text-xs text-slate-500">
-          <span
-            class="font-semibold"
-            :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
-            >{{ activeCount }}</span
+    <PageHeader title="Agents">
+      <span
+        class="font-semibold"
+        :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
+        >{{ activeCount }}</span
+      >
+      active ·
+      <span class="text-cyan-400 font-semibold">{{ agents.length }}</span>
+      discovered
+      <template #actions>
+        <div class="flex items-center gap-2">
+          <select
+            v-model="sortMode"
+            class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
           >
-          active ·
-          <span class="text-cyan-400 font-semibold">{{ agents.length }}</span>
-          discovered
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <select
-          v-model="sortMode"
-          class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
-        >
-          <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">
-            {{ opt.label }}
-          </option>
-        </select>
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          @click="refreshAll"
-        >
-          ⟳ Refresh
-        </button>
-        <button
-          v-if="sessions.some((s) => s.status === 'disconnected')"
-          class="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 transition-all"
-          @click="purgeDisconnected"
-        >
-          🗑 Clear Disconnected
-        </button>
-      </div>
-    </header>
+            <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            @click="refreshAll"
+          >
+            ⟳ Refresh
+          </button>
+          <button
+            v-if="sessions.some((s) => s.status === 'disconnected')"
+            class="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 transition-all"
+            @click="purgeDisconnected"
+          >
+            🗑 Clear Disconnected
+          </button>
+        </div>
+      </template>
+    </PageHeader>
 
     <!-- Tab bar -->
     <div class="flex items-center gap-1 px-5 py-2 border-b border-white/5 bg-[#0a0a10] shrink-0">
@@ -269,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../components/PageHeader.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useAISessions } from '../composables/useAISessions';
 import AgentDetailDrawer from '../components/AgentDetailDrawer.vue';
