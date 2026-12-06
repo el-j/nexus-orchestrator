@@ -53,43 +53,64 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	logCh, unsubscribeLogs := s.subscribeLogs()
+	defer unsubscribeLogs()
 
-	var logCh chan domain.LogEntry
-	if s.logHub != nil {
-		logCh = s.logHub.Subscribe()
-		defer s.logHub.Unsubscribe(logCh)
-	}
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no")
-	fmt.Fprint(w, "data: {\"type\":\"connected\"}\n\n")
-	flusher.Flush()
-
+	writeStreamPreamble(w, flusher)
 	es := &eventStream{w: w, flusher: flusher, lastID: cursor}
 	if hasCursor || len(replay.Events) > 0 || replay.Gap {
 		if !es.deliverReplay(replay) {
 			return
 		}
 	}
-
 	// Hub notifications are deliberately lossy. Durable subscribers periodically
 	// catch up even when the last notification was dropped by a full queue.
-	var tick <-chan time.Time
-	if s.eventReplay != nil {
-		ticker := time.NewTicker(eventPollInterval)
-		defer ticker.Stop()
-		tick = ticker.C
+	tick, stopTicker := s.replayTicks()
+	defer stopTicker()
+	s.relayEvents(r.Context(), es, taskCh, logCh, tick, hasCursor)
+}
+
+// subscribeLogs subscribes to the log stream when there is one. The channel is nil otherwise, which
+// blocks forever in a select, and the returned function undoes the subscription.
+func (s *Server) subscribeLogs() (chan domain.LogEntry, func()) {
+	if s.logHub == nil {
+		return nil, func() {}
 	}
+	ch := s.logHub.Subscribe()
+	return ch, func() { s.logHub.Unsubscribe(ch) }
+}
+
+// writeStreamPreamble sends the SSE headers and the first "connected" message.
+func writeStreamPreamble(w http.ResponseWriter, flusher http.Flusher) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	fmt.Fprint(w, "data: {\"type\":\"connected\"}\n\n")
+	flusher.Flush()
+}
+
+// replayTicks returns the channel that says when to catch up from the journal, or nil when there is
+// no journal, and the function that stops it.
+func (s *Server) replayTicks() (<-chan time.Time, func()) {
+	if s.eventReplay == nil {
+		return nil, func() {}
+	}
+	ticker := time.NewTicker(eventPollInterval)
+	return ticker.C, ticker.Stop
+}
+
+// relayEvents forwards task events, journal catch-ups and log entries to the client until it goes away
+// or a write fails.
+func (s *Server) relayEvents(ctx context.Context, es *eventStream, taskCh <-chan []byte, logCh <-chan domain.LogEntry, tick <-chan time.Time, hasCursor bool) {
 	for {
 		select {
 		case <-tick:
-			if !s.pollReplay(r.Context(), es) {
+			if !s.pollReplay(ctx, es) {
 				return
 			}
 		case msg, ok := <-taskCh:
-			if !ok || !s.relayTaskMessage(r.Context(), es, msg, hasCursor) {
+			if !ok || !s.relayTaskMessage(ctx, es, msg, hasCursor) {
 				return
 			}
 		case entry, ok := <-logCh:
@@ -97,7 +118,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			es.writeLog(entry)
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		}
 	}

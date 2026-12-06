@@ -21,64 +21,75 @@ type plannedStep struct {
 // autoPlanTasks either decomposes req.Goal into dependency-ordered agentic tasks or promotes backlog items.
 func (o *OrchestratorService) autoPlanTasks(ctx context.Context, state *autoRunState, req domain.AutoModeRequest, ragContext, verifyCmd string) ([]string, error) {
 	if strings.TrimSpace(req.Goal) == "" {
-		backlog, err := o.GetBacklog(req.ProjectPath)
-		if err != nil {
-			return nil, fmt.Errorf("automode: load backlog: %w", err)
-		}
-		var ids []string
-		for _, t := range backlog {
-			if len(ids) >= req.MaxTasks {
-				break
-			}
-			if _, err := o.PromoteTask(t.ID); err != nil {
-				return nil, fmt.Errorf("automode: promote %s: %w", t.ID, err)
-			}
-			ids = append(ids, t.ID)
-		}
-		return ids, nil
+		return o.promoteBacklog(req)
 	}
-
 	steps := o.decomposeGoal(ctx, state, req, ragContext, verifyCmd)
 	ids := make([]string, 0, len(steps))
 	for _, st := range steps {
-		var deps []string
-		for _, depIdx := range st.DependsOn {
-			if depIdx >= 0 && depIdx < len(ids) {
-				deps = append(deps, ids[depIdx])
-			}
-		}
-		stepVerify := strings.TrimSpace(st.VerifyCommand)
-		if stepVerify == "" {
-			stepVerify = verifyCmd
-		}
-		role := strings.TrimSpace(st.Role)
-		if req.Playbook == domain.PlaybookInvestigate {
-			role = "scout"
-			stepVerify = ""
-		} else if role == "" {
-			role = "coder"
-		}
-		instr := strings.TrimSpace(st.Instruction)
-		if guide := playbookPromptGuidance(req.Playbook); guide != "" {
-			instr = guide + "\n\n" + instr
-		}
-		id, err := o.SubmitTask(domain.Task{
-			ProjectPath:         req.ProjectPath,
-			TargetFile:          strings.TrimSpace(st.TargetFile),
-			Instruction:         instr,
-			Role:                role,
-			Agentic:             true,
-			MaxAgentTurns:       req.MaxAgentTurns,
-			VerificationCommand: stepVerify,
-			DependsOn:           deps,
-			Tags:                []string{"auto-mode"},
-		})
+		id, err := o.SubmitTask(plannedStepTask(req, st, ids, verifyCmd))
 		if err != nil {
 			return nil, fmt.Errorf("automode: submit planned task: %w", err)
 		}
 		ids = append(ids, id)
 	}
 	return ids, nil
+}
+
+// promoteBacklog promotes up to req.MaxTasks backlog items of the project and returns their ids.
+func (o *OrchestratorService) promoteBacklog(req domain.AutoModeRequest) ([]string, error) {
+	backlog, err := o.GetBacklog(req.ProjectPath)
+	if err != nil {
+		return nil, fmt.Errorf("automode: load backlog: %w", err)
+	}
+	var ids []string
+	for _, t := range backlog {
+		if len(ids) >= req.MaxTasks {
+			break
+		}
+		if _, err := o.PromoteTask(t.ID); err != nil {
+			return nil, fmt.Errorf("automode: promote %s: %w", t.ID, err)
+		}
+		ids = append(ids, t.ID)
+	}
+	return ids, nil
+}
+
+// plannedStepTask builds the task for one planned step. earlier holds the ids of the steps already
+// submitted; a dependency index that does not point at one of them is ignored. The investigate
+// playbook runs read-only scouts with no verification.
+func plannedStepTask(req domain.AutoModeRequest, st plannedStep, earlier []string, verifyCmd string) domain.Task {
+	var deps []string
+	for _, depIdx := range st.DependsOn {
+		if depIdx >= 0 && depIdx < len(earlier) {
+			deps = append(deps, earlier[depIdx])
+		}
+	}
+	stepVerify := strings.TrimSpace(st.VerifyCommand)
+	if stepVerify == "" {
+		stepVerify = verifyCmd
+	}
+	role := strings.TrimSpace(st.Role)
+	if req.Playbook == domain.PlaybookInvestigate {
+		role = "scout"
+		stepVerify = ""
+	} else if role == "" {
+		role = "coder"
+	}
+	instr := strings.TrimSpace(st.Instruction)
+	if guide := playbookPromptGuidance(req.Playbook); guide != "" {
+		instr = guide + "\n\n" + instr
+	}
+	return domain.Task{
+		ProjectPath:         req.ProjectPath,
+		TargetFile:          strings.TrimSpace(st.TargetFile),
+		Instruction:         instr,
+		Role:                role,
+		Agentic:             true,
+		MaxAgentTurns:       req.MaxAgentTurns,
+		VerificationCommand: stepVerify,
+		DependsOn:           deps,
+		Tags:                []string{"auto-mode"},
+	}
 }
 
 // decomposeGoal asks the best available provider to break req.Goal into ordered steps,

@@ -68,14 +68,39 @@ func (o *OrchestratorService) recordSelectedProvider(task domain.Task, llm ports
 	return task
 }
 
-// processNext takes the oldest queued task and runs it; it reports false when nothing was queued.
-func (o *OrchestratorService) processNext() bool {
+// claimNext takes the oldest queued task, or reports false when there is none or the queue cannot be read.
+func (o *OrchestratorService) claimNext() (domain.Task, bool) {
 	task, err := o.repo.ClaimNextQueued(o.dbCtx())
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return false
+		if !errors.Is(err, domain.ErrNotFound) {
+			log.Printf("orchestrator: claim next queued: %v", err)
 		}
-		log.Printf("orchestrator: claim next queued: %v", err)
+		return domain.Task{}, false
+	}
+	return task, true
+}
+
+// cancelledBeforeStart reports whether the task was cancelled after it was claimed.
+func (o *OrchestratorService) cancelledBeforeStart(id string) bool {
+	cur, err := o.repo.GetByID(o.dbCtx(), id)
+	return err == nil && cur.Status == domain.StatusCancelled
+}
+
+// promoteToAgent turns a task that has a check to pass but no file to write into a task for an agent.
+// Text cannot satisfy a check, and with no target file there is nowhere to write it: the model works
+// in the project itself.
+func (o *OrchestratorService) promoteToAgent(task domain.Task) domain.Task {
+	if !task.Agentic && o.commandRunner != nil && strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "" {
+		task.Agentic = true
+		o.appendTaskLog(task.ID, "no target file and a check to pass: running as an agent that edits the project")
+	}
+	return task
+}
+
+// processNext takes the oldest queued task and runs it; it reports false when nothing was queued.
+func (o *OrchestratorService) processNext() bool {
+	task, ok := o.claimNext()
+	if !ok {
 		return false
 	}
 
@@ -83,7 +108,7 @@ func (o *OrchestratorService) processNext() bool {
 	defer o.endRun(task.ID)
 	// A cancel can land between the claim and the registration above, when there is
 	// no run to abort yet; honour it here instead of overwriting CANCELLED later.
-	if cur, err := o.repo.GetByID(o.dbCtx(), task.ID); err == nil && cur.Status == domain.StatusCancelled {
+	if o.cancelledBeforeStart(task.ID) {
 		return true
 	}
 	if err := o.validateWorkspaceTask(task); err != nil {
@@ -123,12 +148,7 @@ func (o *OrchestratorService) processNext() bool {
 		return true
 	}
 
-	if !task.Agentic && o.commandRunner != nil && strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "" {
-		// Text cannot satisfy a check, and with no target file there is nowhere to write it: the model
-		// works in the project itself.
-		task.Agentic = true
-		o.appendTaskLog(task.ID, "no target file and a check to pass: running as an agent that edits the project")
-	}
+	task = o.promoteToAgent(task)
 	if task.Agentic {
 		return o.runAgentLoop(run, task, chain, prompt, policy)
 	}

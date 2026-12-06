@@ -194,52 +194,62 @@ func runHealingLoop(ctx context.Context, gen Generator, cfg ExecuteConfig, instr
 	return nil
 }
 
+// resolveTaskInputs returns the instruction, target file and verification command, taking what the
+// task file supplies for any the config leaves empty.
+func resolveTaskInputs(cfg ExecuteConfig) (instruction, targetFile, verifyCmd string, err error) {
+	instruction, targetFile, verifyCmd = cfg.Instruction, cfg.TargetFile, cfg.VerificationCmd
+	if cfg.TaskFilePath == "" {
+		return instruction, targetFile, verifyCmd, nil
+	}
+	fileInst, fileTarget, fileVerify, err := readTaskFile(cfg.TaskFilePath)
+	if err != nil {
+		return "", "", "", fmt.Errorf("read task file %s: %w", cfg.TaskFilePath, err)
+	}
+	return firstNonBlank(instruction, fileInst), firstNonBlank(targetFile, fileTarget), firstNonBlank(verifyCmd, fileVerify), nil
+}
+
+// firstNonBlank returns a unless it is empty, else b.
+func firstNonBlank(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a
+}
+
+// generateAndWrite asks the generator for code and writes it to the target file, recording the output
+// and log lines in res. It returns the generated text.
+func generateAndWrite(ctx context.Context, gen Generator, cfg ExecuteConfig, instruction, targetFile string, res *ExecuteResult) (string, error) {
+	res.Logs = append(res.Logs, fmt.Sprintf("generating code via %s", gen.ProviderName()))
+	latest, err := gen.Generate(ctx, instruction)
+	if err != nil {
+		res.Success = false
+		res.Logs = append(res.Logs, fmt.Sprintf("generation failed: %v", err))
+		return "", err
+	}
+	res.Output = latest
+	if targetFile != "" {
+		if err := writeTargetFile(cfg.ProjectPath, targetFile, ExtractCode(latest)); err != nil {
+			res.Success = false
+			res.Logs = append(res.Logs, fmt.Sprintf("failed writing target file %s: %v", targetFile, err))
+			return latest, err
+		}
+	}
+	return latest, nil
+}
+
 // ExecuteWithHealing coordinates task execution with automated verification and correction turns.
 func ExecuteWithHealing(ctx context.Context, gen Generator, cfg ExecuteConfig) (ExecuteResult, error) {
-	res := ExecuteResult{
-		Success: true,
-	}
-
-	instruction := cfg.Instruction
-	targetFile := cfg.TargetFile
-	verifyCmd := cfg.VerificationCmd
-
-	if cfg.TaskFilePath != "" {
-		fileInst, fileTarget, fileVerify, err := readTaskFile(cfg.TaskFilePath)
-		if err != nil {
-			return res, fmt.Errorf("read task file %s: %w", cfg.TaskFilePath, err)
-		}
-		if instruction == "" {
-			instruction = fileInst
-		}
-		if targetFile == "" {
-			targetFile = fileTarget
-		}
-		if verifyCmd == "" {
-			verifyCmd = fileVerify
-		}
+	res := ExecuteResult{Success: true}
+	instruction, targetFile, verifyCmd, err := resolveTaskInputs(cfg)
+	if err != nil {
+		return res, err
 	}
 
 	res.Turns = 1
 	var latest string
-	var err error
-
 	if gen != nil && strings.TrimSpace(instruction) != "" {
-		res.Logs = append(res.Logs, fmt.Sprintf("generating code via %s", gen.ProviderName()))
-		latest, err = gen.Generate(ctx, instruction)
-		if err != nil {
-			res.Success = false
-			res.Logs = append(res.Logs, fmt.Sprintf("generation failed: %v", err))
+		if latest, err = generateAndWrite(ctx, gen, cfg, instruction, targetFile, &res); err != nil {
 			return res, err
-		}
-		res.Output = latest
-
-		if targetFile != "" {
-			if err := writeTargetFile(cfg.ProjectPath, targetFile, ExtractCode(latest)); err != nil {
-				res.Success = false
-				res.Logs = append(res.Logs, fmt.Sprintf("failed writing target file %s: %v", targetFile, err))
-				return res, err
-			}
 		}
 	}
 

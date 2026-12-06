@@ -40,6 +40,40 @@ type PlanScan struct {
 	Folders []string
 }
 
+// unquoteFM trims a front-matter value and removes one pair of matching quotes around it.
+func unquoteFM(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 && (v[0] == '\'' || v[0] == '"') && v[len(v)-1] == v[0] {
+		v = strings.TrimSpace(v[1 : len(v)-1])
+	}
+	return v
+}
+
+// frontMatterLine records one front-matter line in meta or lists. key is the last key seen, which a
+// "- item" line extends; the key in effect after the line is returned.
+func frontMatterLine(line, key string, meta map[string]string, lists map[string][]string) string {
+	if t := strings.TrimLeft(line, " \t"); key != "" && t != line && strings.HasPrefix(t, "- ") {
+		lists[key] = append(lists[key], unquoteFM(t[2:]))
+		return key
+	}
+	k, v, ok := strings.Cut(line, ":")
+	if !ok || strings.TrimSpace(k) == "" || strings.ContainsAny(strings.TrimSpace(k), " \t") {
+		return key
+	}
+	key = strings.TrimSpace(k)
+	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]") {
+		for _, item := range strings.Split(v[1:len(v)-1], ",") {
+			if item = unquoteFM(item); item != "" {
+				lists[key] = append(lists[key], item)
+			}
+		}
+		return key
+	}
+	meta[key] = unquoteFM(v)
+	return key
+}
+
 // planFrontMatter returns the simple "key: value" pairs of a leading --- block (a list may be
 // inline [a, b] or a "- item" block) and the text after it.
 func planFrontMatter(text string) (map[string]string, map[string][]string, string) {
@@ -48,41 +82,84 @@ func planFrontMatter(text string) (map[string]string, map[string][]string, strin
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
 		return meta, lists, text
 	}
-	unquote := func(v string) string {
-		v = strings.TrimSpace(v)
-		if len(v) >= 2 && (v[0] == '\'' || v[0] == '"') && v[len(v)-1] == v[0] {
-			v = strings.TrimSpace(v[1 : len(v)-1])
-		}
-		return v
-	}
 	key := ""
 	i := 1
 	for ; i < len(lines) && strings.TrimSpace(lines[i]) != "---"; i++ {
-		line := lines[i]
-		if t := strings.TrimLeft(line, " \t"); key != "" && t != line && strings.HasPrefix(t, "- ") {
-			lists[key] = append(lists[key], unquote(t[2:]))
-			continue
-		}
-		k, v, ok := strings.Cut(line, ":")
-		if !ok || strings.TrimSpace(k) == "" || strings.ContainsAny(strings.TrimSpace(k), " \t") {
-			continue
-		}
-		key = strings.TrimSpace(k)
-		v = strings.TrimSpace(v)
-		if strings.HasPrefix(v, "[") && strings.HasSuffix(v, "]") {
-			for _, item := range strings.Split(v[1:len(v)-1], ",") {
-				if item = unquote(item); item != "" {
-					lists[key] = append(lists[key], item)
-				}
-			}
-			continue
-		}
-		meta[key] = unquote(v)
+		key = frontMatterLine(lines[i], key, meta, lists)
 	}
 	if i < len(lines) {
 		i++
 	}
 	return meta, lists, strings.Join(lines[min(i, len(lines)):], "\n")
+}
+
+// planKindOf decides whether a file is a plan or a task when the caller did not say: the front-matter
+// type first, then an id that starts with PLAN or TASK, then the name of its folder.
+func planKindOf(rel, metaType, idFromName string) (string, bool) {
+	dir := path.Base(path.Dir(rel))
+	switch t := strings.ToLower(metaType); {
+	case t == "plan" || t == "task":
+		return t, true
+	case strings.HasPrefix(idFromName, "PLAN"):
+		return "plan", true
+	case strings.HasPrefix(idFromName, "TASK"):
+		return "task", true
+	case isPlanDir(dir):
+		return "plan", true
+	case isTaskDir(dir):
+		return "task", true
+	}
+	return "", false
+}
+
+// firstNonEmpty returns the first argument that is not empty, or "".
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// planTitleOf is the front-matter title, else the first heading (without its id), else the file stem.
+func planTitleOf(meta map[string]string, body, stem string) string {
+	title := meta["title"]
+	if title == "" {
+		if m := planHeading.FindStringSubmatch(body); m != nil {
+			title = strings.TrimSpace(planTitleID.ReplaceAllString(m[1], ""))
+		}
+	}
+	return firstNonEmpty(title, stem)
+}
+
+// planStatusOf is the front-matter status, else a "Status:" line in the body, else "unknown".
+func planStatusOf(meta map[string]string, body string) string {
+	status := meta["status"]
+	if status == "" {
+		if m := planStatusLn.FindStringSubmatch(body); m != nil {
+			status = m[1]
+		}
+	}
+	return firstNonEmpty(status, "unknown")
+}
+
+// linkFields fills the fields that tie a file to the others: the tasks a plan lists and mentions, or
+// the plan a task names or mentions.
+func linkFields(pf *PlanFile, kind string, meta map[string]string, lists map[string][]string, body string) {
+	if kind == "plan" {
+		pf.Listed = lists["tasks"]
+		seen := map[string]bool{}
+		for _, m := range taskMention.FindAllString(body, -1) {
+			if m = strings.ToUpper(m); !seen[m] {
+				seen[m] = true
+				pf.Mentioned = append(pf.Mentioned, m)
+			}
+		}
+		return
+	}
+	pf.PlanRef = firstNonEmpty(meta["planId"], meta["plan"], meta["plan_id"])
+	pf.BodyPlan = strings.ToUpper(planMention.FindString(body))
 }
 
 // parsePlanFile reads one file; name supplies the id and title when the file has none. kind is
@@ -97,60 +174,18 @@ func parsePlanFile(rel, text, kind string) (pf PlanFile, gotKind string, ok bool
 		idFromName = strings.ToUpper(m[1])
 	}
 	if kind == "" {
-		switch t := strings.ToLower(meta["type"]); {
-		case t == "plan" || t == "task":
-			kind = t
-		case strings.HasPrefix(idFromName, "PLAN"):
-			kind = "plan"
-		case strings.HasPrefix(idFromName, "TASK"):
-			kind = "task"
-		case isPlanDir(path.Base(path.Dir(rel))):
-			kind = "plan"
-		case isTaskDir(path.Base(path.Dir(rel))):
-			kind = "task"
-		default:
+		if kind, ok = planKindOf(rel, meta["type"], idFromName); !ok {
 			return PlanFile{}, "", false
 		}
 	}
-	pf = PlanFile{Rel: rel, stem: stem}
-	if pf.ID = meta["id"]; pf.ID == "" {
-		if pf.ID = idFromName; pf.ID == "" {
-			pf.ID = stem
-		}
+	pf = PlanFile{
+		Rel:    rel,
+		stem:   stem,
+		ID:     firstNonEmpty(meta["id"], idFromName, stem),
+		Title:  planTitleOf(meta, body, stem),
+		Status: planStatusOf(meta, body),
 	}
-	if pf.Title = meta["title"]; pf.Title == "" {
-		if m := planHeading.FindStringSubmatch(body); m != nil {
-			pf.Title = strings.TrimSpace(planTitleID.ReplaceAllString(m[1], ""))
-		}
-	}
-	if pf.Title == "" {
-		pf.Title = stem
-	}
-	if pf.Status = meta["status"]; pf.Status == "" {
-		if m := planStatusLn.FindStringSubmatch(body); m != nil {
-			pf.Status = m[1]
-		}
-	}
-	if pf.Status == "" {
-		pf.Status = "unknown"
-	}
-	if kind == "plan" {
-		pf.Listed = lists["tasks"]
-		seen := map[string]bool{}
-		for _, m := range taskMention.FindAllString(body, -1) {
-			if m = strings.ToUpper(m); !seen[m] {
-				seen[m] = true
-				pf.Mentioned = append(pf.Mentioned, m)
-			}
-		}
-	} else {
-		for _, k := range []string{"planId", "plan", "plan_id"} {
-			if pf.PlanRef == "" {
-				pf.PlanRef = meta[k]
-			}
-		}
-		pf.BodyPlan = strings.ToUpper(planMention.FindString(body))
-	}
+	linkFields(&pf, kind, meta, lists, body)
 	return pf, kind, true
 }
 

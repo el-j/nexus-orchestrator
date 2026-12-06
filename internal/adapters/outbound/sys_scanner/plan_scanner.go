@@ -182,60 +182,66 @@ func classifyFile(fullPath, dir, name string) (domain.PlanFileKind, string) {
 	return classifyFileWith(fullPath, dir, name, containsCrewAI, looksLikePlanMarkdown)
 }
 
+// planClass is the kind and format a recognised file name maps to.
+type planClass struct {
+	kind   domain.PlanFileKind
+	format string
+}
+
+// planFilesByName are the file names recognised wherever they are found.
+var planFilesByName = map[string]planClass{
+	"CLAUDE.md":                  {domain.PlanFileKindClaude, "md"},
+	"copilot-instructions.md":    {domain.PlanFileKindClaude, "md"},
+	".windsurfrules":             {domain.PlanFileKindCursor, "md"},
+	".cursorrules":               {domain.PlanFileKindCursor, "md"},
+	".aider.conf.yml":            {domain.PlanFileKindMCPConfig, "yaml"},
+	"CONVENTIONS.md":             {domain.PlanFileKindMarkdown, "md"},
+	"tasks.json":                 {domain.PlanFileKindMarkdown, "json"},
+	"agent.json":                 {domain.PlanFileKindMarkdown, "json"},
+	"tasks.yaml":                 {domain.PlanFileKindMarkdown, "yaml"},
+	"tasks.yml":                  {domain.PlanFileKindMarkdown, "yaml"},
+	"agent.yaml":                 {domain.PlanFileKindMarkdown, "yaml"},
+	"agent.yml":                  {domain.PlanFileKindMarkdown, "yaml"},
+	"TASKS.md":                   {domain.PlanFileKindMarkdown, "md"},
+	"tasks.md":                   {domain.PlanFileKindMarkdown, "md"},
+	"TODO.md":                    {domain.PlanFileKindMarkdown, "md"},
+	"PLAN.md":                    {domain.PlanFileKindMarkdown, "md"},
+	"ROADMAP.md":                 {domain.PlanFileKindMarkdown, "md"},
+	"mcp.json":                   {domain.PlanFileKindMCPConfig, "json"},
+	".mcp.json":                  {domain.PlanFileKindMCPConfig, "json"},
+	"claude_desktop_config.json": {domain.PlanFileKindMCPConfig, "json"},
+}
+
+// planFileByFolder classifies the names that only count in a particular folder: the orchestrator
+// state in .claude, Continue's config in .continue, and AGENTS.md, which is a Claude file under
+// .github/agents and plain markdown anywhere else.
+func planFileByFolder(name, dirBase, parentBase string) (planClass, bool) {
+	switch name {
+	case "orchestrator.json":
+		return planClass{domain.PlanFileKindNexus, "json"}, dirBase == ".claude"
+	case "AGENTS.md":
+		if dirBase == "agents" && parentBase == ".github" {
+			return planClass{domain.PlanFileKindClaude, "md"}, true
+		}
+		return planClass{domain.PlanFileKindMarkdown, "md"}, true
+	case "config.json":
+		return planClass{domain.PlanFileKindMCPConfig, "json"}, dirBase == ".continue"
+	case "config.yaml", "config.yml":
+		return planClass{domain.PlanFileKindMCPConfig, "yaml"}, dirBase == ".continue"
+	}
+	return planClass{}, false
+}
+
 // classifyFileWith classifies a file using the supplied content checks.
 func classifyFileWith(fullPath, dir, name string, crewAI, planMarkdown func(string) bool) (domain.PlanFileKind, string) {
-	dirBase := filepath.Base(dir)
-	parentBase := filepath.Base(filepath.Dir(dir))
-
-	switch name {
-	// .claude/orchestrator.json — only when inside a .claude dir
-	case "orchestrator.json":
-		if dirBase == ".claude" {
-			return domain.PlanFileKindNexus, "json"
-		}
-	// Claude markdown files
-	case "AGENTS.md":
-		// AGENTS.md is listed under both claude and markdown; use claude per spec primary,
-		// but spec table lists it under markdown too — we use markdown for plain root files,
-		// claude for .github/agents context. At root level treat as markdown.
-		if dirBase == "agents" && parentBase == ".github" {
-			return domain.PlanFileKindClaude, "md"
-		}
-		return domain.PlanFileKindMarkdown, "md"
-	case "CLAUDE.md", "copilot-instructions.md":
-		return domain.PlanFileKindClaude, "md"
-	case ".windsurfrules":
-		return domain.PlanFileKindCursor, "md"
-	case ".aider.conf.yml":
-		return domain.PlanFileKindMCPConfig, "yaml"
-	case "CONVENTIONS.md":
-		return domain.PlanFileKindMarkdown, "md"
-	case "config.json":
-		if dirBase == ".continue" {
-			return domain.PlanFileKindMCPConfig, "json"
-		}
-	case "config.yaml", "config.yml":
-		if dirBase == ".continue" {
-			return domain.PlanFileKindMCPConfig, "yaml"
-		}
-	case "tasks.json", "agent.json":
-		return domain.PlanFileKindMarkdown, "json"
-	case "tasks.yaml", "tasks.yml", "agent.yaml", "agent.yml":
-		return domain.PlanFileKindMarkdown, "yaml"
-	// Cursor rules
-	case ".cursorrules":
-		return domain.PlanFileKindCursor, "md"
-	// Markdown plan files
-	case "TASKS.md", "tasks.md", "TODO.md", "PLAN.md", "ROADMAP.md":
-		return domain.PlanFileKindMarkdown, "md"
-	// MCP configs
-	case "mcp.json", ".mcp.json", "claude_desktop_config.json":
-		return domain.PlanFileKindMCPConfig, "json"
-	// CrewAI python files
-	case "crew.py", "agents.py":
-		if crewAI(fullPath) {
-			return domain.PlanFileKindCrewAI, "py"
-		}
+	if c, ok := planFileByFolder(name, filepath.Base(dir), filepath.Base(filepath.Dir(dir))); ok {
+		return c.kind, c.format
+	}
+	if c, ok := planFilesByName[name]; ok {
+		return c.kind, c.format
+	}
+	if (name == "crew.py" || name == "agents.py") && crewAI(fullPath) {
+		return domain.PlanFileKindCrewAI, "py"
 	}
 	if strings.HasSuffix(name, ".instructions.md") || strings.HasSuffix(name, ".prompt.md") {
 		return domain.PlanFileKindMarkdown, "md"

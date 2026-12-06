@@ -192,6 +192,36 @@ func applyFiles(workDir string, files map[string]string) error {
 	return nil
 }
 
+// healingFeedback turns the output of a failed check into the feedback for the next turn: the parsed
+// diagnostics as one line each when there are any, else the raw output. It also returns the tokens saved
+// against the raw output (about four characters each), never negative.
+func healingFeedback(output string) (string, int) {
+	diags := runner.ParseDiagnostics(output)
+	if len(diags) == 0 {
+		return output, 0
+	}
+	lines := make([]string, 0, len(diags))
+	for _, d := range diags {
+		lines = append(lines, fmt.Sprintf("%s:%d: %s", d.File, d.Line, d.Message))
+	}
+	compact := strings.Join(lines, "\n")
+	return compact, max((len(output)-len(compact))/4, 0)
+}
+
+// judge sets the report's verdict: the strict quality gate fails a run that never saw a failing test
+// first; otherwise it succeeds when the ladder passed.
+func (h *Harness) judge(report *Report, finalPassed bool) {
+	if h.cfg.QualityGate == QualityGateStrict && !report.InitialStateFailed {
+		report.Success = false
+		report.FailureReason = "strict quality gate failed: red phase (failing test) was not observed before implementation"
+		return
+	}
+	report.Success = finalPassed
+	if !finalPassed && report.FailureReason == "" {
+		report.FailureReason = "turn budget exhausted without passing verification ladder"
+	}
+}
+
 // Run executes the complete TDD lifecycle and returns an evaluation report.
 func (h *Harness) Run(ctx context.Context, workDir string) (Report, error) {
 	start := time.Now()
@@ -244,39 +274,14 @@ func (h *Harness) Run(ctx context.Context, workDir string) (Report, error) {
 		}
 
 		// Self-healing feedback with AST diagnostics
-		lastOutput := ladderResults[len(ladderResults)-1].Output
-		diags := runner.ParseDiagnostics(lastOutput)
-		if len(diags) > 0 {
-			var diagLines []string
-			for _, d := range diags {
-				diagLines = append(diagLines, fmt.Sprintf("%s:%d: %s", d.File, d.Line, d.Message))
-			}
-			compactFeedback := strings.Join(diagLines, "\n")
-			// Tokens saved via AST extraction vs raw full log
-			saved := (len(lastOutput) - len(compactFeedback)) / 4
-			if saved > 0 {
-				report.TokensSaved += saved
-			}
-			lastFeedback = compactFeedback
-		} else {
-			lastFeedback = lastOutput
-		}
+		var saved int
+		lastFeedback, saved = healingFeedback(ladderResults[len(ladderResults)-1].Output)
+		report.TokensSaved += saved
 	}
 
 	report.FinalStatePassed = finalPassed
 	report.Duration = time.Since(start)
 
-	// Quality gate evaluation
-	if h.cfg.QualityGate == QualityGateStrict && !report.InitialStateFailed {
-		report.Success = false
-		report.FailureReason = "strict quality gate failed: red phase (failing test) was not observed before implementation"
-		return report, nil
-	}
-
-	report.Success = finalPassed
-	if !finalPassed && report.FailureReason == "" {
-		report.FailureReason = "turn budget exhausted without passing verification ladder"
-	}
-
+	h.judge(&report, finalPassed)
 	return report, nil
 }

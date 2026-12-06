@@ -27,6 +27,8 @@ linters:
     # Size of a function: long or branching ones are split, not allowed to grow back (TASK-639).
     - funlen
     - gocyclo
+    # Cognitive complexity: functions are split into named steps, not nested (PLAN-086 Phase 0).
+    - gocognit
     # Duplicated code is extracted into one helper, not copied (PLAN-086 Phase 0).
     - dupl
 
@@ -87,6 +89,10 @@ linters:
       ignore-comments: true
 
     gocyclo:
+      # Ratchet: 11 functions sit at 16-19 (target 15, tracked in #218); lower this as they are split, never raise it.
+      min-complexity: 19
+
+    gocognit:
       min-complexity: 25
 
     gosec:
@@ -170,6 +176,7 @@ linters:
           - gosec
           - funlen
           - gocyclo
+          - gocognit
           - dupl
       - path: "_test\\.go"
         linters:
