@@ -326,151 +326,24 @@
 
 <script setup lang="ts">
 import UiIcon from '../ui/UiIcon.vue';
-import { ref, computed, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
 import CodeBlock from '../components/CodeBlock.vue';
-import { DESKTOP_ASSETS, CLI_ASSETS, requirements, packages } from '../data/downloads';
+import { requirements, packages } from '../data/downloads';
+import { useDownloads } from '../composables/useDownloads';
 
-const REPO = 'el-j/nexus-orchestrator';
-// Baked in at SSG build time — 'beta' on develop, 'stable' on main.
-const channel = import.meta.env.VITE_DOCS_CHANNEL === 'beta' ? 'beta' : 'stable';
-
-const detectedOS = ref('Detecting...');
-const detectedKey = ref('');
-
-// For beta: the latest prerelease tag fetched from the GitHub API at runtime.
-/** The part of the User-Agent Client Hints API this page reads (not yet in the DOM typings). */
-interface NavigatorWithUAData extends Navigator {
-  userAgentData?: {
-    architecture?: string;
-    getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }>;
-  };
-}
-
-const latestTag = ref<string | null>(null);
-const tagLoading = ref(channel === 'beta');
-const tagError = ref(false);
-
-onMounted(async () => {
-  // ── OS detection ────────────────────────────────────────────────────
-  const ua = navigator.userAgent || '';
-  const platform = navigator.platform || '';
-
-  if (/Mac/i.test(platform)) {
-    let isARM = false;
-    try {
-      const uad = (navigator as NavigatorWithUAData).userAgentData;
-      if (uad?.getHighEntropyValues) {
-        const hints = await uad.getHighEntropyValues(['architecture']);
-        if (/arm/i.test(hints.architecture || '')) isARM = true;
-      } else if (uad?.architecture) {
-        if (/arm/i.test(uad.architecture)) isARM = true;
-      }
-    } catch {
-      /* ignore */
-    }
-    if (!isARM && /ARM64|arm64/i.test(ua)) isARM = true;
-    if (!isARM) {
-      try {
-        const canvas = document.createElement('canvas');
-        const gl =
-          canvas.getContext('webgl') ||
-          (canvas.getContext('experimental-webgl') as WebGLRenderingContext | null);
-        if (gl) {
-          const ext = gl.getExtension('WEBGL_debug_renderer_info');
-          if (ext) {
-            const renderer = (gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) as string) || '';
-            if (/apple\s+m\d|apple\s+gpu/i.test(renderer)) isARM = true;
-          }
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-    detectedOS.value = isARM
-      ? 'macOS (Apple Silicon)'
-      : 'macOS (architecture unknown — choose below)';
-    detectedKey.value = isARM ? 'mac-arm' : '';
-  } else if (/Win/i.test(platform)) {
-    detectedOS.value = 'Windows 64-bit';
-    detectedKey.value = 'win';
-  } else if (/Linux/i.test(platform)) {
-    detectedOS.value = /aarch64|arm64/i.test(ua) ? 'Linux ARM64' : 'Linux 64-bit';
-    detectedKey.value = /aarch64|arm64/i.test(ua) ? 'linux-arm' : 'linux';
-  } else {
-    detectedOS.value = 'Unknown — choose below';
-  }
-
-  // ── Beta: resolve latest prerelease tag via GitHub API ──────────────
-  if (channel === 'beta') {
-    try {
-      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`);
-      if (resp.ok) {
-        const releases: Array<{ prerelease: boolean; tag_name: string }> = await resp.json();
-        const pre = releases.find((r) => r.prerelease);
-        latestTag.value = pre?.tag_name ?? null;
-      }
-    } catch {
-      tagError.value = true;
-    } finally {
-      tagLoading.value = false;
-    }
-  }
-});
-
-function isRecommended(osKey: string) {
-  return detectedKey.value && detectedKey.value === osKey;
-}
-
-// Stable always uses /releases/latest/download.
-// Beta uses the resolved prerelease tag; falls back to /latest if the API call failed.
-const baseURL = computed(() => {
-  if (channel === 'beta' && latestTag.value) {
-    return `https://github.com/${REPO}/releases/download/${latestTag.value}`;
-  }
-  return `https://github.com/${REPO}/releases/latest/download`;
-});
-
-const vsixURL = computed(() => `${baseURL.value}/nexus-orchestrator.vsix`);
-
-const desktopCards = computed(() =>
-  DESKTOP_ASSETS.map((a) => ({ ...a, url: `${baseURL.value}/${a.file}` })),
-);
-const cliCards = computed(() =>
-  CLI_ASSETS.map((a) => ({ ...a, url: `${baseURL.value}/${a.file}` })),
-);
-
-const checksumURL = computed(() => `${baseURL.value}/SHA256SUMS.txt`);
-
-const installScript = computed(() =>
-  channel === 'beta' && latestTag.value
-    ? `curl -sSfL https://raw.githubusercontent.com/${REPO}/${latestTag.value}/scripts/install.sh | sh`
-    : `curl -sSfL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | sh`,
-);
-
-const installDesktopScript = computed(() =>
-  channel === 'beta' && latestTag.value
-    ? `curl -sSfL https://raw.githubusercontent.com/${REPO}/${latestTag.value}/scripts/install.sh | sh -s -- --desktop`
-    : `curl -sSfL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | sh -s -- --desktop`,
-);
-
-const verifyMac = computed(
-  () => `# Download checksums
-curl -sSfLO ${checksumURL.value}
-
-# Verify (macOS)
-shasum -a 256 -c SHA256SUMS.txt --ignore-missing`,
-);
-
-const verifyLinux = computed(
-  () => `# Download checksums
-curl -sSfLO ${checksumURL.value}
-
-# Verify (Linux)
-sha256sum -c SHA256SUMS.txt --ignore-missing`,
-);
-
-const verifyWin = `# PowerShell
-Get-FileHash .\\nexus-orchestrator-windows-amd64.zip -Algorithm SHA256
-# Compare with SHA256SUMS.txt`;
+const {
+  channel,
+  detectedOS,
+  latestTag,
+  tagLoading,
+  isRecommended,
+  vsixURL,
+  desktopCards,
+  cliCards,
+  installScript,
+  installDesktopScript,
+  verifyMac,
+  verifyLinux,
+  verifyWin,
+} = useDownloads();
 </script>

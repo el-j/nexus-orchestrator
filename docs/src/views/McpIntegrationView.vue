@@ -383,10 +383,12 @@ import {
   brainExamples,
   protocolDetails,
   troubleshootingRows,
+} from '../data/mcpIntegration';
+import {
   ghActionBasic,
   ghActionAgents,
   ghActionSwarm,
   actionInputs,
-} from '../data/mcpIntegration';
+} from '../data/ghActionSamples';
 import { tools } from '../data/mcpTools';
 </script>
