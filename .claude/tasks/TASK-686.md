@@ -31,3 +31,9 @@ Phase 0: Weeding. Part of PLAN-086 and the v0.16.0 epic; source: `docs/2026-12-0
 - Never lower a gate; ask the owner instead.
 
 Depends on: TASK-684
+
+## Progress
+
+Done (PRs #248, #250): no Go source over 400 lines, no Go test over 600; extension and docs sources split.
+Left: eight frontend views over 400 lines and `types/wails.ts`. Held until decision D2 (#234), because
+those views may be retired, and `types/wails.ts` is replaced by the generated contract in TASK-690.

@@ -31,3 +31,10 @@ Phase 0: Weeding. Part of PLAN-086 and the v0.16.0 epic; source: `docs/2026-12-0
 - Never lower a gate; ask the owner instead.
 
 Depends on: TASK-684
+
+## Progress
+
+Done (PR #250): no Go function over cognitive complexity 25.
+Left: 11 functions at cyclomatic complexity 16 to 19 (target 15): waitForCompletion, handleCreateTask,
+both ChatStream adapters, classifyAgyFailure, BuildProviderFromConfig, jsonAgent, agentRun.execute,
+FuseRRF, UpdateTask, CheckTestFirst.

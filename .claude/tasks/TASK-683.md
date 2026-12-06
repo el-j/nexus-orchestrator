@@ -4,7 +4,7 @@ title: 'Weeding: remove dead code, unused parameters and style findings (Go)'
 role: coder
 planId: PLAN-086
 phase: 0
-status: todo
+status: done
 issue: 214
 createdAt: 2026-12-06T00:00:00Z
 ---
@@ -21,8 +21,8 @@ Phase 0: Weeding. Part of PLAN-086 and the v0.16.0 epic; source: `docs/2026-12-0
 
 ## Acceptance criteria
 
-- [ ] The weed profile reports 0 unused, 0 unparam, 0 revive and 0 gocritic findings.
-- [ ] No behaviour change; Go coverage stays 100%.
+- [x] The weed profile reports 0 unused, 0 unparam, 0 revive and 0 gocritic findings.
+- [x] No behaviour change; Go coverage stays 100%.
 
 ## Rules
 
