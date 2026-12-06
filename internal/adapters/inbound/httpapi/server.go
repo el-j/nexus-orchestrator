@@ -12,7 +12,9 @@ import (
 	"strings"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
+	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
+	"nexus-orchestrator/internal/core/services"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -20,17 +22,18 @@ import (
 
 // Server holds the HTTP API dependencies.
 type Server struct {
-	orch        ports.Orchestrator
-	hub         *Hub
-	logHub      *LogHub
-	activitySvc activityQuerier
-	eventReplay ports.TaskEventReplaySource
-	brain       ports.BrainService
-	workspaces  ports.WorkspacePolicy
-	guard       *httpguard.Policy
-	gateway     http.Handler // OpenAI-compatible routes served under /v1; nil serves none
-	mcpAddr     string       // listen address of the companion MCP server, advertised in discovery
-	ui          http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
+	orch         ports.Orchestrator
+	hub          *Hub
+	logHub       *LogHub
+	activitySvc  activityQuerier
+	eventReplay  ports.TaskEventReplaySource
+	brain        ports.BrainService
+	workspaces   ports.WorkspacePolicy
+	capabilities ports.CapabilityReporter // answers GET /api/capabilities
+	guard        *httpguard.Policy
+	gateway      http.Handler // OpenAI-compatible routes served under /v1; nil serves none
+	mcpAddr      string       // listen address of the companion MCP server, advertised in discovery
+	ui           http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
 }
 
 // WithWorkspaces enables optional workspace root enforcement and discovery.
@@ -42,9 +45,16 @@ func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
 // NewServer constructs a Server. hub may be nil to disable SSE.
 func NewServer(orch ports.Orchestrator, brain ports.BrainService, hub *Hub) *Server {
 	s := &Server{orch: orch, brain: brain, hub: hub}
+	s.capabilities = services.NewCapabilityService(domain.BuildInfo{Version: "dev"}, orch, nil, brain != nil)
 	if source, ok := orch.(ports.TaskEventReplaySource); ok {
 		s.eventReplay = source
 	}
+	return s
+}
+
+// WithCapabilities sets the reporter behind GET /api/capabilities; the default reports a "dev" build.
+func (s *Server) WithCapabilities(reporter ports.CapabilityReporter) *Server {
+	s.capabilities = reporter
 	return s
 }
 
@@ -205,13 +215,13 @@ func (s *Server) mount(r chi.Router) {
 
 // requiresToken reports whether a request path needs the bearer token when one is configured. Only
 // /api/* and the gateway under /v1 are guarded; UI routes stay public so the app can load, and health
-// and the discovery documents are public so a client can find out how to authenticate.
+// the capability report and the discovery documents are public so a client can find out how to authenticate.
 func requiresToken(path string) bool {
 	if !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/v1/") {
 		return false
 	}
 	switch path {
-	case "/api/health", "/api/howto", "/.well-known/nexus.json":
+	case "/api/health", "/api/howto", "/api/capabilities", "/.well-known/nexus.json":
 		return false
 	}
 	return true

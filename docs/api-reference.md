@@ -11,7 +11,7 @@ Base URL: `http://localhost:63987`
 By default the daemon trusts local callers. Three layers protect it:
 
 - **Bearer token (optional).** Set `NEXUS_API_TOKEN` (or rotate one via `PUT /api/config`) and every `/api/*`
-  request except `/api/health`, `/api/howto` and `/.well-known/nexus.json` must send
+  request except `/api/health`, `/api/howto`, `/api/capabilities` and `/.well-known/nexus.json` must send
   `Authorization: Bearer <token>`. The MCP server uses `NEXUS_MCP_TOKEN` the same way.
 - **Browser origin check (always on).** A request carrying an `Origin` header that is not a local origin
   (`localhost`, `127.0.0.1`, `[::1]`, `wails://wails.localhost`) is rejected with `403`. This stops a web page
@@ -546,6 +546,44 @@ GET /api/health
 ```
 
 ---
+
+### Capabilities
+
+```
+GET /api/capabilities[?clientContract=MAJOR.MINOR.PATCH]
+```
+
+Public, like the health check: a client can ask before it authenticates. It answers what this daemon is and what it can and cannot do, so a client discovers capabilities instead of assuming them.
+
+**Response:** `200 OK`
+
+```json
+{
+  "service": "nexusOrchestrator",
+  "build": { "version": "0.16.0", "commit": "abc1234", "buildDate": "2026-12-06T10:00:00Z" },
+  "apiVersion": "1.0.0",
+  "auth": { "active": "bearer", "modes": ["none", "bearer"] },
+  "capabilities": [
+    {
+      "name": "idempotent-submit",
+      "supported": true,
+      "detail": "Idempotency-Key header on REST submit and promote, ..."
+    },
+    {
+      "name": "per-client-identity",
+      "supported": false,
+      "detail": "all callers share one token; ..."
+    }
+  ],
+  "compatibility": { "clientContract": "1.0.0", "compatible": true }
+}
+```
+
+- `apiVersion` is the version of the published contract (`docs/contract/`). A client built against another **major** version, or against a newer **minor** version than the daemon serves, is reported as `"compatible": false` with a `reason`; the reply is still `200`, because the report is what was asked for. An older client of the same major always works.
+- `compatibility` appears only when `clientContract` is sent.
+- `auth.active` is `bearer` when an API token is set (environment or settings) and `none` otherwise.
+- Capabilities the daemon does not offer are listed with `"supported": false` and the reason. Names today: `idempotent-submit`, `event-replay`, `captured-output`, `task-claims`, `project-brain`, `workspaces`, `per-client-identity`, `artifact-handoff`.
+- The same report is the MCP tool `get_capabilities`, `nexus capabilities` on the CLI, and `GetCapabilities` in the desktop app.
 
 ### Ingest Project Knowledge
 
@@ -1085,18 +1123,19 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                | `projectPath`                           |
 | `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks | `projectPath`, `maxTokens?`             |
 
-#### Discovery & System (8)
+#### Discovery & System (9)
 
-| Tool                    | Description                                                                       | Parameters             |
-| ----------------------- | --------------------------------------------------------------------------------- | ---------------------- |
-| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)    | —                      |
-| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                              | `session_id`           |
-| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                     | `projectPath?`         |
-| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints | —                      |
-| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models            | —                      |
-| `health`                | Check daemon reachable and operational                                            | —                      |
-| `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota  | `projectPath`, `role?` |
-| `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                | `since?`               |
+| Tool                    | Description                                                                              | Parameters             |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
+| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)           | —                      |
+| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                                     | `session_id`           |
+| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                            | `projectPath?`         |
+| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints        | —                      |
+| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models                   | —                      |
+| `health`                | Check daemon reachable and operational                                                   | —                      |
+| `get_capabilities`      | Daemon build, API version, auth mode and supported capabilities; checks a client version | `clientContract?`      |
+| `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota         | `projectPath`, `role?` |
+| `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                       | `since?`               |
 
 ### Example: Submit Task via MCP
 

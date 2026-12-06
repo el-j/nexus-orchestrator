@@ -83,6 +83,7 @@ func toolList() []toolDef {
 	list = append(list, usageToolDefs()...)
 	list = append(list, routingToolDefs()...)
 	list = append(list, howtoToolDefs()...)
+	list = append(list, capabilityToolDefs()...)
 	list = append(list, brainToolDefs()...)
 	return list
 }

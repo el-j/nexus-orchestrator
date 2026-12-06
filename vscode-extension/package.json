@@ -93,6 +93,10 @@
         "title": "Nexus: Show Providers"
       },
       {
+        "command": "nexus.showCapabilities",
+        "title": "Nexus: Show Daemon Capabilities"
+      },
+      {
         "command": "nexus.statusBarAction",
         "title": "Nexus: Status Bar Actions"
       },

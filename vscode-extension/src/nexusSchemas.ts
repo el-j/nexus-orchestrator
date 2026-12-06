@@ -129,3 +129,30 @@ export const UsageReportSchema = z
       .transform((v) => v ?? []),
   })
   .passthrough();
+
+/** Runtime shape of the capability report (`GET /api/capabilities`). */
+export const CapabilitiesSchema = z
+  .object({
+    service: z.string(),
+    build: z
+      .object({
+        version: z.string().optional().default(''),
+        commit: z.string().optional().default(''),
+        buildDate: z.string().optional().default(''),
+      })
+      .passthrough(),
+    apiVersion: z.string(),
+    auth: z.object({ active: z.string(), modes: z.array(z.string()) }).passthrough(),
+    capabilities: z.array(
+      z.object({ name: z.string(), supported: z.boolean(), detail: z.string() }).passthrough(),
+    ),
+    compatibility: z
+      .object({
+        clientContract: z.string(),
+        compatible: z.boolean(),
+        reason: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();

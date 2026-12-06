@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Capability and version discovery**: `GET /api/capabilities` (public), the MCP tool `get_capabilities`, `nexus capabilities`, the desktop binding `GetCapabilities`, the frontend `getCapabilities()` and the extension command "Nexus: Show Daemon Capabilities" report the daemon's build, contract version (`apiVersion`, 1.0.0), authentication mode (`none` or `bearer`) and capabilities, including the ones it does not have (`per-client-identity`, `artifact-handoff`). A client that announces its contract version (`?clientContract=`) is told explicitly whether it is compatible: another major version, or a newer minor than the daemon serves, is reported as incompatible with a reason. The binaries stamp their build into the report.
 - **Published service contract** in `docs/contract/`, generated from the code (`make contract`): `openapi.json` (every REST operation with its parameters, request and reply types, auth and streaming), `mcp-tools.json` (the MCP endpoints and all 47 tools) and `surfaces.json` (CLI commands and flags, desktop bindings, editor commands). A test fails when a route, tool, command or payload changes without the contract being regenerated, and when a REST route has no description. Contract version 1.0.0.
 
 ### Changed

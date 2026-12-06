@@ -21,6 +21,7 @@ import (
 	"nexus-orchestrator/internal/adapters/inbound/httpapi"
 	"nexus-orchestrator/internal/adapters/outbound/httpapi_client"
 	"nexus-orchestrator/internal/bootstrap"
+	"nexus-orchestrator/internal/core/domain"
 )
 
 var version = "dev"
@@ -46,6 +47,7 @@ func run() error {
 	log.SetOutput(logHub)
 
 	cfg := bootstrap.ConfigFromEnv()
+	cfg.Build = domain.BuildInfo{Version: version}
 	app, cleanup, err := attachOrStart(context.Background(), cfg, logHub)
 	if err != nil {
 		return fmt.Errorf("fatal: %w", err)
@@ -76,7 +78,8 @@ func attachOrStart(ctx context.Context, cfg bootstrap.Config, logHub *httpapi.Lo
 		client := httpapi_client.NewClient(baseURL)
 		app := NewApp(client, cfg.ListenAddr).
 			withActivityService(client).
-			withBrainService(httpapi_client.NewBrainClient(baseURL))
+			withBrainService(httpapi_client.NewBrainClient(baseURL)).
+			withCapabilities(client)
 		return app, func() {}, nil
 	}
 	rt, err := bootstrap.Start(ctx, cfg, logHub)
@@ -115,6 +118,7 @@ func newApp(rt *bootstrap.Runtime) *App {
 	return NewApp(rt.Orchestrator, rt.Config.ListenAddr).
 		withActivityService(rt.Activity).
 		withBrainService(rt.Brain).
+		withCapabilities(rt.Capabilities).
 		withFsWatcher(rt.Watcher)
 }
 

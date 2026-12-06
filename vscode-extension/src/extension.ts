@@ -22,6 +22,7 @@ import { getNexusActivityChannel, showNexusActivityLog } from './activityLog';
 import { AgentDetector } from './agentDetector';
 import { AISessionsTreeProvider, AISessionItem } from './aiSessionsTreeProvider';
 import { delegateToNexusCommand } from './commands/delegateToNexus';
+import { showCapabilitiesCommand } from './commands/capabilities';
 import { LmShare } from './lmShare';
 import { LiveOutput } from './liveOutput';
 import { registerPlanFolders } from './planFolders';
@@ -237,6 +238,13 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('nexus.showProviders', async () => {
       await showProvidersCommand(getClient());
+    }),
+  );
+
+  // ── nexus.showCapabilities ──────────────────────────────────────────────────
+  context.subscriptions.push(
+    vscode.commands.registerCommand('nexus.showCapabilities', async () => {
+      await showCapabilitiesCommand(getClient());
     }),
   );
 

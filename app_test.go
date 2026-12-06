@@ -297,6 +297,9 @@ func TestNewAppAndWindowOptions(t *testing.T) {
 	}
 	defer rt.Close()
 	app := newApp(rt)
+	if app.capabilities == nil {
+		t.Error("the embedded app reports the capabilities of its own daemon")
+	}
 	if app.GetServerAddr() != "http://127.0.0.1:0" || app.brainSvc == nil || app.activitySvc == nil {
 		t.Errorf("newApp must wire the runtime's services: %+v", app)
 	}

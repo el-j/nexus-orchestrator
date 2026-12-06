@@ -230,6 +230,15 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "capabilities",
+      "summary": "Show the daemon's version, API version, auth mode and supported capabilities",
+      "flags": [
+        "client-contract",
+        "json"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
       "command": "connect",
       "summary": "Connect the AI agents on this machine (Antigravity, Cursor, Claude Code) to the Nexus MCP server",
       "flags": [
@@ -532,6 +541,10 @@
       "summary": "GetBrainStatus retrieves the state of the project knowledge store."
     },
     {
+      "name": "GetCapabilities",
+      "summary": "GetCapabilities reports the daemon's build, API version, authentication mode and capabilities. A"
+    },
+    {
       "name": "GetDiscoveredProviders",
       "summary": "GetDiscoveredProviders returns system-detected AI tools (not yet promoted)."
     },
@@ -724,6 +737,10 @@
     {
       "id": "nexus.showActivityLog",
       "title": "Nexus: Show Activity Log"
+    },
+    {
+      "id": "nexus.showCapabilities",
+      "title": "Nexus: Show Daemon Capabilities"
     },
     {
       "id": "nexus.showLiveOutput",

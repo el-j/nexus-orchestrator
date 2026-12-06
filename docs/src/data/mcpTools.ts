@@ -3,7 +3,11 @@
  */
 
 export const tools = [
-  { category: 'Workspaces', name: 'list_workspaces', desc: 'List daemon workspace roots and their stable IDs' },
+  {
+    category: 'Workspaces',
+    name: 'list_workspaces',
+    desc: 'List daemon workspace roots and their stable IDs',
+  },
   // Tasks
   {
     category: 'Tasks',
@@ -220,6 +224,11 @@ export const tools = [
     category: 'Discovery & System',
     name: 'health',
     desc: 'Check that the nexusOrchestrator daemon is reachable',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'get_capabilities',
+    desc: 'Daemon build, API version, auth mode and which capabilities it supports; checks a client version',
   },
   {
     category: 'Discovery & System',

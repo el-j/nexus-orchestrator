@@ -119,6 +119,7 @@ func TestRequiresToken(t *testing.T) {
 		"/v1/chat/completions":    true,
 		"/api/health":             false,
 		"/api/howto":              false,
+		"/api/capabilities":       false,
 		"/.well-known/nexus.json": false,
 		"/app/index.html":         false,
 		"/ui":                     false,

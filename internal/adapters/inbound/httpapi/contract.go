@@ -9,12 +9,13 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"nexus-orchestrator/internal/contract/schema"
+	"nexus-orchestrator/internal/core/domain"
 )
 
 // ContractVersion is the version of the REST contract published in docs/contract/openapi.json. It
 // follows the compatibility policy in docs/contract/README.md: a breaking change raises the major
 // number, an addition the minor number.
-const ContractVersion = "1.0.0"
+const ContractVersion = domain.APIVersion
 
 // Route is one served method and path.
 type Route struct {

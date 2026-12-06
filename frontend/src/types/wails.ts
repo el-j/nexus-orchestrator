@@ -2,6 +2,7 @@ import type {
   Task,
   TaskInput,
   ProviderInfo,
+  DaemonCapabilities,
   UsageReport,
   RoutingPreview,
   PolicyReply,
@@ -19,6 +20,7 @@ import type {
   AutoModeRun,
 } from './domain';
 import type { DiscoveredProvider } from './domain';
+import { CONTRACT_VERSION } from './domain';
 
 // Wails Go bindings are injected at runtime via window.go
 declare global {
@@ -31,6 +33,7 @@ declare global {
           GetQueue(): Promise<Task[]>;
           GetAllTasks(): Promise<Task[]>;
           GetProviders(): Promise<ProviderInfo[]>;
+          GetCapabilities(clientContract: string): Promise<DaemonCapabilities>;
           CancelTask(id: string): Promise<void>;
           AddProviderConfig(cfg: Partial<ProviderConfig>): Promise<ProviderConfig>;
           ListProviderConfigs(): Promise<ProviderConfig[]>;
@@ -161,6 +164,15 @@ export async function getQueue(): Promise<Task[]> {
 export async function getAllTasks(): Promise<Task[]> {
   if (isWails()) return (await window.go!.main!.App!.GetAllTasks()) ?? [];
   return request<Task[]>('GET', '/api/tasks/all');
+}
+
+/** Asks the daemon what it is and can do; `clientContract` (default: this build's) adds a compatibility verdict. */
+export async function getCapabilities(
+  clientContract: string = CONTRACT_VERSION,
+): Promise<DaemonCapabilities> {
+  if (isWails()) return window.go!.main!.App!.GetCapabilities(clientContract);
+  const query = clientContract ? `?clientContract=${encodeURIComponent(clientContract)}` : '';
+  return request<DaemonCapabilities>('GET', `/api/capabilities${query}`);
 }
 
 /** Lists registered providers with liveness. */

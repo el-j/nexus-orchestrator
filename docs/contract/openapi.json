@@ -118,6 +118,20 @@
         },
         "type": "object"
       },
+      "AuthInfo": {
+        "properties": {
+          "active": {
+            "type": "string"
+          },
+          "modes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AutoModeRequest": {
         "properties": {
           "delegateToSessions": {
@@ -241,6 +255,74 @@
           },
           "totalTokens": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BuildInfo": {
+        "properties": {
+          "buildDate": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Capabilities": {
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "auth": {
+            "$ref": "#/components/schemas/AuthInfo"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildInfo"
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "type": "array"
+          },
+          "compatibility": {
+            "$ref": "#/components/schemas/Compatibility"
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Capability": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Compatibility": {
+        "properties": {
+          "clientContract": {
+            "type": "string"
+          },
+          "compatible": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2581,6 +2663,48 @@
         "summary": "How much the brain knows about a project",
         "tags": [
           "brain"
+        ]
+      }
+    },
+    "/api/capabilities": {
+      "get": {
+        "description": "Public. Send ?clientContract=MAJOR.MINOR.PATCH to get a compatibility verdict for the contract version the client was built against.",
+        "operationId": "get_api_capabilities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "clientContract",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [],
+        "summary": "Daemon version, API version, auth mode and supported capabilities",
+        "tags": [
+          "discovery"
         ]
       }
     },
