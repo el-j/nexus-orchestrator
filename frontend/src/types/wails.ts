@@ -127,6 +127,7 @@ export async function request<T = void>(method: string, path: string, body?: unk
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** URL-encodes one path or query component. */
 export const q = encodeURIComponent;
 
 /** Queues a task and returns its id. */
