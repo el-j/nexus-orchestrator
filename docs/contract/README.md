@@ -2,11 +2,12 @@
 
 The contract is what a client (Virtual Agency, the editor extension, CI, a CLI of your own) can rely on. It is **generated from the code**, so it lists what the daemon really serves and cannot drift. Do not edit the JSON files by hand.
 
-| File             | What it describes                                                                                                                                                                                                                   |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openapi.json`   | Every REST operation (OpenAPI 3.1): path, method, parameters, request and reply types, success status, whether it needs the bearer token, and whether it streams. Payload types come from the Go types the handlers read and write. |
-| `mcp-tools.json` | The MCP endpoints and every tool with its JSON-Schema arguments, and which tools the standalone brain server also offers.                                                                                                           |
-| `surfaces.json`  | The commands and flags of `nexus-cli`, `nexus-brain`, `nexus-router` and `nexus-runner`; the methods the desktop app exposes; the commands of the editor extension.                                                                 |
+| File               | What it describes                                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openapi.json`     | Every REST operation (OpenAPI 3.1): path, method, parameters, request and reply types, success status, whether it needs the bearer token, and whether it streams. Payload types come from the Go types the handlers read and write. |
+| `mcp-tools.json`   | The MCP endpoints and every tool with its JSON-Schema arguments, and which tools the standalone brain server also offers.                                                                                                           |
+| `consumers/*.json` | Consumer-driven fixtures: what Virtual Agency and an independent CLI/MCP script really send and read. Hand-written, not generated; see the compatibility policy.                                                                    |
+| `surfaces.json`    | The commands and flags of `nexus-cli`, `nexus-brain`, `nexus-router` and `nexus-runner`; the methods the desktop app exposes; the commands of the editor extension.                                                                 |
 
 Not in the contract: the OpenAI-compatible gateway under `/v1/` (it follows the OpenAI API; see `docs/api-reference.md`), the built-in dashboard at `/ui` and the full UI under `/app/`, which are for people, not programs.
 
@@ -33,4 +34,4 @@ make contract
 - **Minor**: something was added (an operation, a field, a tool).
 - **Patch**: wording only.
 
-The compatibility policy (what counts as breaking, the deprecation window, consumer fixtures) is written down as part of the next step of the plan (TASK-692); until then a breaking change is announced in the changelog under _Changed_ with the word **Breaking**.
+The [compatibility policy](../compatibility-policy.md) says what a release may change, how long a deprecation lasts and how consumers are tested. Per-consumer fixtures, which are played against a built daemon in CI, are in `consumers/`.
