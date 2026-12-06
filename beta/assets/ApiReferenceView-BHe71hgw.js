@@ -1,4 +1,4 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-iC9klGuJ.js";import{t as u}from"./DocToc-DsLCcZj-.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-Cd0pOMQs.js";import{t as u}from"./DocToc-CXDC_MCl.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -1630,6 +1630,11 @@ daemon, also after a restart. It is not a failure and uses up no retry. A <code>
 <td><code>NEXUS_API_TOKEN</code></td>
 <td>—</td>
 <td>Require <code>Authorization: Bearer</code> on <code>/api/*</code></td>
+</tr>
+<tr>
+<td><code>NEXUS_VERIFY_ALLOW</code></td>
+<td>— (no restriction)</td>
+<td>Programs a verification command may start with, comma-separated; see <a href="execution-policy.md">execution policy</a></td>
 </tr>
 <tr>
 <td><code>NEXUS_MCP_TOKEN</code></td>
