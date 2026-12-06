@@ -15,20 +15,20 @@ func TestScanPlanFiles(t *testing.T) {
 
 	// Create .claude/orchestrator.json
 	claudeDir := filepath.Join(tmpDir, ".claude")
-	if err := os.MkdirAll(claudeDir, 0755); err != nil {
+	if err := os.MkdirAll(claudeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(`{"activePlanId":"test"}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(`{"activePlanId":"test"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Create TASKS.md
-	if err := os.WriteFile(filepath.Join(tmpDir, "TASKS.md"), []byte("# Tasks"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "TASKS.md"), []byte("# Tasks"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Create .cursorrules
-	if err := os.WriteFile(filepath.Join(tmpDir, ".cursorrules"), []byte("rules here"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".cursorrules"), []byte("rules here"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,13 +71,13 @@ func TestScanPlanFiles_ClaudeTaskSubdir(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	tasksDir := filepath.Join(tmpDir, ".claude", "tasks")
-	if err := os.MkdirAll(tasksDir, 0755); err != nil {
+	if err := os.MkdirAll(tasksDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tasksDir, "TASK-001.md"), []byte("# Task 001\nDo something."), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tasksDir, "TASK-001.md"), []byte("# Task 001\nDo something."), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tasksDir, "TASK-002.md"), []byte("# Task 002\nDo another thing."), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tasksDir, "TASK-002.md"), []byte("# Task 002\nDo another thing."), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -102,11 +102,11 @@ func TestScanPlanFiles_CrewAI(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	crewContent := "from crewai import Agent, Task, Crew\n\nagent = Agent()"
-	if err := os.WriteFile(filepath.Join(tmpDir, "crew.py"), []byte(crewContent), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "crew.py"), []byte(crewContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	nonCrewContent := "import something_else\n\ndef main(): pass"
-	if err := os.WriteFile(filepath.Join(tmpDir, "agents.py"), []byte(nonCrewContent), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "agents.py"), []byte(nonCrewContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -130,7 +130,7 @@ func TestScanPlanFiles_CrewAI(t *testing.T) {
 func TestScanPlanFiles_MCPConfig(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(tmpDir, "mcp.json"), []byte(`{"servers":{}}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "mcp.json"), []byte(`{"servers":{}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,10 +155,10 @@ func TestScanPlanFiles_NoDuplicates(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	claudeDir := filepath.Join(tmpDir, ".claude")
-	if err := os.MkdirAll(claudeDir, 0755); err != nil {
+	if err := os.MkdirAll(claudeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(`{"activePlanId":"test"}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(`{"activePlanId":"test"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -196,7 +196,7 @@ func TestScanPlanFiles_NexusSummary(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	claudeDir := filepath.Join(tmpDir, ".claude")
-	if err := os.MkdirAll(claudeDir, 0755); err != nil {
+	if err := os.MkdirAll(claudeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	content := `{
@@ -208,7 +208,7 @@ func TestScanPlanFiles_NexusSummary(t *testing.T) {
 		},
 		"updatedAt": "2026-03-28"
 	}`
-	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(claudeDir, "orchestrator.json"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -247,37 +247,37 @@ func TestScanPlanFiles_NexusSummary(t *testing.T) {
 func TestScanPlanFiles_ExtendedDiscoveryPatterns(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(tmpDir, ".windsurfrules"), []byte("rules"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".windsurfrules"), []byte("rules"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "tasks.json"), []byte(`{"version":1}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "tasks.json"), []byte(`{"version":1}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "tasks.yaml"), []byte("version: 1"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "tasks.yaml"), []byte("version: 1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "agent.yaml"), []byte("name: test"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "agent.yaml"), []byte("name: test"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, ".aider.conf.yml"), []byte("model: sonnet"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".aider.conf.yml"), []byte("model: sonnet"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, "CONVENTIONS.md"), []byte("# Conventions"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "CONVENTIONS.md"), []byte("# Conventions"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(tmpDir, ".continue"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(tmpDir, ".continue"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, ".continue", "config.json"), []byte(`{"models":[]}`), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".continue", "config.json"), []byte(`{"models":[]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, ".continue", "config.yaml"), []byte("models: []"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".continue", "config.yaml"), []byte("models: []"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(tmpDir, ".github"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(tmpDir, ".github"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmpDir, ".github", "copilot-instructions.md"), []byte("# Copilot"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, ".github", "copilot-instructions.md"), []byte("# Copilot"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -314,26 +314,26 @@ func TestScanPlanFiles_RecursiveInstructionPromptDepthBound(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	depth3 := filepath.Join(tmpDir, "a", "b", "c")
-	if err := os.MkdirAll(depth3, 0755); err != nil {
+	if err := os.MkdirAll(depth3, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(depth3, "agent.instructions.md"), []byte("# Instructions"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(depth3, "agent.instructions.md"), []byte("# Instructions"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	depth4 := filepath.Join(tmpDir, "d", "e", "f", "g")
-	if err := os.MkdirAll(depth4, 0755); err != nil {
+	if err := os.MkdirAll(depth4, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(depth4, "deep.prompt.md"), []byte("# Too Deep"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(depth4, "deep.prompt.md"), []byte("# Too Deep"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	githubDepth2 := filepath.Join(tmpDir, ".github", "prompts")
-	if err := os.MkdirAll(githubDepth2, 0755); err != nil {
+	if err := os.MkdirAll(githubDepth2, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(githubDepth2, "review.prompt.md"), []byte("# Prompt"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(githubDepth2, "review.prompt.md"), []byte("# Prompt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -372,7 +372,7 @@ title: Heuristic Test
 ## Steps
 `
 	path := filepath.Join(tmpDir, "workflow-notes.md")
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -408,7 +408,7 @@ title: Heuristic Test
 func writeTmpMD(t *testing.T, dir, name, content string) string {
 	t.Helper()
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path

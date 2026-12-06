@@ -26,9 +26,6 @@ var (
 	buildDate = "unknown"
 )
 
-// defaultAddr is the default daemon address.
-const defaultAddr = "http://127.0.0.1:63987"
-
 // main runs the nexus-router CLI and exits with its status.
 func main() {
 	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))

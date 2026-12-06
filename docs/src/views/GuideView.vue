@@ -5,29 +5,11 @@
 <template>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-12">
-      <aside class="lg:col-span-1">
-        <div class="sticky top-24 space-y-1 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2">
-          <RouterLink to="/guides" class="block text-xs text-violet-400 hover:underline mb-4"
-            >← All guides</RouterLink
-          >
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-4">
-            On this page
-          </h4>
-          <nav class="space-y-1" aria-label="On this page">
-            <a
-              v-for="item in toc"
-              :key="item.id"
-              :href="`#${item.id}`"
-              :class="[
-                'block text-sm transition-colors py-0.5 cursor-pointer hover:text-violet-400',
-                item.depth === 2 ? 'text-slate-300 font-semibold mt-3' : 'text-slate-500 pl-3',
-              ]"
-              @click.prevent="scrollToId(item.id)"
-              >{{ item.label }}</a
-            >
-          </nav>
-        </div>
-      </aside>
+      <DocToc :items="toc" scrollable>
+        <RouterLink to="/guides" class="block text-xs text-violet-400 hover:underline mb-4"
+          >← All guides</RouterLink
+        >
+      </DocToc>
 
       <main class="lg:col-span-3">
         <div class="mb-10">
@@ -64,7 +46,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import UiIcon from '../ui/UiIcon.vue';
 import MarkdownArticle from '../components/MarkdownArticle.vue';
 import { guides } from '../data/guides';
-import { scrollToId } from '../utils/scroll';
+import DocToc from '../components/DocToc.vue';
 
 const route = useRoute();
 // The router only sends known slugs here (one route per guide).

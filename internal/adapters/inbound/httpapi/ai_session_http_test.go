@@ -151,7 +151,7 @@ func TestAISessionHTTP(t *testing.T) {
 
 		// Step 5: DELETE /api/ai-sessions/{id} with valid id → 204.
 		req, err := http.NewRequestWithContext(context.Background(),
-			http.MethodDelete, srv.URL+"/api/ai-sessions/"+created.ID, nil)
+			http.MethodDelete, srv.URL+"/api/ai-sessions/"+created.ID, http.NoBody)
 		if err != nil {
 			t.Fatalf("build DELETE request: %v", err)
 		}
@@ -185,7 +185,7 @@ func TestAISessionHTTP(t *testing.T) {
 
 		// Step 7: DELETE /api/ai-sessions/nonexistent-id → 404.
 		req, err = http.NewRequestWithContext(context.Background(),
-			http.MethodDelete, srv.URL+"/api/ai-sessions/nonexistent-id-xyz", nil)
+			http.MethodDelete, srv.URL+"/api/ai-sessions/nonexistent-id-xyz", http.NoBody)
 		if err != nil {
 			t.Fatalf("build DELETE nonexistent request: %v", err)
 		}

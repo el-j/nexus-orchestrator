@@ -67,7 +67,7 @@ func newRunnerVerifyCmd(defaultProject string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "verify",
 		Short: "Enforce project quality invariants and execute verification commands",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			root := project
 			if root == "" {
 				root = defaultProject
@@ -180,7 +180,7 @@ func newRunnerExecuteCmd(gen runner.Generator, defaultProject string) *cobra.Com
 	cmd := &cobra.Command{
 		Use:   "execute",
 		Short: "Execute task code generation with self-healing verification",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			root := project
 			if root == "" {
 				root = defaultProject
@@ -243,7 +243,7 @@ func newRunnerInspectCmd(defaultProject string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "inspect",
 		Short: "Inspect project repository for file size and quality invariant compliance",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			root := project
 			if root == "" {
 				root = defaultProject

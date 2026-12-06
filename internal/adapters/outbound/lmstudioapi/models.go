@@ -104,7 +104,7 @@ func listLegacy(ctx context.Context, client *http.Client, base string) ([]Model,
 
 // getJSON reads one bounded native metadata response.
 func getJSON(ctx context.Context, client *http.Client, url string, result any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("lmstudioapi: request: %w", err)
 	}

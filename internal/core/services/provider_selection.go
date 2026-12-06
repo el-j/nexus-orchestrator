@@ -105,7 +105,7 @@ func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, t
 }
 
 // aliveFor keeps the providers that answer a ping and, when the task names a model, offer it.
-func (o *OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
+func (*OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
 	var alive []ports.LLMClient
 	for _, c := range all {
 		if c.Ping(ctx) && offersModel(ctx, c, task.ModelID) {

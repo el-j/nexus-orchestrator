@@ -136,10 +136,10 @@ func writeTargetFile(projectPath, targetFile, content string) error {
 		fullPath = filepath.Join(projectPath, targetFile)
 	}
 	dir := filepath.Dir(fullPath)
-	if err := osMkdirAll(dir, 0755); err != nil {
+	if err := osMkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create parent directory: %w", err)
 	}
-	return osWriteFile(fullPath, []byte(content), 0644)
+	return osWriteFile(fullPath, []byte(content), 0o644)
 }
 
 // runHealingLoop conducts auto-correction iterations with the generator until passing or turns exhaust.

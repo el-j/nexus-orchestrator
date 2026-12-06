@@ -134,25 +134,25 @@ func (f *Orchestrator) UpdateTask(id string, t domain.Task) (domain.Task, error)
 	return domain.Task{ID: id}, nil
 }
 
-func (f *Orchestrator) AddProviderConfig(ctx context.Context, c domain.ProviderConfig) (domain.ProviderConfig, error) {
+func (f *Orchestrator) AddProviderConfig(_ context.Context, c domain.ProviderConfig) (domain.ProviderConfig, error) {
 	if err := f.op("AddProviderConfig", c); err != nil {
 		return domain.ProviderConfig{}, err
 	}
 	return domain.ProviderConfig{ID: "pc1", Name: c.Name, Kind: c.Kind, APIKey: "sk-secret-1234"}, nil
 }
 
-func (f *Orchestrator) UpdateProviderConfig(ctx context.Context, c domain.ProviderConfig) (domain.ProviderConfig, error) {
+func (f *Orchestrator) UpdateProviderConfig(_ context.Context, c domain.ProviderConfig) (domain.ProviderConfig, error) {
 	if err := f.op("UpdateProviderConfig", c); err != nil {
 		return domain.ProviderConfig{}, err
 	}
 	return domain.ProviderConfig{ID: c.ID, Name: c.Name, APIKey: "sk-secret-1234"}, nil
 }
 
-func (f *Orchestrator) RemoveProviderConfig(ctx context.Context, id string) error {
+func (f *Orchestrator) RemoveProviderConfig(_ context.Context, id string) error {
 	return f.op("RemoveProviderConfig", id)
 }
 
-func (f *Orchestrator) ListProviderConfigs(ctx context.Context) ([]domain.ProviderConfig, error) {
+func (f *Orchestrator) ListProviderConfigs(_ context.Context) ([]domain.ProviderConfig, error) {
 	if err := f.op("ListProviderConfigs"); err != nil {
 		return nil, err
 	}
@@ -166,97 +166,97 @@ func (f *Orchestrator) GetDiscoveredProviders() ([]domain.DiscoveredProvider, er
 	return []domain.DiscoveredProvider{{ID: "d1"}}, nil
 }
 
-func (f *Orchestrator) TriggerScan(ctx context.Context) ([]domain.DiscoveredProvider, error) {
+func (f *Orchestrator) TriggerScan(_ context.Context) ([]domain.DiscoveredProvider, error) {
 	if err := f.op("TriggerScan"); err != nil {
 		return nil, err
 	}
 	return []domain.DiscoveredProvider{{ID: "d1"}}, nil
 }
 
-func (f *Orchestrator) PromoteProvider(ctx context.Context, id string) error {
+func (f *Orchestrator) PromoteProvider(_ context.Context, id string) error {
 	return f.op("PromoteProvider", id)
 }
 
-func (f *Orchestrator) RegisterAISession(ctx context.Context, s domain.AISession) (domain.AISession, error) {
+func (f *Orchestrator) RegisterAISession(_ context.Context, s domain.AISession) (domain.AISession, error) {
 	if err := f.op("RegisterAISession", s); err != nil {
 		return domain.AISession{}, err
 	}
 	return domain.AISession{ID: "s1", AgentName: s.AgentName}, nil
 }
 
-func (f *Orchestrator) ListAISessions(ctx context.Context) ([]domain.AISession, error) {
+func (f *Orchestrator) ListAISessions(_ context.Context) ([]domain.AISession, error) {
 	if err := f.op("ListAISessions"); err != nil {
 		return nil, err
 	}
 	return []domain.AISession{{ID: "s1"}}, nil
 }
 
-func (f *Orchestrator) DeregisterAISession(ctx context.Context, id string) error {
+func (f *Orchestrator) DeregisterAISession(_ context.Context, id string) error {
 	return f.op("DeregisterAISession", id)
 }
 
-func (f *Orchestrator) HeartbeatAISession(ctx context.Context, id string) error {
+func (f *Orchestrator) HeartbeatAISession(_ context.Context, id string) error {
 	return f.op("HeartbeatAISession", id)
 }
 
-func (f *Orchestrator) HeartbeatTask(ctx context.Context, taskID, sessionID string) error {
+func (f *Orchestrator) HeartbeatTask(_ context.Context, taskID, sessionID string) error {
 	return f.op("HeartbeatTask", taskID, sessionID)
 }
 
-func (f *Orchestrator) ClaimTask(ctx context.Context, taskID, sessionID string) (domain.Task, error) {
+func (f *Orchestrator) ClaimTask(_ context.Context, taskID, sessionID string) (domain.Task, error) {
 	if err := f.op("ClaimTask", taskID, sessionID); err != nil {
 		return domain.Task{}, err
 	}
 	return domain.Task{ID: taskID, AISessionID: sessionID}, nil
 }
 
-func (f *Orchestrator) UpdateTaskStatus(ctx context.Context, taskID, sessionID string, st domain.TaskStatus, logs string) (domain.Task, error) {
+func (f *Orchestrator) UpdateTaskStatus(_ context.Context, taskID, sessionID string, st domain.TaskStatus, logs string) (domain.Task, error) {
 	if err := f.op("UpdateTaskStatus", taskID, sessionID, st, logs); err != nil {
 		return domain.Task{}, err
 	}
 	return domain.Task{ID: taskID, Status: st, Logs: logs}, nil
 }
 
-func (f *Orchestrator) PurgeDisconnectedSessions(ctx context.Context) (int, error) {
+func (f *Orchestrator) PurgeDisconnectedSessions(_ context.Context) (int, error) {
 	if err := f.op("PurgeDisconnectedSessions"); err != nil {
 		return 0, err
 	}
 	return 3, nil
 }
 
-func (f *Orchestrator) GetDiscoveredAgents(ctx context.Context) ([]domain.DiscoveredAgent, error) {
+func (f *Orchestrator) GetDiscoveredAgents(_ context.Context) ([]domain.DiscoveredAgent, error) {
 	if err := f.op("GetDiscoveredAgents"); err != nil {
 		return nil, err
 	}
 	return []domain.DiscoveredAgent{{ID: "a1"}}, nil
 }
 
-func (f *Orchestrator) DelegateToNexus(ctx context.Context, id string) (string, error) {
+func (f *Orchestrator) DelegateToNexus(_ context.Context, id string) (string, error) {
 	if err := f.op("DelegateToNexus", id); err != nil {
 		return "", err
 	}
 	return "do the work", nil
 }
 
-func (f *Orchestrator) TerminateAISession(ctx context.Context, id string, force bool) error {
+func (f *Orchestrator) TerminateAISession(_ context.Context, id string, force bool) error {
 	return f.op("TerminateAISession", id, force)
 }
 
-func (f *Orchestrator) GetDiscoveredPlanFiles(ctx context.Context, p string) ([]domain.DiscoveredPlanFile, error) {
+func (f *Orchestrator) GetDiscoveredPlanFiles(_ context.Context, p string) ([]domain.DiscoveredPlanFile, error) {
 	if err := f.op("GetDiscoveredPlanFiles", p); err != nil {
 		return nil, err
 	}
 	return []domain.DiscoveredPlanFile{{ID: "pf1", ProjectPath: p}}, nil
 }
 
-func (f *Orchestrator) GetRuntimeConfig(ctx context.Context) (domain.RuntimeConfig, error) {
+func (f *Orchestrator) GetRuntimeConfig(_ context.Context) (domain.RuntimeConfig, error) {
 	if err := f.op("GetRuntimeConfig"); err != nil {
 		return domain.RuntimeConfig{}, err
 	}
 	return domain.RuntimeConfig{QueueCap: 50}, nil
 }
 
-func (f *Orchestrator) UpdateRuntimeConfig(ctx context.Context, u domain.RuntimeConfigUpdate) (domain.RuntimeConfig, error) {
+func (f *Orchestrator) UpdateRuntimeConfig(_ context.Context, u domain.RuntimeConfigUpdate) (domain.RuntimeConfig, error) {
 	if err := f.op("UpdateRuntimeConfig", u); err != nil {
 		return domain.RuntimeConfig{}, err
 	}

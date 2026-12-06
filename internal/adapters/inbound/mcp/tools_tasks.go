@@ -183,72 +183,12 @@ func decodeOptionalArgs(args json.RawMessage, v any) error {
 
 // toolGetQueue serves get_queue: the tasks that are waiting or running.
 func (s *Server) toolGetQueue(args json.RawMessage) (callToolResult, error) {
-	var p struct {
-		ProjectPath string `json:"projectPath"`
-		Compact     bool   `json:"compact,omitempty"`
-		Limit       int    `json:"limit,omitempty"`
-	}
-	if err := decodeOptionalArgs(args, &p); err != nil {
-		return callToolResult{}, err
-	}
-	var (
-		tasks []domain.Task
-		err   error
-	)
-	if p.ProjectPath != "" {
-		tasks, err = s.orch.GetQueueForProject(p.ProjectPath)
-	} else {
-		tasks, err = s.orch.GetQueue()
-	}
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_queue: %w", err)
-	}
-	if p.Compact {
-		sums := applyTaskLimit(toTaskSummaries(tasks), p.Limit)
-		b, _ := json.Marshal(sums)
-		return textResult(string(b)), nil
-	}
-	tasks = applyTaskLimit(tasks, p.Limit)
-	b, err := json.Marshal(tasks)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_queue: marshal: %w", err)
-	}
-	return textResult(string(b)), nil
+	return listTasksTool("get_queue", args, s.orch.GetQueueForProject, s.orch.GetQueue)
 }
 
 // toolGetAllTasks serves get_all_tasks: every task of a project, or of all projects.
 func (s *Server) toolGetAllTasks(args json.RawMessage) (callToolResult, error) {
-	var p struct {
-		ProjectPath string `json:"projectPath"`
-		Compact     bool   `json:"compact,omitempty"`
-		Limit       int    `json:"limit,omitempty"`
-	}
-	if err := decodeOptionalArgs(args, &p); err != nil {
-		return callToolResult{}, err
-	}
-	var (
-		tasks []domain.Task
-		err   error
-	)
-	if p.ProjectPath != "" {
-		tasks, err = s.orch.GetTasksForProject(p.ProjectPath)
-	} else {
-		tasks, err = s.orch.GetAllTasks()
-	}
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_all_tasks: %w", err)
-	}
-	if p.Compact {
-		sums := applyTaskLimit(toTaskSummaries(tasks), p.Limit)
-		b, _ := json.Marshal(sums)
-		return textResult(string(b)), nil
-	}
-	tasks = applyTaskLimit(tasks, p.Limit)
-	b, err := json.Marshal(tasks)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_all_tasks: marshal: %w", err)
-	}
-	return textResult(string(b)), nil
+	return listTasksTool("get_all_tasks", args, s.orch.GetTasksForProject, s.orch.GetAllTasks)
 }
 
 // toolCancelTask serves cancel_task.

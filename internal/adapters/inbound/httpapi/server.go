@@ -233,7 +233,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 // handleHealth answers the liveness probe with the service name.
-func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+func (*Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{
 		"status":  "ok",
 		"service": "nexus-orchestrator",
@@ -241,7 +241,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGetLogs returns a JSON array of buffered log entries from the ring buffer.
-func (s *Server) handleGetLogs(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetLogs(w http.ResponseWriter, _ *http.Request) {
 	if s.logHub == nil {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("[]"))

@@ -65,27 +65,9 @@ func (p *ProviderConfigRepo) SaveProviderConfig(ctx context.Context, cfg domain.
 
 // ListProviderConfigs returns all provider config records ordered by creation time.
 func (p *ProviderConfigRepo) ListProviderConfigs(ctx context.Context) ([]domain.ProviderConfig, error) {
-	rows, err := p.db.QueryContext(ctx,
+	return queryAll(ctx, p.db, "sqlite: list provider configs", scanProviderConfig,
 		`SELECT id, name, kind, base_url, api_key, model, enabled, created_at, updated_at
-		 FROM provider_configs ORDER BY created_at ASC`,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: list provider configs: %w", err)
-	}
-	defer rows.Close()
-
-	configs := []domain.ProviderConfig{}
-	for rows.Next() {
-		cfg, err := scanProviderConfig(rows)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list provider configs: %w", err)
-		}
-		configs = append(configs, cfg)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: list provider configs: %w", err)
-	}
-	return configs, nil
+		 FROM provider_configs ORDER BY created_at ASC`)
 }
 
 // GetProviderConfig returns the provider config with the given ID, or domain.ErrNotFound.

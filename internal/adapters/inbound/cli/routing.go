@@ -20,7 +20,7 @@ func NewRoutingCmd(orch ports.Orchestrator) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "routing",
 		Short: "Show the order in which providers would be tried for a role in a project (ladder, cooldowns, quota)",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, ok := orch.(ports.RoutingPreviewer)
 			if !ok {
 				return fmt.Errorf("routing: the routing preview is not available")

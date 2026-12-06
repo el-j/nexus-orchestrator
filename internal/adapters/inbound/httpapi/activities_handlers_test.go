@@ -65,7 +65,7 @@ func TestHandleListActivities_OK(t *testing.T) {
 		},
 	}
 	svc := &mockActivityService{recentActivities: activities}
-	req := httptest.NewRequest(http.MethodGet, "/api/activities?project=/tmp/proj", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities?project=/tmp/proj", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithActivity(svc, req, rec)
@@ -87,7 +87,7 @@ func TestHandleListActivities_OK(t *testing.T) {
 
 func TestHandleListActivities_Empty(t *testing.T) {
 	svc := &mockActivityService{recentActivities: nil}
-	req := httptest.NewRequest(http.MethodGet, "/api/activities", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithActivity(svc, req, rec)
@@ -106,7 +106,7 @@ func TestHandleListActivities_NilService(t *testing.T) {
 	// When activitySvc is nil the handler must return 503
 	orch := &mockOrchestrator{}
 	srv := httpapi.NewServer(orch, nil, nil)
-	req := httptest.NewRequest(http.MethodGet, "/api/activities", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	srv.Handler().ServeHTTP(rec, req)
@@ -124,7 +124,7 @@ func TestHandleListActivities_WithFilters(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodGet,
 		"/api/activities?agent=copilot&type=tool_use&limit=10",
-		nil,
+		http.NoBody,
 	)
 	rec := httptest.NewRecorder()
 
@@ -157,7 +157,7 @@ func TestHandleActivityTimeline_OK(t *testing.T) {
 		},
 	}
 	svc := &mockActivityService{timelineActivities: activities}
-	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithActivity(svc, req, rec)
@@ -183,7 +183,7 @@ func TestHandleActivityTimeline_WithSinceAndLimit(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodGet,
 		"/api/activities/timeline?since="+since+"&limit=25",
-		nil,
+		http.NoBody,
 	)
 	rec := httptest.NewRecorder()
 
@@ -197,7 +197,7 @@ func TestHandleActivityTimeline_WithSinceAndLimit(t *testing.T) {
 func TestHandleActivityTimeline_NilService(t *testing.T) {
 	orch := &mockOrchestrator{}
 	srv := httpapi.NewServer(orch, nil, nil)
-	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	srv.Handler().ServeHTTP(rec, req)
@@ -209,7 +209,7 @@ func TestHandleActivityTimeline_NilService(t *testing.T) {
 
 func TestHandleActivityTimeline_Empty(t *testing.T) {
 	svc := &mockActivityService{timelineActivities: nil}
-	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/activities/timeline", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithActivity(svc, req, rec)
@@ -228,13 +228,13 @@ func TestHandleActivities_ErrorsAndFilters(t *testing.T) {
 	boom := errors.New("db down")
 	for _, path := range []string{"/api/activities", "/api/activities/timeline"} {
 		rec := httptest.NewRecorder()
-		serveWithActivity(&mockActivityService{recentActivitiesErr: boom, timelineErr: boom}, httptest.NewRequest(http.MethodGet, path, nil), rec)
+		serveWithActivity(&mockActivityService{recentActivitiesErr: boom, timelineErr: boom}, httptest.NewRequest(http.MethodGet, path, http.NoBody), rec)
 		if rec.Code != http.StatusInternalServerError {
 			t.Errorf("%s: %d, want 500", path, rec.Code)
 		}
 	}
 	rec := httptest.NewRecorder()
-	serveWithActivity(&mockActivityService{}, httptest.NewRequest(http.MethodGet, "/api/activities?since=2026-01-02T03:04:05Z&agent=x", nil), rec)
+	serveWithActivity(&mockActivityService{}, httptest.NewRequest(http.MethodGet, "/api/activities?since=2026-01-02T03:04:05Z&agent=x", http.NoBody), rec)
 	if rec.Code != http.StatusOK {
 		t.Errorf("since filter: %d", rec.Code)
 	}

@@ -21,6 +21,13 @@ type ChatCompletionRequest struct {
 	HistoryBudget int           `json:"history_budget,omitempty"`
 }
 
+// ChatMessage represents a single turn in a conversation.
+type ChatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+	Name    string `json:"name,omitempty"`
+}
+
 // UnmarshalJSON reads a message whose content is a string, null or a list of typed parts, as OpenAI
 // clients send it; the text parts are joined with newlines and other parts (images) are ignored.
 func (m *ChatMessage) UnmarshalJSON(data []byte) error {
@@ -53,13 +60,6 @@ func (m *ChatMessage) UnmarshalJSON(data []byte) error {
 	}
 	m.Content = strings.Join(texts, "\n")
 	return nil
-}
-
-// ChatMessage represents a single turn in a conversation.
-type ChatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-	Name    string `json:"name,omitempty"`
 }
 
 // ChatCompletionResponse is the standard OpenAI non-streaming JSON response.

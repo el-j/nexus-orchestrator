@@ -258,7 +258,7 @@ func howToExampleList(baseURL string) []howToExample {
 // handleHowto serves GET /api/howto — the full machine-readable integration guide.
 // The base URL is derived from the incoming request so links always point at the
 // actual live server, whether it's localhost or a remote host.
-func (s *Server) handleHowto(w http.ResponseWriter, r *http.Request) {
+func (*Server) handleHowto(w http.ResponseWriter, r *http.Request) {
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"

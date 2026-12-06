@@ -21,7 +21,7 @@ func TestWorkspaceHTTPProbeAndAdmission(t *testing.T) {
 	}
 	server := httpapi.NewServer(&mockOrchestrator{}, nil, nil).WithWorkspaces(manager).Handler()
 	list := httptest.NewRecorder()
-	server.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/workspaces", nil))
+	server.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/workspaces", http.NoBody))
 	if list.Code != http.StatusOK {
 		t.Fatalf("list: %d %s", list.Code, list.Body.String())
 	}
@@ -63,7 +63,7 @@ func TestWorkspaceHTTPProbeAndAdmission(t *testing.T) {
 		}
 	}
 	response = httptest.NewRecorder()
-	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/policy?projectPath="+t.TempDir(), nil))
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/policy?projectPath="+t.TempDir(), http.NoBody))
 	if response.Code != http.StatusForbidden {
 		t.Errorf("policy outside project: got %d", response.Code)
 	}

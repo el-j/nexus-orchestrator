@@ -59,7 +59,7 @@ var geminiContextLimits = map[string]int{
 }
 
 // ProviderName returns the human-readable provider name shown in the UI and used for routing.
-func (a *Adapter) ProviderName() string { return "Google Gemini" }
+func (*Adapter) ProviderName() string { return "Google Gemini" }
 
 // ActiveModel returns the model this adapter sends requests to.
 func (a *Adapter) ActiveModel() string { return a.model }
@@ -240,7 +240,7 @@ type geminiGenerateRequest struct {
 
 // buildGenerateRequest turns the chat messages into a Gemini request: system messages become the system
 // instruction, the rest the conversation.
-func (a *Adapter) buildGenerateRequest(messages []domain.Message) []byte {
+func (*Adapter) buildGenerateRequest(messages []domain.Message) []byte {
 	var systemParts []geminiPart
 	var contents []geminiContent
 

@@ -52,7 +52,7 @@ func TestSSEStreamsTaskSessionActivityAndLogEvents(t *testing.T) {
 	defer srv.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", http.NoBody)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestDiscoveryDocumentsDeriveTheirBaseURLFromTheRequest(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "http://nexus.example:9000/api/howto") {
 		t.Errorf("well-known: %s", rec.Body)
 	}
-	req := httptest.NewRequest("GET", "/api/howto", nil)
+	req := httptest.NewRequest("GET", "/api/howto", http.NoBody)
 	req.Host = "secure.example"
 	req.TLS = &tlsStateStub
 	r2 := httptest.NewRecorder()
@@ -178,7 +178,7 @@ func TestDiscoveryDocumentsDeriveTheirBaseURLFromTheRequest(t *testing.T) {
 	if !strings.Contains(r2.Body.String(), "https://secure.example") {
 		t.Errorf("howto must use https when TLS is in use: %s", r2.Body)
 	}
-	req = httptest.NewRequest("GET", "/.well-known/nexus.json", nil)
+	req = httptest.NewRequest("GET", "/.well-known/nexus.json", http.NoBody)
 	req.TLS = &tlsStateStub
 	r3 := httptest.NewRecorder()
 	h.ServeHTTP(r3, req)
@@ -251,7 +251,7 @@ func TestStartServer_ServesUntilContextIsCancelled(t *testing.T) {
 				t.Errorf("live server accepted a cross-site POST: %d", resp.StatusCode)
 			}
 			// ... and a rebinding Host header is refused on a loopback bind.
-			req, _ = http.NewRequest(http.MethodGet, "http://"+addr+"/api/health", nil)
+			req, _ = http.NewRequest(http.MethodGet, "http://"+addr+"/api/health", http.NoBody)
 			req.Host = "attacker.example"
 			resp, err = http.DefaultClient.Do(req)
 			if err != nil {

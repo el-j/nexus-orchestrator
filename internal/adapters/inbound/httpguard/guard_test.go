@@ -88,7 +88,7 @@ func TestMiddleware(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	do := func(host, origin string) int {
-		req := httptest.NewRequest(http.MethodPost, "/api/tasks", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/tasks", http.NoBody)
 		req.Host = host
 		if origin != "" {
 			req.Header.Set("Origin", origin)

@@ -92,7 +92,7 @@ func daemonHealthy(ctx context.Context, listenAddr string) bool {
 	if strings.HasSuffix(listenAddr, ":0") {
 		return false
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+listenAddr+"/api/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+listenAddr+"/api/health", http.NoBody)
 	if err != nil {
 		return false
 	}

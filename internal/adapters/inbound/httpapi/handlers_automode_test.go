@@ -49,7 +49,7 @@ func TestAutoModeHandlers(t *testing.T) {
 		{http.MethodGet, "/api/auto/r1"},
 		{http.MethodPost, "/api/auto/r1/stop"},
 	} {
-		req, _ := http.NewRequest(tc.method, tsNo.URL+tc.path, nil)
+		req, _ := http.NewRequest(tc.method, tsNo.URL+tc.path, http.NoBody)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

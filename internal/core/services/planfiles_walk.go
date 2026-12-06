@@ -42,7 +42,8 @@ func discoverMarkdown(project string) []string {
 		if err != nil {
 			return nil
 		}
-		if visited++; visited > maxPlanWalkEntries {
+		visited++
+		if visited > maxPlanWalkEntries {
 			return filepath.SkipAll
 		}
 		rel, _ := filepath.Rel(project, p)
@@ -111,7 +112,8 @@ func discoverMarkdownRoot(root *os.Root) []string {
 		if err != nil {
 			return nil
 		}
-		if visited++; visited > maxPlanWalkEntries {
+		visited++
+		if visited > maxPlanWalkEntries {
 			return fs.SkipAll
 		}
 		if d.IsDir() {

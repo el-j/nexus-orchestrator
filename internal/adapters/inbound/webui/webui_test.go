@@ -23,7 +23,7 @@ type reply struct {
 func get(t *testing.T, h http.Handler, path string) (reply, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 	return reply{rec.Code, rec.Header()}, rec.Body.String()
 }
 
@@ -67,7 +67,7 @@ func TestHandler_ServesFilesAndNeverFallsBackToTheAppForAMissingFile(t *testing.
 
 func TestHandler_OnlyAnswersReads(t *testing.T) {
 	rec := httptest.NewRecorder()
-	New(site, "/app/").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/app/", nil))
+	New(site, "/app/").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/app/", http.NoBody))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST: %d", rec.Code)
 	}

@@ -19,10 +19,7 @@ func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []dom
 		if err != nil {
 			logEntry := fmt.Sprintf("failed reading context files: %v", err)
 			log.Printf("orchestrator: task %s: %s", task.ID, logEntry)
-			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-			}
-			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
+			o.logAndSetStatus(task.ID, domain.StatusFailed, logEntry)
 			return "", nil, fmt.Errorf("orchestrator: read context files: %w", err)
 		} else if strings.TrimSpace(ctx) != "" {
 			prompt = ctx + "\n\n" + prompt
@@ -35,10 +32,7 @@ func (o *OrchestratorService) prepareChatPrompt(task domain.Task) (string, []dom
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			logEntry := fmt.Sprintf("failed loading session history: %v", err)
 			log.Printf("orchestrator: task %s: %s", task.ID, logEntry)
-			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-			}
-			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
+			o.logAndSetStatus(task.ID, domain.StatusFailed, logEntry)
 			return "", nil, fmt.Errorf("orchestrator: load session: %w", err)
 		}
 		sessionHistory = trimHistory(sess.Messages, MaxHistoryMessages)

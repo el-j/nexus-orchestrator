@@ -4,41 +4,35 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Providers</h1>
-        <p class="text-xs text-slate-500">
-          <span
-            class="font-semibold"
-            :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
-            >{{ activeCount }}</span
-          >
-          active of {{ providers.length }} registered
-          <span class="text-slate-700 mx-1">·</span>
-          <span class="text-cyan-400 font-semibold">{{ discovered.length }}</span> discovered
-        </p>
-      </div>
-      <select
-        v-model="sortMode"
-        class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
+    <PageHeader title="Providers">
+      <span
+        class="font-semibold"
+        :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
+        >{{ activeCount }}</span
       >
-        <option value="active">Active first</option>
-        <option value="name">Name A-Z</option>
-      </select>
-      <button
-        class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-        @click="
-          refresh();
-          discoveryRefresh();
-        "
-      >
-        ⟳ Refresh
-      </button>
-      <RefreshIndicator :last-refreshed="lastRefreshed" />
-    </header>
+      active of {{ providers.length }} registered
+      <span class="text-slate-700 mx-1">·</span>
+      <span class="text-cyan-400 font-semibold">{{ discovered.length }}</span> discovered
+      <template #actions>
+        <select
+          v-model="sortMode"
+          class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
+        >
+          <option value="active">Active first</option>
+          <option value="name">Name A-Z</option>
+        </select>
+        <button
+          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+          @click="
+            refresh();
+            discoveryRefresh();
+          "
+        >
+          ⟳ Refresh
+        </button>
+        <RefreshIndicator :last-refreshed="lastRefreshed" />
+      </template>
+    </PageHeader>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto p-5 space-y-6">
@@ -253,6 +247,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { ref, computed, onMounted, reactive } from 'vue';
 import { useRoute } from 'vue-router';

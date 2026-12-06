@@ -220,7 +220,7 @@ func TestHandleGetBrainStatus_OK(t *testing.T) {
 			LastUpdated: time.Now(),
 		},
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/status?projectPath=/tmp/proj", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/status?projectPath=/tmp/proj", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -242,7 +242,7 @@ func TestHandleGetBrainStatus_OK(t *testing.T) {
 
 func TestHandleGetBrainStatus_MissingParam(t *testing.T) {
 	mock := &mockBrainService{}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/status", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/status", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -340,7 +340,7 @@ func TestHandleSearchKnowledge_OK(t *testing.T) {
 			{Kind: domain.KnowledgeLearning, Topic: "pitfalls", Content: "avoid X", Tokens: 8},
 		},
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/search?projectPath=/tmp/proj&q=pitfalls", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/search?projectPath=/tmp/proj&q=pitfalls", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -414,7 +414,7 @@ func TestHandleListKnowledge_OK(t *testing.T) {
 			},
 		},
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/knowledge?projectPath=/tmp/proj", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/knowledge?projectPath=/tmp/proj", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -441,7 +441,7 @@ func TestHandleListKnowledge_OK(t *testing.T) {
 
 func TestHandleDeleteKnowledge_OK(t *testing.T) {
 	mock := &mockBrainService{}
-	req := httptest.NewRequest(http.MethodDelete, "/api/brain/knowledge/some-id", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/brain/knowledge/some-id", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -456,7 +456,7 @@ func TestHandleDeleteKnowledge_OK(t *testing.T) {
 
 func TestHandleDeleteKnowledge_NotFound(t *testing.T) {
 	mock := &mockBrainService{retDeleteErr: domain.ErrNotFound}
-	req := httptest.NewRequest(http.MethodDelete, "/api/brain/knowledge/missing-id", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/brain/knowledge/missing-id", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -475,7 +475,7 @@ func TestHandleGetFileMap_OK(t *testing.T) {
 			"/tmp/proj/internal/core/domain/task.go",
 		},
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/file-map?projectPath=/tmp/proj", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/file-map?projectPath=/tmp/proj", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -505,7 +505,7 @@ func TestHandleGetOnboardingContext_OK(t *testing.T) {
 	mock := &mockBrainService{
 		retOnboardingContext: "# Project Onboarding: test-proj\n**Stack:** Go\n",
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/tmp/test-proj&maxTokens=600", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/tmp/test-proj&maxTokens=600", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -533,7 +533,7 @@ func TestHandleGetOnboardingContext_OK(t *testing.T) {
 
 func TestHandleGetOnboardingContext_MissingProjectPath(t *testing.T) {
 	mock := &mockBrainService{}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)
@@ -547,7 +547,7 @@ func TestHandleGetOnboardingContext_Error(t *testing.T) {
 	mock := &mockBrainService{
 		retOnboardingErr: errors.New("storage failure"),
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/tmp/test-proj", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/tmp/test-proj", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithBrain(mock, req, rec)

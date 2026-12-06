@@ -5,23 +5,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-12">
       <!-- Sidebar TOC -->
-      <aside class="lg:col-span-1">
-        <div class="sticky top-24 space-y-1">
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-4">
-            On this page
-          </h4>
-          <nav class="space-y-1">
-            <a
-              v-for="item in toc"
-              :key="item.id"
-              :href="`#${item.id}`"
-              @click.prevent="scrollToId(item.id)"
-              class="block text-sm text-slate-500 hover:text-violet-400 transition-colors py-0.5 cursor-pointer"
-              >{{ item.label }}</a
-            >
-          </nav>
-        </div>
-      </aside>
+      <DocToc :items="toc" />
 
       <!-- Main content -->
       <main class="lg:col-span-3 space-y-16">
@@ -222,7 +206,7 @@
 import UiIcon from '../ui/UiIcon.vue';
 import { RouterLink } from 'vue-router';
 import CodeBlock from '../components/CodeBlock.vue';
-import { scrollToId } from '../utils/scroll';
+import DocToc from '../components/DocToc.vue';
 
 const toc = [
   { id: 'prerequisites', label: 'Prerequisites' },

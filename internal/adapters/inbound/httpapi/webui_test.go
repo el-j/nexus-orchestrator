@@ -16,20 +16,23 @@ func TestFullUIIsServedUnderAppWhenAvailable(t *testing.T) {
 
 	for _, tc := range []struct{ path, want string }{{"/", "/app/"}, {"/app", "/app/"}} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, http.NoBody))
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != tc.want {
 			t.Errorf("%s: %d -> %q, want a redirect to %q", tc.path, rec.Code, rec.Header().Get("Location"), tc.want)
 		}
 	}
 	for _, p := range []string{"/app/", "/app/providers", "/app/assets/x.js"} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, http.NoBody))
 		if rec.Body.String() != "UI:"+p {
 			t.Errorf("%s: %q", p, rec.Body.String())
 		}
 	}
 	// the built-in dashboard stays reachable as the light alternative, and the API is untouched
-	if rec := httptest.NewRecorder(); func() bool { h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui", nil)); return rec.Code == 200 }() == false {
+	if rec := httptest.NewRecorder(); func() bool {
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
+		return rec.Code == 200
+	}() == false {
 		t.Error("/ui must still work")
 	}
 }
@@ -37,12 +40,12 @@ func TestFullUIIsServedUnderAppWhenAvailable(t *testing.T) {
 func TestWithoutTheFullUITheRootStillGoesToTheDashboard(t *testing.T) {
 	h := httpapi.NewServer(&spyOrch{}, nil, nil).Handler()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", http.NoBody))
 	if rec.Header().Get("Location") != "/ui" {
 		t.Errorf("root -> %q", rec.Header().Get("Location"))
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app/", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app/", http.NoBody))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("/app/ without a UI: %d", rec.Code)
 	}

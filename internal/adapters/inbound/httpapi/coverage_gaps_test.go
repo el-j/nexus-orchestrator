@@ -57,18 +57,18 @@ func TestWriteHelpers_LogAndSurviveAResponseThatCannotBeWritten(t *testing.T) {
 		t.Errorf("status = %d", rec.Code)
 	}
 	realHandler(&mockOrchestrator{getTaskErr: domain.ErrNotFound}, nil).
-		ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/api/tasks/nope", nil))
+		ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/api/tasks/nope", http.NoBody))
 }
 
 func TestDashboard_SurvivesAClientThatCannotReceiveIt(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
-	realHandler(&mockOrchestrator{}, nil).ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/ui", nil))
+	realHandler(&mockOrchestrator{}, nil).ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
 }
 
 func TestEvents_RefuseAWriterThatCannotStream(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	bw := &brokenWriter{}
-	realHandler(&mockOrchestrator{}, nil).ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "/api/events", nil))
+	realHandler(&mockOrchestrator{}, nil).ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
 	if bw.Header().Get("Content-Type") != "application/json" {
 		t.Errorf("a writer without Flush must get the JSON error, headers = %v", bw.Header())
 	}
