@@ -1302,7 +1302,9 @@
         },
         "security": [],
         "summary": "Discovery document: where the REST and MCP servers are",
-        "tags": ["discovery"]
+        "tags": [
+          "discovery"
+        ]
       }
     },
     "/api/activities": {
@@ -1376,7 +1378,9 @@
           }
         ],
         "summary": "Agent activity of a project",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       }
     },
     "/api/activities/timeline": {
@@ -1427,7 +1431,9 @@
           }
         ],
         "summary": "Activity grouped over time",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       }
     },
     "/api/ai-sessions": {
@@ -1462,7 +1468,9 @@
           }
         ],
         "summary": "Purge sessions that have been disconnected for a long time",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       },
       "get": {
         "operationId": "get_api_ai_sessions",
@@ -1497,7 +1505,9 @@
           }
         ],
         "summary": "List agent sessions",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       },
       "post": {
         "operationId": "post_api_ai_sessions",
@@ -1539,7 +1549,9 @@
           }
         ],
         "summary": "Register an agent session",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/discovered": {
@@ -1576,7 +1588,9 @@
           }
         ],
         "summary": "List agent tools found on this machine",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/{id}": {
@@ -1613,7 +1627,9 @@
           }
         ],
         "summary": "Deregister a session",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/{id}/delegate": {
@@ -1658,7 +1674,9 @@
           }
         ],
         "summary": "Hand a session's work to Nexus",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/{id}/heartbeat": {
@@ -1695,7 +1713,9 @@
           }
         ],
         "summary": "Keep a session alive",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/{id}/tasks": {
@@ -1742,7 +1762,9 @@
           }
         ],
         "summary": "List the tasks a session has claimed",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/ai-sessions/{id}/terminate": {
@@ -1789,7 +1811,9 @@
           }
         ],
         "summary": "End a session; force kills a process that does not stop",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/auto": {
@@ -1835,7 +1859,9 @@
           }
         ],
         "summary": "List Auto-Mode runs",
-        "tags": ["auto-mode"]
+        "tags": [
+          "auto-mode"
+        ]
       }
     },
     "/api/auto/start": {
@@ -1879,7 +1905,9 @@
           }
         ],
         "summary": "Start an Auto-Mode run for a project",
-        "tags": ["auto-mode"]
+        "tags": [
+          "auto-mode"
+        ]
       }
     },
     "/api/auto/{id}": {
@@ -1923,7 +1951,9 @@
           }
         ],
         "summary": "Get one Auto-Mode run",
-        "tags": ["auto-mode"]
+        "tags": [
+          "auto-mode"
+        ]
       }
     },
     "/api/auto/{id}/stop": {
@@ -1968,7 +1998,9 @@
           }
         ],
         "summary": "Stop an Auto-Mode run",
-        "tags": ["auto-mode"]
+        "tags": [
+          "auto-mode"
+        ]
       }
     },
     "/api/brain/context": {
@@ -2012,7 +2044,9 @@
           }
         ],
         "summary": "Assemble a token-budgeted briefing for a project",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/file-map": {
@@ -2063,7 +2097,9 @@
           }
         ],
         "summary": "The file paths the brain knows",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/focused-context": {
@@ -2107,7 +2143,9 @@
           }
         ],
         "summary": "Assemble a briefing focused on a question",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/ingest": {
@@ -2152,7 +2190,9 @@
           }
         ],
         "summary": "Read a file into the project brain",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/ingest-content": {
@@ -2197,7 +2237,9 @@
           }
         ],
         "summary": "Put uploaded text into the project brain",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/init": {
@@ -2241,7 +2283,9 @@
           }
         ],
         "summary": "Introduce a project: read its instruction files and write a default policy",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/knowledge": {
@@ -2294,7 +2338,9 @@
           }
         ],
         "summary": "List knowledge entries",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       },
       "post": {
         "operationId": "post_api_brain_knowledge",
@@ -2336,7 +2382,9 @@
           }
         ],
         "summary": "Store one knowledge entry",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/knowledge/{id}": {
@@ -2373,7 +2421,9 @@
           }
         ],
         "summary": "Delete a knowledge entry",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/onboarding": {
@@ -2424,7 +2474,9 @@
           }
         ],
         "summary": "Everything an agent needs to start on a project",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/search": {
@@ -2482,7 +2534,9 @@
           }
         ],
         "summary": "Search the brain",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/brain/status": {
@@ -2525,7 +2579,9 @@
           }
         ],
         "summary": "How much the brain knows about a project",
-        "tags": ["brain"]
+        "tags": [
+          "brain"
+        ]
       }
     },
     "/api/config": {
@@ -2559,7 +2615,9 @@
           }
         ],
         "summary": "Read the runtime configuration (tokens are reported as on or off)",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       },
       "put": {
         "operationId": "put_api_config",
@@ -2601,7 +2659,9 @@
           }
         ],
         "summary": "Change the runtime configuration",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     },
     "/api/events": {
@@ -2636,7 +2696,9 @@
           }
         ],
         "summary": "Stream task and log events (Server-Sent Events)",
-        "tags": ["events"],
+        "tags": [
+          "events"
+        ],
         "x-stream": true
       }
     },
@@ -2672,7 +2734,9 @@
           }
         ],
         "summary": "The id of the newest task event, for resuming a stream",
-        "tags": ["events"]
+        "tags": [
+          "events"
+        ]
       }
     },
     "/api/health": {
@@ -2703,7 +2767,9 @@
         },
         "security": [],
         "summary": "Is the daemon up",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     },
     "/api/howto": {
@@ -2733,7 +2799,9 @@
         },
         "security": [],
         "summary": "The machine-readable integration guide",
-        "tags": ["discovery"]
+        "tags": [
+          "discovery"
+        ]
       }
     },
     "/api/logs": {
@@ -2770,7 +2838,9 @@
           }
         ],
         "summary": "Recent daemon log lines",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     },
     "/api/plans/discovered": {
@@ -2816,7 +2886,9 @@
           }
         ],
         "summary": "Plan and task files found in the project",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       }
     },
     "/api/plans/discovered/scan": {
@@ -2851,7 +2923,9 @@
           }
         ],
         "summary": "Scan for plan and task files now",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       }
     },
     "/api/policy": {
@@ -2894,7 +2968,9 @@
           }
         ],
         "summary": "Read a project's .nexus/policy.json",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       },
       "put": {
         "operationId": "put_api_policy",
@@ -2945,7 +3021,9 @@
           }
         ],
         "summary": "Write a project's .nexus/policy.json",
-        "tags": ["projects"]
+        "tags": [
+          "projects"
+        ]
       }
     },
     "/api/providers": {
@@ -2982,7 +3060,9 @@
           }
         ],
         "summary": "List the running providers with their models and health",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       },
       "post": {
         "description": "Reply: {name, kind}.",
@@ -3025,7 +3105,9 @@
           }
         ],
         "summary": "Register a provider at runtime",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/config": {
@@ -3063,7 +3145,9 @@
           }
         ],
         "summary": "List stored provider configurations",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       },
       "post": {
         "description": "The API key is masked in every reply.",
@@ -3106,7 +3190,9 @@
           }
         ],
         "summary": "Store a provider configuration",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/config/{id}": {
@@ -3143,7 +3229,9 @@
           }
         ],
         "summary": "Delete a stored provider configuration",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       },
       "put": {
         "operationId": "put_api_providers_config_by_id",
@@ -3195,7 +3283,9 @@
           }
         ],
         "summary": "Change a stored provider configuration",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/discovered": {
@@ -3230,7 +3320,9 @@
           }
         ],
         "summary": "List providers found on this machine",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/discovered/scan": {
@@ -3265,7 +3357,9 @@
           }
         ],
         "summary": "Scan this machine for providers now",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/promote/{id}": {
@@ -3302,7 +3396,9 @@
           }
         ],
         "summary": "Turn a discovered provider into a running one",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/{name}": {
@@ -3339,7 +3435,9 @@
           }
         ],
         "summary": "Remove a running provider",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/providers/{name}/models": {
@@ -3386,7 +3484,9 @@
           }
         ],
         "summary": "List the models a provider offers",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/routing": {
@@ -3436,7 +3536,9 @@
           }
         ],
         "summary": "Preview which providers a role would use for a project",
-        "tags": ["providers"]
+        "tags": [
+          "providers"
+        ]
       }
     },
     "/api/tasks": {
@@ -3482,7 +3584,9 @@
           }
         ],
         "summary": "List queued and processing tasks",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       },
       "post": {
         "description": "Send an Idempotency-Key header to make the submit safe to retry. A replay answers 200 with the same task_id; a new task answers 201.",
@@ -3525,7 +3629,9 @@
           }
         ],
         "summary": "Submit a task to the queue",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/all": {
@@ -3571,7 +3677,9 @@
           }
         ],
         "summary": "List every task, newest first",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/backlog": {
@@ -3617,7 +3725,9 @@
           }
         ],
         "summary": "List draft and backlog tasks",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/by-key/{key}": {
@@ -3661,7 +3771,9 @@
           }
         ],
         "summary": "Find the task a submit created, by its Idempotency-Key",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/draft": {
@@ -3706,7 +3818,9 @@
           }
         ],
         "summary": "Store a task in the backlog without running it",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/{id}": {
@@ -3743,7 +3857,9 @@
           }
         ],
         "summary": "Cancel a task",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       },
       "get": {
         "operationId": "get_api_tasks_by_id",
@@ -3785,7 +3901,9 @@
           }
         ],
         "summary": "Get one task",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       },
       "put": {
         "operationId": "put_api_tasks_by_id",
@@ -3837,7 +3955,9 @@
           }
         ],
         "summary": "Change fields of a draft or backlog task",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/{id}/claim": {
@@ -3891,7 +4011,9 @@
           }
         ],
         "summary": "Let a registered session take a task and work on it itself",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/tasks/{id}/heartbeat": {
@@ -3938,7 +4060,9 @@
           }
         ],
         "summary": "Keep a claimed task alive",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/tasks/{id}/output": {
@@ -3983,7 +4107,9 @@
           }
         ],
         "summary": "Read the output captured for a task",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/{id}/promote": {
@@ -4028,7 +4154,9 @@
           }
         ],
         "summary": "Move a draft or backlog task into the queue",
-        "tags": ["tasks"]
+        "tags": [
+          "tasks"
+        ]
       }
     },
     "/api/tasks/{id}/status": {
@@ -4082,7 +4210,9 @@
           }
         ],
         "summary": "Report progress, a result or a failure for a claimed task",
-        "tags": ["agents"]
+        "tags": [
+          "agents"
+        ]
       }
     },
     "/api/usage": {
@@ -4133,7 +4263,9 @@
           }
         ],
         "summary": "Token and call usage per provider and model",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       },
       "post": {
         "description": "Reply: {ok: true}.",
@@ -4166,7 +4298,9 @@
           }
         ],
         "summary": "Report usage a client spent outside Nexus",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     },
     "/api/workspaces": {
@@ -4203,7 +4337,9 @@
           }
         ],
         "summary": "List the workspaces the daemon serves",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     },
     "/api/workspaces/probe": {
@@ -4238,7 +4374,9 @@
           }
         ],
         "summary": "Check that a path is inside an allowed workspace",
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     }
   }

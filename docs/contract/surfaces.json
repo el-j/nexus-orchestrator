@@ -9,55 +9,86 @@
       "binary": "nexus-brain",
       "command": "context",
       "summary": "Assemble a token-budget-constrained context response for a project",
-      "flags": ["max-tokens", "project", "question"]
+      "flags": [
+        "max-tokens",
+        "project",
+        "question"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "delete",
       "summary": "Delete a knowledge entry by ID",
-      "flags": ["id"]
+      "flags": [
+        "id"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "file-map",
       "summary": "Print the file map entries for a project",
-      "flags": ["focus", "project"]
+      "flags": [
+        "focus",
+        "project"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "ingest",
       "summary": "Ingest a markdown file or a single knowledge entry into the project knowledge repository",
-      "flags": ["content", "file", "kind", "project", "topic"]
+      "flags": [
+        "content",
+        "file",
+        "kind",
+        "project",
+        "topic"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "init",
       "summary": "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
-      "flags": ["file", "project"]
+      "flags": [
+        "file",
+        "project"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "list",
       "summary": "List knowledge entries for a project, optionally filtered by kind",
-      "flags": ["kind", "project"]
+      "flags": [
+        "kind",
+        "project"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "mcp",
       "summary": "Run a dedicated Nexus Brain MCP server exposing knowledge tools",
-      "flags": ["port", "stdio"]
+      "flags": [
+        "port",
+        "stdio"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "search",
       "summary": "Search the knowledge base for a specific project or across all projects",
-      "flags": ["all", "limit", "project", "query"]
+      "flags": [
+        "all",
+        "limit",
+        "project",
+        "query"
+      ]
     },
     {
       "binary": "nexus-brain",
       "command": "status",
       "summary": "Get the knowledge base status for a project",
-      "flags": ["project"]
+      "flags": [
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -89,7 +120,10 @@
       "binary": "nexus-cli",
       "command": "auto status",
       "summary": "Show Auto-Mode run status",
-      "flags": ["json", "project"]
+      "flags": [
+        "json",
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -100,7 +134,9 @@
       "binary": "nexus-cli",
       "command": "backlog",
       "summary": "List backlog (DRAFT/BACKLOG) tasks for a project",
-      "flags": ["project"]
+      "flags": [
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -111,61 +147,95 @@
       "binary": "nexus-cli",
       "command": "brain context",
       "summary": "Assemble a token-budget-constrained context response for a project",
-      "flags": ["max-tokens", "project", "question"]
+      "flags": [
+        "max-tokens",
+        "project",
+        "question"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain delete",
       "summary": "Delete a knowledge entry by ID",
-      "flags": ["id"]
+      "flags": [
+        "id"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain file-map",
       "summary": "Print the file map entries for a project",
-      "flags": ["focus", "project"]
+      "flags": [
+        "focus",
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain ingest",
       "summary": "Ingest a markdown file or a single knowledge entry into the project knowledge repository",
-      "flags": ["content", "file", "kind", "project", "topic"]
+      "flags": [
+        "content",
+        "file",
+        "kind",
+        "project",
+        "topic"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain init",
       "summary": "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
-      "flags": ["file", "project"]
+      "flags": [
+        "file",
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain list",
       "summary": "List knowledge entries for a project, optionally filtered by kind",
-      "flags": ["kind", "project"]
+      "flags": [
+        "kind",
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain mcp",
       "summary": "Run a dedicated Nexus Brain MCP server exposing knowledge tools",
-      "flags": ["port", "stdio"]
+      "flags": [
+        "port",
+        "stdio"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain search",
       "summary": "Search the knowledge base for a specific project or across all projects",
-      "flags": ["all", "limit", "project", "query"]
+      "flags": [
+        "all",
+        "limit",
+        "project",
+        "query"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "brain status",
       "summary": "Get the knowledge base status for a project",
-      "flags": ["project"]
+      "flags": [
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "connect",
       "summary": "Connect the AI agents on this machine (Antigravity, Cursor, Claude Code) to the Nexus MCP server",
-      "flags": ["agent", "write"]
+      "flags": [
+        "agent",
+        "write"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -187,19 +257,40 @@
       "binary": "nexus-cli",
       "command": "execute",
       "summary": "Execute task code generation with self-healing verification",
-      "flags": ["cmd", "heal", "instruction", "project", "target", "task", "task-file", "turns"]
+      "flags": [
+        "cmd",
+        "heal",
+        "instruction",
+        "project",
+        "target",
+        "task",
+        "task-file",
+        "turns"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "inspect",
       "summary": "Inspect project repository for file size and quality invariant compliance",
-      "flags": ["json", "policy", "project"]
+      "flags": [
+        "json",
+        "policy",
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "orchestrate",
       "summary": "Execute an end-to-end unified orchestration pipeline",
-      "flags": ["json", "max-turns", "model", "project", "role", "target", "verify"]
+      "flags": [
+        "json",
+        "max-turns",
+        "model",
+        "project",
+        "role",
+        "target",
+        "verify"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -223,7 +314,9 @@
       "binary": "nexus-cli",
       "command": "policy show",
       "summary": "Print the project's policy as JSON",
-      "flags": ["project"]
+      "flags": [
+        "project"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -259,7 +352,10 @@
       "binary": "nexus-cli",
       "command": "routing",
       "summary": "Show the order in which providers would be tried for a role in a project (ladder, cooldowns, quota)",
-      "flags": ["project", "role"]
+      "flags": [
+        "project",
+        "role"
+      ]
     },
     {
       "binary": "nexus-cli",
@@ -280,13 +376,25 @@
       "binary": "nexus-cli",
       "command": "usage",
       "summary": "Show the tokens and cost the models consumed, per provider, model and role",
-      "flags": ["project", "since"]
+      "flags": [
+        "project",
+        "since"
+      ]
     },
     {
       "binary": "nexus-cli",
       "command": "verify",
       "summary": "Enforce project quality invariants and execute verification commands",
-      "flags": ["cmd", "file", "max-source", "max-test", "policy", "project", "proof", "test-first"]
+      "flags": [
+        "cmd",
+        "file",
+        "max-source",
+        "max-test",
+        "policy",
+        "project",
+        "proof",
+        "test-first"
+      ]
     },
     {
       "binary": "nexus-router",
@@ -297,7 +405,12 @@
       "binary": "nexus-router",
       "command": "prompt",
       "summary": "Send a prompt directly through the optimal provider ladder",
-      "flags": ["model", "project", "role", "stream"]
+      "flags": [
+        "model",
+        "project",
+        "role",
+        "stream"
+      ]
     },
     {
       "binary": "nexus-router",
@@ -308,13 +421,22 @@
       "binary": "nexus-router",
       "command": "routing",
       "summary": "Preview provider routing chain and ladder",
-      "flags": ["project", "role"]
+      "flags": [
+        "project",
+        "role"
+      ]
     },
     {
       "binary": "nexus-router",
       "command": "serve",
       "summary": "Start the OpenAI-compatible reverse proxy HTTP server",
-      "flags": ["api-key", "host", "port", "project", "role"]
+      "flags": [
+        "api-key",
+        "host",
+        "port",
+        "project",
+        "role"
+      ]
     },
     {
       "binary": "nexus-router",
@@ -330,19 +452,41 @@
       "binary": "nexus-runner",
       "command": "execute",
       "summary": "Execute task code generation with self-healing verification",
-      "flags": ["cmd", "heal", "instruction", "project", "target", "task", "task-file", "turns"]
+      "flags": [
+        "cmd",
+        "heal",
+        "instruction",
+        "project",
+        "target",
+        "task",
+        "task-file",
+        "turns"
+      ]
     },
     {
       "binary": "nexus-runner",
       "command": "inspect",
       "summary": "Inspect project repository for file size and quality invariant compliance",
-      "flags": ["json", "policy", "project"]
+      "flags": [
+        "json",
+        "policy",
+        "project"
+      ]
     },
     {
       "binary": "nexus-runner",
       "command": "verify",
       "summary": "Enforce project quality invariants and execute verification commands",
-      "flags": ["cmd", "file", "max-source", "max-test", "policy", "project", "proof", "test-first"]
+      "flags": [
+        "cmd",
+        "file",
+        "max-source",
+        "max-test",
+        "policy",
+        "project",
+        "proof",
+        "test-first"
+      ]
     }
   ],
   "contractVersion": "1.0.0",
