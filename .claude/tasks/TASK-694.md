@@ -4,7 +4,7 @@ title: 'Real-daemon failure-injection tests'
 role: tester
 planId: PLAN-086
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-693]
 issue: 225
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 2: Reliable task execution. Part of PLAN-086 and the v0.16.0 epic; source:
 
 ## Acceptance criteria
 
-- [ ] The scenarios pass in CI; each guarantee from 693 has a failing-then-passing test.
+- [x] The scenarios pass in CI; each guarantee from 693 has a failing-then-passing test.
 
 ## Rules
 
