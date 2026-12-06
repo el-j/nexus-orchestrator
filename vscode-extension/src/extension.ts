@@ -14,7 +14,7 @@ import {
   showProvidersCommand,
 } from './commands';
 import { NexusStatusBar } from './statusBar';
-import { TaskItem, TaskQueueProvider } from './taskQueueProvider';
+import { TaskQueueProvider } from './taskQueueProvider';
 import { SessionMonitor } from './sessionMonitor';
 import { WorkspaceScanner } from './workspaceScanner';
 import { WorkspaceOrchViewProvider } from './workspaceOrchView';
@@ -26,7 +26,8 @@ import { LmShare } from './lmShare';
 import { LiveOutput } from './liveOutput';
 import { registerPlanFolders } from './planFolders';
 import { McpConnect } from './mcpConnect';
-import { errorText } from './errorText';
+import { registerBrainCommands } from './commands/brainCommands';
+import { registerCancelTaskCommand, registerStatusBarActionCommand } from './commands/taskCommands';
 
 let client: NexusClient | undefined;
 let statusBar: NexusStatusBar | undefined;
@@ -212,49 +213,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // ── nexus.cancelTask ────────────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.cancelTask', async (item?: TaskItem) => {
-      let taskId: string;
-      if (item instanceof TaskItem) {
-        taskId = item.task.id;
-      } else {
-        let tasks: import('./nexusClient').Task[];
-        try {
-          tasks = await getClient().getTasks();
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          vscode.window.showErrorMessage(`Nexus: Failed to fetch tasks — ${msg}`);
-          return;
-        }
-        const cancellable = tasks.filter((t) => t.status === 'QUEUED' || t.status === 'PROCESSING');
-        if (cancellable.length === 0) {
-          vscode.window.showInformationMessage('Nexus: No cancellable tasks');
-          return;
-        }
-        const picked = await vscode.window.showQuickPick(
-          cancellable.map((t) => ({
-            label: `#${t.id.replace(/-/g, '').slice(0, 8)} — ${t.instruction.length > 40 ? t.instruction.slice(0, 40) + '…' : t.instruction}`,
-            description: t.status,
-            taskId: t.id,
-          })),
-          { placeHolder: 'Select task to cancel' },
-        );
-        if (!picked) {
-          return;
-        }
-        taskId = picked.taskId;
-      }
-      try {
-        await getClient().cancelTask(taskId);
-        provider.refresh();
-        vscode.window.showInformationMessage(`Nexus: Task ${taskId.slice(0, 8)}… cancelled`);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Nexus: Failed to cancel task — ${msg}`);
-      }
-    }),
-  );
+  registerCancelTaskCommand(context, getClient, () => provider.refresh());
 
   // ── nexus.selectProvider ────────────────────────────────────────────────────
   context.subscriptions.push(
@@ -281,38 +240,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // ── nexus.statusBarAction ───────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.statusBarAction', async () => {
-      interface ActionItem extends vscode.QuickPickItem {
-        action: string;
-      }
-      const items: ActionItem[] = [
-        { label: '$(arrow-up) Send Current Context to Queue', action: 'nexus.sendCurrentContext' },
-        { label: '$(edit) Compose Manual Task', action: 'nexus.submitTask' },
-        { label: '$(list-unordered) View Queue', action: 'nexus.viewQueue' },
-        { label: '$(output) Show Activity Log', action: 'nexus.showActivityLog' },
-        { label: '$(server) Select Provider / Model', action: 'nexus.selectProvider' },
-        { label: '$(database) Get Brain Status', action: 'nexus.brain.status' },
-        { label: '$(search) Search Project Brain', action: 'nexus.brain.search' },
-        { label: '$(cloud-upload) Ingest Knowledge into Brain', action: 'nexus.brain.ingest' },
-        { label: '$(rocket) Initialize Project Brain', action: 'nexus.brain.init' },
-        { label: '$(refresh) Refresh Providers', action: 'nexus.statusBarRefresh' },
-      ];
-      const chosen = await vscode.window.showQuickPick(items, {
-        placeHolder: 'Nexus actions',
-        title: 'Nexus Orchestrator',
-      });
-      if (!chosen) {
-        return;
-      }
-      if (chosen.action === 'nexus.statusBarRefresh') {
-        await getStatusBar().update();
-      } else {
-        await vscode.commands.executeCommand(chosen.action);
-      }
-    }),
-  );
+  registerStatusBarActionCommand(context, getStatusBar);
 
   // ── Universal Agent Detector ──────────────────────────────────────────────
   const agentDetector = new AgentDetector(getClient(), context);
@@ -345,103 +273,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // ── nexus.brain.ingest ───────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.brain.ingest', async (projectPath?: string) => {
-      const path = projectPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!path) {
-        vscode.window.showErrorMessage('Nexus Brain: No workspace folder found.');
-        return;
-      }
-      const fileUris = await vscode.window.showOpenDialog({
-        canSelectMany: false,
-        canSelectFiles: true,
-        canSelectFolders: false,
-        filters: { Markdown: ['md'], 'All Files': ['*'] },
-        openLabel: 'Ingest into Nexus Brain',
-        defaultUri: vscode.Uri.file(path),
-      });
-      if (!fileUris || fileUris.length === 0) return;
-      const filePath = fileUris[0].fsPath;
-      try {
-        const count = await getClient().ingestKnowledge(path, filePath);
-        vscode.window.showInformationMessage(
-          `Nexus Brain: Ingested ${count} sections from ${filePath}`,
-        );
-        workspaceOrchProvider.refresh();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        vscode.window.showErrorMessage(`Nexus Brain: Ingest failed — ${msg}`);
-      }
-    }),
-  );
-
-  // ── nexus.brain.status ───────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.brain.status', async (projectPath?: string) => {
-      const path =
-        projectPath ??
-        (await vscode.window.showInputBox({
-          prompt: 'Project path',
-          value: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '',
-        }));
-      if (!path) return;
-      try {
-        const status = await getClient().getBrainStatus(path);
-        vscode.window.showInformationMessage(
-          `Brain: ${status.entryCount} entries, ${status.totalTokens} tokens`,
-        );
-      } catch (e) {
-        vscode.window.showErrorMessage(`Brain status failed: ${errorText(e)}`);
-      }
-    }),
-  );
-
-  // ── nexus.brain.init ─────────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.brain.init', async (projectPath?: string) => {
-      const path =
-        projectPath ?? (await vscode.window.showInputBox({ prompt: 'Project path to initialize' }));
-      if (!path) return;
-      try {
-        const status = await getClient().initProject(path);
-        vscode.window.showInformationMessage(
-          `Brain initialized: ${status.entryCount} entries ingested`,
-        );
-      } catch (e) {
-        vscode.window.showErrorMessage(`Brain init failed: ${errorText(e)}`);
-      }
-    }),
-  );
-
-  // ── nexus.brain.search ───────────────────────────────────────────────────
-  context.subscriptions.push(
-    vscode.commands.registerCommand('nexus.brain.search', async () => {
-      const projectPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-      if (!projectPath) {
-        vscode.window.showErrorMessage('No workspace folder open');
-        return;
-      }
-      const query = await vscode.window.showInputBox({ prompt: 'Search query' });
-      if (!query) return;
-      try {
-        const results = await getClient().searchKnowledge(projectPath, query, 10);
-        if (results.length === 0) {
-          vscode.window.showInformationMessage('No results found');
-          return;
-        }
-        const items = results.map((r) => ({
-          label: r.topic,
-          description: r.content.substring(0, 80),
-        }));
-        await vscode.window.showQuickPick(items, {
-          placeHolder: `${results.length} results for "${query}"`,
-        });
-      } catch (e) {
-        vscode.window.showErrorMessage(`Brain search failed: ${errorText(e)}`);
-      }
-    }),
-  );
+  registerBrainCommands(context, getClient, () => workspaceOrchProvider.refresh());
 }
 
 /** Extension exit point: stops pollers and monitors. */

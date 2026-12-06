@@ -169,69 +169,71 @@ func scanFiles(root string, pol Policy) ([]string, error) {
 	return collected, err
 }
 
-// CheckFileSizes validates file line limits against the specified policy.
-func CheckFileSizes(ctx context.Context, root string, pol Policy, filePaths ...string) ([]Violation, error) {
-	var targets []string
+// sizeTargets lists the files to check: the named ones (relative names resolved against root), or every
+// file the policy scans when none is named.
+func sizeTargets(root string, pol Policy, filePaths []string) ([]string, error) {
 	if len(filePaths) == 0 {
-		var err error
-		targets, err = scanFilesFn(root, pol)
+		targets, err := scanFilesFn(root, pol)
 		if err != nil {
 			return nil, fmt.Errorf("scan files in %s: %w", root, err)
 		}
-	} else {
-		for _, fp := range filePaths {
-			abs := fp
-			if !filepath.IsAbs(abs) {
-				abs = filepath.Join(root, fp)
-			}
-			targets = append(targets, abs)
-		}
+		return targets, nil
 	}
+	targets := make([]string, 0, len(filePaths))
+	for _, fp := range filePaths {
+		if !filepath.IsAbs(fp) {
+			fp = filepath.Join(root, fp)
+		}
+		targets = append(targets, fp)
+	}
+	return targets, nil
+}
 
+// sizeViolation reports whether a file of the given length is over the limit for its kind (test or source).
+func sizeViolation(rel, target string, lines int, pol Policy) (Violation, bool) {
+	kind, rule, limit := "source", "max_source_lines", pol.MaxSourceLines
+	if IsTestFile(target) {
+		kind, rule, limit = "test", "max_test_lines", pol.MaxTestLines
+	}
+	if limit <= 0 || lines <= limit {
+		return Violation{}, false
+	}
+	return Violation{
+		File:      rel,
+		Rule:      rule,
+		Details:   fmt.Sprintf("%s file exceeds limit of %d lines (%d lines)", kind, limit, lines),
+		LineCount: lines,
+		Limit:     limit,
+	}, true
+}
+
+// CheckFileSizes validates file line limits against the specified policy.
+func CheckFileSizes(ctx context.Context, root string, pol Policy, filePaths ...string) ([]Violation, error) {
+	targets, err := sizeTargets(root, pol, filePaths)
+	if err != nil {
+		return nil, err
+	}
 	var violations []Violation
 	for _, target := range targets {
 		if ctx.Err() != nil {
 			return violations, ctx.Err()
 		}
-
 		rel, err := filepathRel(root, target)
 		if err != nil {
 			rel = target
 		}
 		rel = filepath.ToSlash(rel)
-
 		if ShouldSkip(rel, pol.SkipPatterns) {
 			continue
 		}
-
 		lines, err := countFileLines(target)
 		if err != nil {
 			continue
 		}
-
-		if IsTestFile(target) {
-			if pol.MaxTestLines > 0 && lines > pol.MaxTestLines {
-				violations = append(violations, Violation{
-					File:      rel,
-					Rule:      "max_test_lines",
-					Details:   fmt.Sprintf("test file exceeds limit of %d lines (%d lines)", pol.MaxTestLines, lines),
-					LineCount: lines,
-					Limit:     pol.MaxTestLines,
-				})
-			}
-		} else {
-			if pol.MaxSourceLines > 0 && lines > pol.MaxSourceLines {
-				violations = append(violations, Violation{
-					File:      rel,
-					Rule:      "max_source_lines",
-					Details:   fmt.Sprintf("source file exceeds limit of %d lines (%d lines)", pol.MaxSourceLines, lines),
-					LineCount: lines,
-					Limit:     pol.MaxSourceLines,
-				})
-			}
+		if v, over := sizeViolation(rel, target, lines, pol); over {
+			violations = append(violations, v)
 		}
 	}
-
 	return violations, nil
 }
 

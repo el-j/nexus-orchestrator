@@ -155,42 +155,49 @@ func (o *OrchestratorService) runSessionCleanup() {
 		case <-o.stopCh:
 			return
 		case <-ticker.C:
-			o.mu.Lock()
-			repo := o.aiSessionRepo
-			b := o.broadcaster
-			o.mu.Unlock()
-			if repo == nil {
-				continue
-			}
-			sessions, err := repo.ListAISessions(ctx)
-			if err != nil {
-				log.Printf("orchestrator: session cleanup: list: %v", err)
-				continue
-			}
-			cutoff := time.Now().Add(-o.staleThreshold)
-			for _, s := range sessions {
-				if s.Status != domain.SessionStatusDisconnected && s.LastActivity.Before(cutoff) {
-					if markErr := repo.UpdateAISessionStatus(ctx, s.ID, domain.SessionStatusDisconnected, s.LastActivity); markErr != nil {
-						log.Printf("orchestrator: session cleanup: mark disconnected %s: %v", s.ID, markErr)
-						continue
-					}
-					if b != nil {
-						b.BroadcastAISessionEvent(domain.AISessionEvent{
-							Type:        "ai_session_changed",
-							AISessionID: s.ID,
-							Status:      domain.SessionStatusDisconnected,
-							Timestamp:   time.Now(),
-						})
-					}
-				}
-			}
-			// Purge disconnected sessions older than 2 hours to prevent unbounded growth.
-			if n, purgeErr := repo.PurgeDisconnected(ctx, 2*time.Hour); purgeErr != nil {
-				log.Printf("orchestrator: session cleanup: purge: %v", purgeErr)
-			} else if n > 0 {
-				log.Printf("orchestrator: session cleanup: purged %d stale disconnected sessions", n)
-			}
+			o.cleanupSessions(ctx)
 		}
+	}
+}
+
+// cleanupSessions is one pass of the session cleanup: sessions that missed their heartbeats are marked
+// disconnected (and announced), and sessions disconnected for over two hours are purged.
+func (o *OrchestratorService) cleanupSessions(ctx context.Context) {
+	o.mu.Lock()
+	repo := o.aiSessionRepo
+	b := o.broadcaster
+	o.mu.Unlock()
+	if repo == nil {
+		return
+	}
+	sessions, err := repo.ListAISessions(ctx)
+	if err != nil {
+		log.Printf("orchestrator: session cleanup: list: %v", err)
+		return
+	}
+	cutoff := time.Now().Add(-o.staleThreshold)
+	for _, s := range sessions {
+		if s.Status == domain.SessionStatusDisconnected || !s.LastActivity.Before(cutoff) {
+			continue
+		}
+		if markErr := repo.UpdateAISessionStatus(ctx, s.ID, domain.SessionStatusDisconnected, s.LastActivity); markErr != nil {
+			log.Printf("orchestrator: session cleanup: mark disconnected %s: %v", s.ID, markErr)
+			continue
+		}
+		if b != nil {
+			b.BroadcastAISessionEvent(domain.AISessionEvent{
+				Type:        "ai_session_changed",
+				AISessionID: s.ID,
+				Status:      domain.SessionStatusDisconnected,
+				Timestamp:   time.Now(),
+			})
+		}
+	}
+	// Purge disconnected sessions older than 2 hours to prevent unbounded growth.
+	if n, purgeErr := repo.PurgeDisconnected(ctx, 2*time.Hour); purgeErr != nil {
+		log.Printf("orchestrator: session cleanup: purge: %v", purgeErr)
+	} else if n > 0 {
+		log.Printf("orchestrator: session cleanup: purged %d stale disconnected sessions", n)
 	}
 }
 

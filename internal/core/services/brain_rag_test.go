@@ -272,3 +272,23 @@ func TestBrainService_IngestKnowledge_WithEmbedder(t *testing.T) {
 		t.Errorf("expected nil embedding when embedder fails, got %+v", k2.Embedding)
 	}
 }
+
+// When no stored entry has an embedding, the vector search finds nothing and the full-text result
+// is returned unchanged.
+func TestBrainService_HybridSearch_NoVectorHitsKeepsFullTextResult(t *testing.T) {
+	repo := &mockKnowledgeRepo{
+		entries: []domain.ProjectKnowledge{
+			{ID: "k1", ProjectPath: "/proj/a", Kind: domain.KnowledgeArchitecture, Topic: "JWT", Content: "JWT auth", TokenCount: 10},
+		},
+	}
+	b := services.NewBrainService(repo, nil)
+	b.SetEmbeddingProvider(&mockEmbeddingProvider{vector: []float32{1, 0}})
+
+	sections, err := b.SearchKnowledge(context.Background(), "/proj/a", "auth", 100)
+	if err != nil {
+		t.Fatalf("SearchKnowledge: %v", err)
+	}
+	if len(sections) != 1 || sections[0].Topic != "JWT" {
+		t.Fatalf("expected the full-text hit, got %+v", sections)
+	}
+}

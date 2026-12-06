@@ -127,13 +127,10 @@ func trimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
 	return TrimHistoryTokens(msgs, budget)
 }
 
-// TrimHistoryTokens keeps the newest messages that fit in budget tokens, starting with a user turn.
-// When older messages are pruned to satisfy the budget, it distills them into a rolling memory block.
-func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
-	if len(msgs) == 0 || budget <= 0 {
-		return nil
-	}
-	used, start := 0, len(msgs)
+// keepNewest returns the newest messages that fit in budget tokens, starting with a user turn, the
+// tokens they use, and the index of the oldest message that fit before the user-turn trim.
+func keepNewest(msgs []domain.Message, budget int) (kept []domain.Message, used, start int) {
+	start = len(msgs)
 	for i := len(msgs) - 1; i >= 0; i-- {
 		t := tokensOf(msgs[i].Content) + 4
 		if used+t > budget {
@@ -142,59 +139,60 @@ func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
 		used += t
 		start = i
 	}
-	kept := msgs[start:]
+	kept = msgs[start:]
 	for len(kept) > 0 && kept[0].Role != domain.RoleUser {
 		used -= tokensOf(kept[0].Content) + 4
 		kept = kept[1:]
 	}
+	return kept, used, start
+}
+
+// dropOldestTurns drops the oldest user-assistant turns while more than two messages remain and the
+// summary would not fit next to them. It returns what is left and the tokens it uses.
+func dropOldestTurns(kept []domain.Message, used, summaryTokens, budget int) ([]domain.Message, int) {
+	for len(kept) > 2 && used+summaryTokens > budget {
+		used -= tokensOf(kept[0].Content) + 4
+		kept = kept[1:]
+		for len(kept) > 0 && kept[0].Role != domain.RoleUser {
+			used -= tokensOf(kept[0].Content) + 4
+			kept = kept[1:]
+		}
+	}
+	return kept, used
+}
+
+// TrimHistoryTokens keeps the newest messages that fit in budget tokens, starting with a user turn.
+// When older messages are pruned to satisfy the budget, it distills them into a rolling memory block.
+func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
+	if len(msgs) == 0 || budget <= 0 {
+		return nil
+	}
+	kept, used, start := keepNewest(msgs, budget)
 	if start == 0 {
 		return kept
 	}
-
-	pruned := msgs[:start]
-	summary := distillPrunedHistory(pruned)
+	summary := distillPrunedHistory(msgs[:start])
 	if summary == "" {
 		return kept
 	}
 	summaryBlock := "[Previous Context Summary: " + summary + "]"
 	summaryTokens := tokensOf(summaryBlock) + 2
 
-	if len(kept) > 0 {
-		if used+summaryTokens <= budget {
-			cloned := make([]domain.Message, len(kept))
-			copy(cloned, kept)
-			cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
-			return cloned
+	if len(kept) == 0 {
+		if summaryTokens <= budget {
+			return []domain.Message{{Role: domain.RoleUser, Content: summaryBlock}}
 		}
-		// Try pruning an older user-assistant pair if multiple pairs exist to fit the rolling memory
-		temp := kept
-		tempUsed := used
-		for len(temp) > 2 && tempUsed+summaryTokens > budget {
-			tempUsed -= tokensOf(temp[0].Content) + 4
-			temp = temp[1:]
-			for len(temp) > 0 && temp[0].Role != domain.RoleUser {
-				tempUsed -= tokensOf(temp[0].Content) + 4
-				temp = temp[1:]
-			}
-		}
-		if len(temp) > 0 && temp[0].Role == domain.RoleUser && tempUsed+summaryTokens <= budget {
-			cloned := make([]domain.Message, len(temp))
-			copy(cloned, temp)
-			cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
-			return cloned
-		}
-		return kept
+		return nil
 	}
-
-	if summaryTokens <= budget {
-		return []domain.Message{
-			{
-				Role:    domain.RoleUser,
-				Content: summaryBlock,
-			},
-		}
+	// Put the summary in front of the first kept turn, giving up the oldest turns if it must.
+	fit, fitUsed := dropOldestTurns(kept, used, summaryTokens, budget)
+	if len(fit) > 0 && fit[0].Role == domain.RoleUser && fitUsed+summaryTokens <= budget {
+		cloned := make([]domain.Message, len(fit))
+		copy(cloned, fit)
+		cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
+		return cloned
 	}
-	return nil
+	return kept
 }
 
 // distillPrunedHistory condenses pruned messages into a rolling memory string.

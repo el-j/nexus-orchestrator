@@ -73,40 +73,9 @@ func (o *OrchestratorService) UpdateRuntimeConfig(ctx context.Context, update do
 		current.QueueCap = *update.QueueCap
 	}
 
-	if update.RotateAPIToken {
-		current.APIToken = generateToken()
-	}
-	if update.RotateMCPToken {
-		current.MCPToken = generateToken()
-	}
-	if update.APIToken != nil {
-		current.APIToken = *update.APIToken
-	}
-	if update.MCPToken != nil {
-		current.MCPToken = *update.MCPToken
-	}
+	applyTokenUpdate(&current, update)
 	if update.DefaultLadder != nil {
-		cleaned := make(map[string][]string)
-		for role, rungs := range *update.DefaultLadder {
-			r := strings.TrimSpace(role)
-			if r == "" {
-				continue
-			}
-			var out []string
-			for _, pat := range rungs {
-				if p := strings.TrimSpace(pat); p != "" {
-					out = append(out, p)
-				}
-			}
-			if len(out) > 0 {
-				cleaned[r] = out
-			}
-		}
-		if len(cleaned) == 0 {
-			current.DefaultLadder = nil
-		} else {
-			current.DefaultLadder = cleaned
-		}
+		current.DefaultLadder = cleanLadder(*update.DefaultLadder)
 	}
 
 	current.UpdatedAt = time.Now()
@@ -123,6 +92,47 @@ func (o *OrchestratorService) UpdateRuntimeConfig(ctx context.Context, update do
 	}
 
 	return current, nil
+}
+
+// applyTokenUpdate rotates or sets the API and MCP tokens as the update asks. A rotation comes first,
+// so an explicit token in the same update wins over it.
+func applyTokenUpdate(cfg *domain.RuntimeConfig, update domain.RuntimeConfigUpdate) {
+	if update.RotateAPIToken {
+		cfg.APIToken = generateToken()
+	}
+	if update.RotateMCPToken {
+		cfg.MCPToken = generateToken()
+	}
+	if update.APIToken != nil {
+		cfg.APIToken = *update.APIToken
+	}
+	if update.MCPToken != nil {
+		cfg.MCPToken = *update.MCPToken
+	}
+}
+
+// cleanLadder trims every role and pattern and drops empty ones; it returns nil when nothing is left.
+func cleanLadder(in map[string][]string) map[string][]string {
+	cleaned := make(map[string][]string)
+	for role, rungs := range in {
+		r := strings.TrimSpace(role)
+		if r == "" {
+			continue
+		}
+		var out []string
+		for _, pat := range rungs {
+			if p := strings.TrimSpace(pat); p != "" {
+				out = append(out, p)
+			}
+		}
+		if len(out) > 0 {
+			cleaned[r] = out
+		}
+	}
+	if len(cleaned) == 0 {
+		return nil
+	}
+	return cleaned
 }
 
 // generateToken returns 32 random bytes as URL-safe text. crypto/rand.Read cannot fail: it ends the

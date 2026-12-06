@@ -239,6 +239,36 @@ func validatePlanFolders(kind string, dirs []string) error {
 	return nil
 }
 
+// validateLimits checks the token budgets, the quota threshold and the verification command.
+func (p ProjectPolicy) validateLimits() error {
+	if p.ContextBudget < 0 || p.ContextBudget > MaxTokenBudget || p.HistoryBudget < 0 || p.HistoryBudget > MaxTokenBudget {
+		return fmt.Errorf("policy: contextBudget and historyBudget must be between 0 and %d tokens", MaxTokenBudget)
+	}
+	if p.QuotaThreshold < 0 || p.QuotaThreshold > 1 {
+		return fmt.Errorf("policy: quotaThreshold must be between 0 and 1")
+	}
+	if strings.ContainsAny(p.Verify, "\r\n") || len(p.Verify) > MaxPolicyVerifyLen {
+		return fmt.Errorf("policy: verify must be a single line of at most %d characters", MaxPolicyVerifyLen)
+	}
+	return nil
+}
+
+// validateRules checks the free-text rules: not too many, none blank, none too long.
+func validateRules(rules []string) error {
+	if len(rules) > MaxPolicyRules {
+		return fmt.Errorf("policy: at most %d rules are allowed, got %d", MaxPolicyRules, len(rules))
+	}
+	for i, r := range rules {
+		switch {
+		case strings.TrimSpace(r) == "":
+			return fmt.Errorf("policy: rule %d is blank", i+1)
+		case len(r) > MaxPolicyRuleLen:
+			return fmt.Errorf("policy: rule %d is longer than %d characters", i+1, MaxPolicyRuleLen)
+		}
+	}
+	return nil
+}
+
 // Validate reports the first problem that would make the policy unsafe or too large to use.
 func (p ProjectPolicy) Validate() error {
 	if p.Version != 0 && p.Version != PolicyVersion {
@@ -253,35 +283,19 @@ func (p ProjectPolicy) Validate() error {
 	if err := validateBudgets(p.Budgets); err != nil {
 		return err
 	}
-	if p.ContextBudget < 0 || p.ContextBudget > MaxTokenBudget || p.HistoryBudget < 0 || p.HistoryBudget > MaxTokenBudget {
-		return fmt.Errorf("policy: contextBudget and historyBudget must be between 0 and %d tokens", MaxTokenBudget)
+	if err := p.validateLimits(); err != nil {
+		return err
 	}
-	if p.QuotaThreshold < 0 || p.QuotaThreshold > 1 {
-		return fmt.Errorf("policy: quotaThreshold must be between 0 and 1")
+	if err := validateRules(p.Rules); err != nil {
+		return err
 	}
-	if strings.ContainsAny(p.Verify, "\r\n") || len(p.Verify) > MaxPolicyVerifyLen {
-		return fmt.Errorf("policy: verify must be a single line of at most %d characters", MaxPolicyVerifyLen)
+	if p.PlanFiles == nil {
+		return nil
 	}
-	if len(p.Rules) > MaxPolicyRules {
-		return fmt.Errorf("policy: at most %d rules are allowed, got %d", MaxPolicyRules, len(p.Rules))
+	if err := validatePlanFolders("plan", p.PlanFiles.Plans); err != nil {
+		return err
 	}
-	for i, r := range p.Rules {
-		switch {
-		case strings.TrimSpace(r) == "":
-			return fmt.Errorf("policy: rule %d is blank", i+1)
-		case len(r) > MaxPolicyRuleLen:
-			return fmt.Errorf("policy: rule %d is longer than %d characters", i+1, MaxPolicyRuleLen)
-		}
-	}
-	if p.PlanFiles != nil {
-		if err := validatePlanFolders("plan", p.PlanFiles.Plans); err != nil {
-			return err
-		}
-		if err := validatePlanFolders("task", p.PlanFiles.Tasks); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validatePlanFolders("task", p.PlanFiles.Tasks)
 }
 
 // FileKind says what role a file plays for the tests-first rule.

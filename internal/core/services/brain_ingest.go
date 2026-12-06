@@ -27,39 +27,11 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 		}
 		defer func() { _ = policyRoot.Close() }()
 	}
-	var paths []string
-	if claudeMDPath != "" {
-		paths = []string{claudeMDPath}
-	} else {
-		stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
-		if policyRoot != nil {
-			stat = policyRoot.Stat
-		}
-		for _, group := range instructionFiles {
-			for _, rel := range group {
-				if _, err := stat(rel); err == nil {
-					paths = append(paths, filepath.Join(projectPath, rel))
-					break
-				}
-			}
-		}
-		for _, readme := range []string{"README.md", "readme.md"} {
-			if _, err := stat(readme); err == nil {
-				paths = append(paths, filepath.Join(projectPath, readme))
-				break
-			}
-		}
-		if policyRoot != nil {
-			if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
-				return domain.BrainStatus{}, fmt.Errorf("brain_service: init docs: %w", err)
-			}
-			for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
-				return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
-			}) {
-				paths = append(paths, filepath.Join(projectPath, name))
-			}
-		} else {
-			paths = append(paths, findDocFiles(projectPath)...)
+	paths := []string{claudeMDPath}
+	if claudeMDPath == "" {
+		var err error
+		if paths, err = b.initSourcePaths(projectPath, policyRoot); err != nil {
+			return domain.BrainStatus{}, err
 		}
 	}
 	for _, path := range paths {
@@ -67,6 +39,52 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
 		}
 	}
+	ensureDefaultPolicy(projectPath, policyRoot)
+	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
+}
+
+// firstExisting returns the first of the relative names that exists, joined to the project path.
+func firstExisting(stat func(string) (os.FileInfo, error), projectPath string, names []string) (string, bool) {
+	for _, rel := range names {
+		if _, err := stat(rel); err == nil {
+			return filepath.Join(projectPath, rel), true
+		}
+	}
+	return "", false
+}
+
+// initSourcePaths lists the files InitProject ingests when none was named: one instruction file per
+// group, the README, and the docs folder. A workspace-confined project is read through its root.
+func (b *BrainServiceImpl) initSourcePaths(projectPath string, policyRoot *os.Root) ([]string, error) {
+	stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
+	if policyRoot != nil {
+		stat = policyRoot.Stat
+	}
+	var paths []string
+	for _, group := range instructionFiles {
+		if p, ok := firstExisting(stat, projectPath, group); ok {
+			paths = append(paths, p)
+		}
+	}
+	if p, ok := firstExisting(stat, projectPath, []string{"README.md", "readme.md"}); ok {
+		paths = append(paths, p)
+	}
+	if policyRoot == nil {
+		return append(paths, findDocFiles(projectPath)...), nil
+	}
+	if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
+		return nil, fmt.Errorf("brain_service: init docs: %w", err)
+	}
+	for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
+		return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
+	}) {
+		paths = append(paths, filepath.Join(projectPath, name))
+	}
+	return paths, nil
+}
+
+// ensureDefaultPolicy writes the default policy file when the project has none, and logs the outcome.
+func ensureDefaultPolicy(projectPath string, policyRoot *os.Root) {
 	var created bool
 	var err error
 	if policyRoot != nil {
@@ -79,7 +97,6 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 	} else if created {
 		log.Printf("brain_service: init project %s: wrote default %s", projectPath, PolicyFile)
 	}
-	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
 }
 
 // sectionKinds are the heading keywords of each kind, tried in order; a heading that matches none (for

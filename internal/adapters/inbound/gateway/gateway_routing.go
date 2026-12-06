@@ -27,17 +27,7 @@ func (g *Gateway) ResolveChain(ctx context.Context, modelOrRole, projectPath str
 	target := strings.TrimSpace(modelOrRole)
 	preferred := findPreferredClient(ctx, all, target)
 
-	// Prefer candidates that respond to ping; if none respond, consider all candidates for preview.
-	var alive []ports.LLMClient
-	for _, c := range all {
-		if c.Ping(ctx) {
-			alive = append(alive, c)
-		}
-	}
-	candidates := alive
-	if len(candidates) == 0 {
-		candidates = all
-	}
+	candidates := respondingOrAll(ctx, all)
 
 	policy, ok, err := g.readPolicy(ctx, projectPath)
 	if err != nil && g.cfg.Policy != nil {
@@ -50,36 +40,57 @@ func (g *Gateway) ResolveChain(ctx context.Context, modelOrRole, projectPath str
 
 	ordered := make([]ports.LLMClient, len(candidates))
 	copy(ordered, candidates)
-
 	if len(ladder) > 0 {
-		pos := func(c ports.LLMClient) int {
-			for i, r := range ladder {
-				if domain.RungMatches(r, c.ProviderName(), c.ActiveModel()) {
-					return i
-				}
-			}
-			return len(ladder)
-		}
-		slices.SortStableFunc(ordered, func(a, b ports.LLMClient) int {
-			return pos(a) - pos(b)
-		})
+		sortByLadder(ordered, ladder)
 	} else {
 		ordered = orderProvidersByRole(ordered, target)
 	}
 
-	chain := partitionCooling(ordered, g.discovery, time.Now())
-	if preferred != nil {
-		var deduped []ports.LLMClient
-		deduped = append(deduped, preferred)
-		for _, c := range chain {
-			if !sameProvider(c, preferred) {
-				deduped = append(deduped, c)
+	chain := putPreferredFirst(partitionCooling(ordered, g.discovery, time.Now()), preferred)
+	return chain, ladder, nil
+}
+
+// respondingOrAll returns the clients that answer a ping; when none does, all of them, so a preview
+// can still show a chain.
+func respondingOrAll(ctx context.Context, all []ports.LLMClient) []ports.LLMClient {
+	var alive []ports.LLMClient
+	for _, c := range all {
+		if c.Ping(ctx) {
+			alive = append(alive, c)
+		}
+	}
+	if len(alive) == 0 {
+		return all
+	}
+	return alive
+}
+
+// sortByLadder orders clients by the first rung of the ladder they match (stable); clients that match
+// no rung go last.
+func sortByLadder(clients []ports.LLMClient, ladder []string) {
+	pos := func(c ports.LLMClient) int {
+		for i, r := range ladder {
+			if domain.RungMatches(r, c.ProviderName(), c.ActiveModel()) {
+				return i
 			}
 		}
-		chain = deduped
+		return len(ladder)
 	}
+	slices.SortStableFunc(clients, func(a, b ports.LLMClient) int { return pos(a) - pos(b) })
+}
 
-	return chain, ladder, nil
+// putPreferredFirst puts the preferred client at the front of the chain and drops its duplicates.
+func putPreferredFirst(chain []ports.LLMClient, preferred ports.LLMClient) []ports.LLMClient {
+	if preferred == nil {
+		return chain
+	}
+	out := []ports.LLMClient{preferred}
+	for _, c := range chain {
+		if !sameProvider(c, preferred) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // findPreferredClient finds a client matching target name or model.

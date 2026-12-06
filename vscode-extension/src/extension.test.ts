@@ -6,7 +6,8 @@ const h = vi.hoisted(() => {
     commands,
     treeProviders: new Map<string, unknown>(),
     configListener: undefined as
-      undefined | ((e: { affectsConfiguration(k: string): boolean }) => void),
+      | undefined
+      | ((e: { affectsConfiguration(k: string): boolean }) => void),
     config: {} as Record<string, unknown>,
     folders: [{ uri: { fsPath: '/workspace' } }] as Array<{ uri: { fsPath: string } }> | undefined,
     ui: {
@@ -548,99 +549,6 @@ describe('simple commands', () => {
   });
 });
 
-describe('nexus.cancelTask', () => {
-  it('cancels the task of a tree item directly', async () => {
-    await activateExtension();
-    const { TaskItem } = await import('./taskQueueProvider');
-    await call('nexus.cancelTask', new TaskItem({ id: 'abcdef1234' } as never));
-    expect(C<FakeClient>('client').cancelTask).toHaveBeenCalledWith('abcdef1234');
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('queue').refresh).toHaveBeenCalled();
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith('Nexus: Task abcdef12… cancelled');
-  });
-
-  it('reports a failed cancel', async () => {
-    await activateExtension();
-    C<FakeClient>('client')
-      .cancelTask.mockRejectedValueOnce(new Error('too late'))
-      .mockRejectedValueOnce('weird');
-    const { TaskItem } = await import('./taskQueueProvider');
-    await call('nexus.cancelTask', new TaskItem({ id: 'abcdef1234' } as never));
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith(
-      'Nexus: Failed to cancel task — too late',
-    );
-    await call('nexus.cancelTask', new TaskItem({ id: 'abcdef1234' } as never));
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Nexus: Failed to cancel task — weird');
-  });
-
-  it('from the palette, offers queued and processing tasks only', async () => {
-    await activateExtension();
-    const t = (id: string, status: string, instruction = 'do') => ({ id, status, instruction });
-    C<FakeClient>('client').getTasks.mockResolvedValue([
-      t('aaaa-bbbb-cccc', 'QUEUED'),
-      t('dddd', 'PROCESSING', 'y'.repeat(60)),
-      t('eeee', 'COMPLETED'),
-    ]);
-    h.ui.showQuickPick.mockImplementation(async (items: Array<{ taskId: string }>) => items[1]);
-    await call('nexus.cancelTask');
-    const offered = h.ui.showQuickPick.mock.calls[0][0] as Array<{
-      label: string;
-      description: string;
-    }>;
-    expect(offered).toHaveLength(2);
-    expect(offered[0].label).toBe('#aaaabbbb — do');
-    expect(offered[1].label).toBe(`#dddd — ${'y'.repeat(40)}…`);
-    expect(C<FakeClient>('client').cancelTask).toHaveBeenCalledWith('dddd');
-  });
-
-  it('says so when nothing can be cancelled, when the picker is dismissed, and when the queue cannot be read', async () => {
-    await activateExtension();
-    await call('nexus.cancelTask');
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith('Nexus: No cancellable tasks');
-
-    C<FakeClient>('client').getTasks.mockResolvedValue([
-      { id: 'a', status: 'QUEUED', instruction: 'x' },
-    ]);
-    h.ui.showQuickPick.mockResolvedValue(undefined);
-    await call('nexus.cancelTask');
-    expect(C<FakeClient>('client').cancelTask).not.toHaveBeenCalled();
-
-    C<FakeClient>('client')
-      .getTasks.mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce('weird');
-    await call('nexus.cancelTask');
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Nexus: Failed to fetch tasks — down');
-    await call('nexus.cancelTask');
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Nexus: Failed to fetch tasks — weird');
-  });
-});
-
-describe('nexus.statusBarAction', () => {
-  it('lists the actions and runs the chosen command', async () => {
-    await activateExtension();
-    h.ui.showQuickPick.mockImplementation(async (items: Array<{ action: string }>) =>
-      items.find((i) => i.action === 'nexus.viewQueue'),
-    );
-    await call('nexus.statusBarAction');
-    expect((h.ui.showQuickPick.mock.calls[0][0] as unknown[]).length).toBe(10);
-    expect(h.ui.executeCommand).toHaveBeenCalledWith('nexus.viewQueue');
-  });
-
-  it('refreshes the status bar itself for the refresh action, and does nothing when dismissed', async () => {
-    await activateExtension();
-    const update = C<{ update: ReturnType<typeof vi.fn> }>('statusBar').update;
-    update.mockClear();
-    h.ui.showQuickPick.mockImplementation(async (items: Array<{ action: string }>) =>
-      items.find((i) => i.action === 'nexus.statusBarRefresh'),
-    );
-    await call('nexus.statusBarAction');
-    expect(update).toHaveBeenCalled();
-    expect(h.ui.executeCommand).not.toHaveBeenCalled();
-    h.ui.showQuickPick.mockResolvedValue(undefined);
-    await call('nexus.statusBarAction');
-    expect(h.ui.executeCommand).not.toHaveBeenCalled();
-  });
-});
-
 describe('delegation commands', () => {
   it('delegates the clicked item', async () => {
     await activateExtension();
@@ -663,115 +571,30 @@ describe('delegation commands', () => {
   });
 });
 
-describe('brain commands', () => {
-  it('ingest asks for a file inside the project and reports the count', async () => {
+describe('command wiring', () => {
+  it('a cancelled task refreshes the queue view', async () => {
+    await activateExtension();
+    const { TaskItem } = await import('./taskQueueProvider');
+    await call('nexus.cancelTask', new TaskItem({ id: 'abcdef1234' } as never));
+    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('queue').refresh).toHaveBeenCalled();
+  });
+
+  it('an ingested file refreshes the workspace view', async () => {
     await activateExtension();
     h.ui.showOpenDialog.mockResolvedValue([{ fsPath: '/workspace/CLAUDE.md' }]);
+    C<{ ingestKnowledge: ReturnType<typeof vi.fn> }>('client').ingestKnowledge.mockResolvedValue(1);
     await call('nexus.brain.ingest');
-    expect(C<FakeClient>('client').ingestKnowledge).toHaveBeenCalledWith(
-      '/workspace',
-      '/workspace/CLAUDE.md',
-    );
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith(
-      'Nexus Brain: Ingested 3 sections from /workspace/CLAUDE.md',
-    );
     expect(C<{ refresh: ReturnType<typeof vi.fn> }>('orch').refresh).toHaveBeenCalled();
-    await call('nexus.brain.ingest', '/explicit');
-    expect(C<FakeClient>('client').ingestKnowledge).toHaveBeenLastCalledWith(
-      '/explicit',
-      '/workspace/CLAUDE.md',
+  });
+
+  it('the status bar menu refreshes the status bar it was given', async () => {
+    await activateExtension();
+    h.ui.showQuickPick.mockImplementation(async (items: Array<{ action: string }>) =>
+      items.find((i) => i.action === 'nexus.statusBarRefresh'),
     );
-  });
-
-  it('ingest needs a folder, a chosen file, and reports failures', async () => {
-    await activateExtension();
-    h.folders = undefined;
-    await call('nexus.brain.ingest');
-    expect(h.ui.showErrorMessage).toHaveBeenCalledWith('Nexus Brain: No workspace folder found.');
-    h.folders = [{ uri: { fsPath: '/workspace' } }];
-    h.ui.showOpenDialog.mockResolvedValueOnce(undefined).mockResolvedValueOnce([]);
-    await call('nexus.brain.ingest');
-    await call('nexus.brain.ingest');
-    expect(C<FakeClient>('client').ingestKnowledge).not.toHaveBeenCalled();
-    h.ui.showOpenDialog.mockResolvedValue([{ fsPath: '/f.md' }]);
-    C<FakeClient>('client')
-      .ingestKnowledge.mockRejectedValueOnce(new Error('bad'))
-      .mockRejectedValueOnce('weird');
-    await call('nexus.brain.ingest');
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Nexus Brain: Ingest failed — bad');
-    await call('nexus.brain.ingest');
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Nexus Brain: Ingest failed — weird');
-  });
-
-  it('status prompts for a path (defaulting to the workspace) and shows the counts', async () => {
-    await activateExtension();
-    h.ui.showInputBox.mockResolvedValue('/p');
-    await call('nexus.brain.status');
-    expect(h.ui.showInputBox).toHaveBeenCalledWith({ prompt: 'Project path', value: '/workspace' });
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith('Brain: 5 entries, 99 tokens');
-    await call('nexus.brain.status', '/given');
-    expect(C<FakeClient>('client').getBrainStatus).toHaveBeenLastCalledWith('/given');
-    h.folders = undefined;
-    await call('nexus.brain.status');
-    expect(h.ui.showInputBox).toHaveBeenLastCalledWith({ prompt: 'Project path', value: '' });
-  });
-
-  it('status does nothing without a path and reports failures', async () => {
-    await activateExtension();
-    h.ui.showInputBox.mockResolvedValue(undefined);
-    await call('nexus.brain.status');
-    expect(C<FakeClient>('client').getBrainStatus).not.toHaveBeenCalled();
-    C<FakeClient>('client').getBrainStatus.mockRejectedValue(new Error('down'));
-    await call('nexus.brain.status', '/p');
-    expect(h.ui.showErrorMessage).toHaveBeenCalledWith('Brain status failed: down');
-  });
-
-  it('init prompts for a path, initialises and reports, or fails cleanly', async () => {
-    await activateExtension();
-    h.ui.showInputBox.mockResolvedValue('/p');
-    await call('nexus.brain.init');
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith(
-      'Brain initialized: 7 entries ingested',
-    );
-    await call('nexus.brain.init', '/given');
-    expect(C<FakeClient>('client').initProject).toHaveBeenLastCalledWith('/given');
-    h.ui.showInputBox.mockResolvedValue(undefined);
-    C<FakeClient>('client').initProject.mockClear();
-    await call('nexus.brain.init');
-    expect(C<FakeClient>('client').initProject).not.toHaveBeenCalled();
-    C<FakeClient>('client').initProject.mockRejectedValue(new Error('nope'));
-    await call('nexus.brain.init', '/p');
-    expect(h.ui.showErrorMessage).toHaveBeenCalledWith('Brain init failed: nope');
-  });
-
-  it('search needs a folder and a query, then lists the results', async () => {
-    await activateExtension();
-    h.folders = undefined;
-    await call('nexus.brain.search');
-    expect(h.ui.showErrorMessage).toHaveBeenCalledWith('No workspace folder open');
-    h.folders = [{ uri: { fsPath: '/workspace' } }];
-    h.ui.showInputBox.mockResolvedValue(undefined);
-    await call('nexus.brain.search');
-    expect(C<FakeClient>('client').searchKnowledge).not.toHaveBeenCalled();
-
-    h.ui.showInputBox.mockResolvedValue('auth');
-    await call('nexus.brain.search');
-    expect(h.ui.showInformationMessage).toHaveBeenCalledWith('No results found');
-    C<FakeClient>('client').searchKnowledge.mockResolvedValue([
-      { topic: 'Auth', content: 'c'.repeat(100) },
-    ]);
-    await call('nexus.brain.search');
-    expect(C<FakeClient>('client').searchKnowledge).toHaveBeenLastCalledWith(
-      '/workspace',
-      'auth',
-      10,
-    );
-    expect(h.ui.showQuickPick).toHaveBeenCalledWith(
-      [{ label: 'Auth', description: 'c'.repeat(80) }],
-      { placeHolder: '1 results for "auth"' },
-    );
-    C<FakeClient>('client').searchKnowledge.mockRejectedValue(new Error('down'));
-    await call('nexus.brain.search');
-    expect(h.ui.showErrorMessage).toHaveBeenLastCalledWith('Brain search failed: down');
+    const update = C<{ update: ReturnType<typeof vi.fn> }>('statusBar').update;
+    update.mockClear();
+    await call('nexus.statusBarAction');
+    expect(update).toHaveBeenCalled();
   });
 });
