@@ -1,4 +1,7 @@
-import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-CE9hfXHD.js";import{t as u}from"./DocToc-Dx_TySe9.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{T as e,_ as t,a as n,b as r,d as i,g as a,h as o,i as s,m as c,v as l}from"./app-B7Wa6qP3.js";import{t as u}from"./DocToc-DjZwBYcw.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+<blockquote>
+<p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
+</blockquote>
 <h2 id="http-rest-api">HTTP REST API</h2>
 <p>Base URL: <code>http://localhost:63987</code></p>
 <h3 id="authentication-and-local-access-protection">Authentication and local-access protection</h3>

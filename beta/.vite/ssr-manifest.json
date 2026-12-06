@@ -4,7 +4,7 @@
   "\u0000vite/preload-helper.js": [],
   "../../../../../../favicon.svg": [],
   "api-reference.md?page": [
-    "/nexus-orchestrator/beta/assets/ApiReferenceView-mJhyFeFY.js",
+    "/nexus-orchestrator/beta/assets/ApiReferenceView-CvSKRFzE.js",
     "/nexus-orchestrator/beta/assets/ApiReferenceView-EeSmEw3z.css"
   ],
   "delegating-subscriptions.md?guide": [],
@@ -40,45 +40,45 @@
   "src/components/CodeBlock.vue": [],
   "src/components/CodeBlock.vue?vue&type=script&setup=true&lang.ts": [],
   "src/components/DocToc.vue": [
-    "/nexus-orchestrator/beta/assets/DocToc-Dx_TySe9.js"
+    "/nexus-orchestrator/beta/assets/DocToc-DjZwBYcw.js"
   ],
   "src/components/DocToc.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/DocToc-Dx_TySe9.js"
+    "/nexus-orchestrator/beta/assets/DocToc-DjZwBYcw.js"
   ],
   "src/components/MarkdownArticle.vue": [
-    "/nexus-orchestrator/beta/assets/GuideView-CRLnqPP2.js",
+    "/nexus-orchestrator/beta/assets/GuideView-CEFuTp3s.js",
     "/nexus-orchestrator/beta/assets/GuideView-mAvDHKUW.css"
   ],
   "src/components/MarkdownArticle.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/GuideView-CRLnqPP2.js",
+    "/nexus-orchestrator/beta/assets/GuideView-CEFuTp3s.js",
     "/nexus-orchestrator/beta/assets/GuideView-mAvDHKUW.css"
   ],
   "src/components/MarkdownArticle.vue?vue&type=style&index=0&scoped=81e56477&lang.css": [
-    "/nexus-orchestrator/beta/assets/GuideView-CRLnqPP2.js",
+    "/nexus-orchestrator/beta/assets/GuideView-CEFuTp3s.js",
     "/nexus-orchestrator/beta/assets/GuideView-mAvDHKUW.css"
   ],
   "src/components/TerminalDemo.vue": [],
   "src/components/TerminalDemo.vue?vue&type=script&setup=true&lang.ts": [],
   "src/composables/useDownloads.ts": [
-    "/nexus-orchestrator/beta/assets/DownloadsView-7Q68dPR_.js"
+    "/nexus-orchestrator/beta/assets/DownloadsView-CKn6WYF5.js"
   ],
   "src/data/architecture.ts": [
-    "/nexus-orchestrator/beta/assets/ArchitectureView-CwMKcJJf.js"
+    "/nexus-orchestrator/beta/assets/ArchitectureView-BC7cmWO3.js"
   ],
   "src/data/downloads.ts": [
-    "/nexus-orchestrator/beta/assets/DownloadsView-7Q68dPR_.js"
+    "/nexus-orchestrator/beta/assets/DownloadsView-CKn6WYF5.js"
   ],
   "src/data/ghActionSamples.ts": [
-    "/nexus-orchestrator/beta/assets/McpIntegrationView-DgvYAkSM.js"
+    "/nexus-orchestrator/beta/assets/McpIntegrationView-kAjVTibC.js"
   ],
   "src/data/guideCatalog.ts": [],
   "src/data/guides.ts": [],
   "src/data/home.ts": [],
   "src/data/mcpIntegration.ts": [
-    "/nexus-orchestrator/beta/assets/McpIntegrationView-DgvYAkSM.js"
+    "/nexus-orchestrator/beta/assets/McpIntegrationView-kAjVTibC.js"
   ],
   "src/data/mcpTools.ts": [
-    "/nexus-orchestrator/beta/assets/McpIntegrationView-DgvYAkSM.js"
+    "/nexus-orchestrator/beta/assets/McpIntegrationView-kAjVTibC.js"
   ],
   "src/main.ts": [],
   "src/router/index.ts": [],
@@ -91,59 +91,59 @@
   "src/ui/UiTabs.vue?vue&type=script&setup=true&lang.ts": [],
   "src/ui/icons.ts": [],
   "src/utils/scroll.ts": [
-    "/nexus-orchestrator/beta/assets/DocToc-Dx_TySe9.js"
+    "/nexus-orchestrator/beta/assets/DocToc-DjZwBYcw.js"
   ],
   "src/views/ApiReferenceView.vue": [
-    "/nexus-orchestrator/beta/assets/ApiReferenceView-mJhyFeFY.js",
+    "/nexus-orchestrator/beta/assets/ApiReferenceView-CvSKRFzE.js",
     "/nexus-orchestrator/beta/assets/ApiReferenceView-EeSmEw3z.css"
   ],
   "src/views/ApiReferenceView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/ApiReferenceView-mJhyFeFY.js",
+    "/nexus-orchestrator/beta/assets/ApiReferenceView-CvSKRFzE.js",
     "/nexus-orchestrator/beta/assets/ApiReferenceView-EeSmEw3z.css"
   ],
   "src/views/ApiReferenceView.vue?vue&type=style&index=0&scoped=3db1509e&lang.css": [
-    "/nexus-orchestrator/beta/assets/ApiReferenceView-mJhyFeFY.js",
+    "/nexus-orchestrator/beta/assets/ApiReferenceView-CvSKRFzE.js",
     "/nexus-orchestrator/beta/assets/ApiReferenceView-EeSmEw3z.css"
   ],
   "src/views/ArchitectureView.vue": [
-    "/nexus-orchestrator/beta/assets/ArchitectureView-CwMKcJJf.js"
+    "/nexus-orchestrator/beta/assets/ArchitectureView-BC7cmWO3.js"
   ],
   "src/views/ArchitectureView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/ArchitectureView-CwMKcJJf.js"
+    "/nexus-orchestrator/beta/assets/ArchitectureView-BC7cmWO3.js"
   ],
   "src/views/DownloadsView.vue": [
-    "/nexus-orchestrator/beta/assets/DownloadsView-7Q68dPR_.js"
+    "/nexus-orchestrator/beta/assets/DownloadsView-CKn6WYF5.js"
   ],
   "src/views/DownloadsView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/DownloadsView-7Q68dPR_.js"
+    "/nexus-orchestrator/beta/assets/DownloadsView-CKn6WYF5.js"
   ],
   "src/views/GettingStartedView.vue": [
-    "/nexus-orchestrator/beta/assets/GettingStartedView-BzZUcRUv.js"
+    "/nexus-orchestrator/beta/assets/GettingStartedView-CJfJl0lm.js"
   ],
   "src/views/GettingStartedView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/GettingStartedView-BzZUcRUv.js"
+    "/nexus-orchestrator/beta/assets/GettingStartedView-CJfJl0lm.js"
   ],
   "src/views/GuideView.vue": [
-    "/nexus-orchestrator/beta/assets/GuideView-CRLnqPP2.js",
+    "/nexus-orchestrator/beta/assets/GuideView-CEFuTp3s.js",
     "/nexus-orchestrator/beta/assets/GuideView-mAvDHKUW.css"
   ],
   "src/views/GuideView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/GuideView-CRLnqPP2.js",
+    "/nexus-orchestrator/beta/assets/GuideView-CEFuTp3s.js",
     "/nexus-orchestrator/beta/assets/GuideView-mAvDHKUW.css"
   ],
   "src/views/GuidesView.vue": [
-    "/nexus-orchestrator/beta/assets/GuidesView-CaAwZDbm.js"
+    "/nexus-orchestrator/beta/assets/GuidesView-BwSMOlYa.js"
   ],
   "src/views/GuidesView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/GuidesView-CaAwZDbm.js"
+    "/nexus-orchestrator/beta/assets/GuidesView-BwSMOlYa.js"
   ],
   "src/views/HomeView.vue": [],
   "src/views/HomeView.vue?vue&type=script&setup=true&lang.ts": [],
   "src/views/McpIntegrationView.vue": [
-    "/nexus-orchestrator/beta/assets/McpIntegrationView-DgvYAkSM.js"
+    "/nexus-orchestrator/beta/assets/McpIntegrationView-kAjVTibC.js"
   ],
   "src/views/McpIntegrationView.vue?vue&type=script&setup=true&lang.ts": [
-    "/nexus-orchestrator/beta/assets/McpIntegrationView-DgvYAkSM.js"
+    "/nexus-orchestrator/beta/assets/McpIntegrationView-kAjVTibC.js"
   ],
   "standalone-clis.md?guide": [],
   "streaming.md?guide": [],
