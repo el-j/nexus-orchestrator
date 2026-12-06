@@ -183,29 +183,32 @@
     "TASK-676": {
       "id": "TASK-676",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Go coverage to 100 percent: core services",
       "role": "tester",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": ["TASK-674"]
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-677": {
       "id": "TASK-677",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Go coverage to 100 percent: inbound adapters",
       "role": "tester",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": ["TASK-674"]
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-678": {
       "id": "TASK-678",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Go coverage to 100 percent: outbound adapters, bootstrap and cmd",
       "role": "tester",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": ["TASK-674"]
+      "dependencies": ["TASK-674"],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-679": {
       "id": "TASK-679",
@@ -219,11 +222,12 @@
     "TASK-680": {
       "id": "TASK-680",
       "planId": "PLAN-085",
-      "status": "todo",
+      "status": "done",
       "title": "Quality audit report and correctness findings",
       "role": "architecture",
       "createdAt": "2026-12-06T00:00:00Z",
-      "dependencies": []
+      "dependencies": [],
+      "completedAt": "2026-12-06T00:00:00Z"
     },
     "TASK-681": {
       "id": "TASK-681",

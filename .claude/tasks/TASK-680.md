@@ -3,7 +3,7 @@ id: TASK-680
 title: 'Quality audit report and correctness findings'
 role: architecture
 planId: PLAN-085
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-06T00:00:00Z
 ---

@@ -3,7 +3,7 @@ id: TASK-678
 title: 'Go coverage to 100 percent: outbound adapters, bootstrap and cmd'
 role: tester
 planId: PLAN-085
-status: todo
+status: done
 dependencies: [TASK-674]
 createdAt: 2026-12-06T00:00:00Z
 ---

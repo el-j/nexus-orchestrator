@@ -3,7 +3,7 @@ id: TASK-677
 title: 'Go coverage to 100 percent: inbound adapters'
 role: tester
 planId: PLAN-085
-status: todo
+status: done
 dependencies: [TASK-674]
 createdAt: 2026-12-06T00:00:00Z
 ---
