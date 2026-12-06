@@ -12,98 +12,135 @@ import (
 	"nexus-orchestrator/internal/core/domain"
 )
 
+// workspaceDenial is the error response a workspace check wants to send.
+type workspaceDenial struct {
+	message string
+	status  int
+}
+
+var (
+	errPathNotAllowed = &workspaceDenial{"workspace path not allowed", http.StatusForbidden}
+	errFileNotAllowed = &workspaceDenial{"workspace file not allowed", http.StatusForbidden}
+)
+
 // workspaceMiddleware rejects project and file paths outside configured roots.
 func (s *Server) workspaceMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.workspaces == nil {
-			next.ServeHTTP(w, r)
+		if denial := s.checkWorkspaceRequest(r); denial != nil {
+			writeJSONError(w, denial.message, denial.status)
 			return
-		}
-		if strings.HasPrefix(r.URL.Path, "/v1/") {
-			if project := strings.TrimSpace(r.Header.Get("X-Nexus-Project")); project != "" {
-				resolved, err := s.workspaces.Resolve("", project)
-				if err != nil {
-					writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
-					return
-				}
-				if err := s.workspaces.ValidateChild(resolved, ".nexus/policy.json"); err != nil {
-					writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
-					return
-				}
-			}
-			next.ServeHTTP(w, r)
-			return
-		}
-		if !strings.HasPrefix(r.URL.Path, "/api/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-		for _, key := range []string{"projectPath", "project_path", "project"} {
-			for _, project := range r.URL.Query()[key] {
-				if project != "" && project != "*" {
-					if _, err := s.workspaces.Resolve("", project); err != nil {
-						writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
-						return
-					}
-				}
-			}
-		}
-		if r.Body != nil && r.Method != http.MethodGet && r.URL.Path != "/api/tasks" && r.URL.Path != "/api/tasks/draft" {
-			body, err := io.ReadAll(r.Body)
-			if err != nil {
-				writeJSONError(w, "request body too large", http.StatusRequestEntityTooLarge)
-				return
-			}
-			r.Body = io.NopCloser(bytes.NewReader(body))
-			var fields map[string]json.RawMessage
-			if json.Unmarshal(body, &fields) == nil {
-				var project string
-				for _, key := range []string{"projectPath", "project_path"} {
-					if raw := fields[key]; len(raw) > 0 {
-						var value string
-						if json.Unmarshal(raw, &value) != nil {
-							writeJSONError(w, "invalid project path", http.StatusBadRequest)
-							return
-						}
-						if value != "" && value != "*" {
-							var err error
-							project, err = s.workspaces.Resolve("", value)
-							if err != nil {
-								writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
-								return
-							}
-						}
-					}
-				}
-				for _, key := range []string{"filePath", "claudeMDPath", "targetFile"} {
-					var file string
-					if raw := fields[key]; len(raw) == 0 || json.Unmarshal(raw, &file) != nil || file == "" {
-						continue
-					}
-					if project == "" {
-						// Updates have no projectPath; the service validates the stored task.
-						if key == "targetFile" && strings.HasPrefix(r.URL.Path, "/api/tasks/") {
-							continue
-						}
-						writeJSONError(w, "workspace project path required", http.StatusForbidden)
-						return
-					}
-					if filepath.IsAbs(file) && key != "targetFile" {
-						file, err = filepath.Rel(project, file)
-						if err != nil {
-							writeJSONError(w, "workspace file not allowed", http.StatusForbidden)
-							return
-						}
-					}
-					if err := s.workspaces.ValidateChild(project, file); err != nil {
-						writeJSONError(w, "workspace file not allowed", http.StatusForbidden)
-						return
-					}
-				}
-			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// checkWorkspaceRequest applies the path-specific workspace check; nil means allowed.
+func (s *Server) checkWorkspaceRequest(r *http.Request) *workspaceDenial {
+	switch {
+	case s.workspaces == nil:
+		return nil
+	case strings.HasPrefix(r.URL.Path, "/v1/"):
+		return s.checkGatewayProject(r)
+	case !strings.HasPrefix(r.URL.Path, "/api/"):
+		return nil
+	}
+	if denial := s.checkQueryProjects(r); denial != nil {
+		return denial
+	}
+	if r.Body != nil && r.Method != http.MethodGet && r.URL.Path != "/api/tasks" && r.URL.Path != "/api/tasks/draft" {
+		return s.checkBodyPaths(r)
+	}
+	return nil
+}
+
+// checkGatewayProject validates the X-Nexus-Project header of gateway calls.
+func (s *Server) checkGatewayProject(r *http.Request) *workspaceDenial {
+	project := strings.TrimSpace(r.Header.Get("X-Nexus-Project"))
+	if project == "" {
+		return nil
+	}
+	resolved, err := s.workspaces.Resolve("", project)
+	if err != nil || s.workspaces.ValidateChild(resolved, ".nexus/policy.json") != nil {
+		return errPathNotAllowed
+	}
+	return nil
+}
+
+// checkQueryProjects validates project selectors in the query string.
+func (s *Server) checkQueryProjects(r *http.Request) *workspaceDenial {
+	for _, key := range []string{"projectPath", "project_path", "project"} {
+		for _, project := range r.URL.Query()[key] {
+			if project == "" || project == "*" {
+				continue
+			}
+			if _, err := s.workspaces.Resolve("", project); err != nil {
+				return errPathNotAllowed
+			}
+		}
+	}
+	return nil
+}
+
+// checkBodyPaths validates the project and file fields of a JSON body and restores the body.
+func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return &workspaceDenial{"request body too large", http.StatusRequestEntityTooLarge}
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil {
+		return nil
+	}
+	var project string
+	for _, key := range []string{"projectPath", "project_path"} {
+		raw := fields[key]
+		if len(raw) == 0 {
+			continue
+		}
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			return &workspaceDenial{"invalid project path", http.StatusBadRequest}
+		}
+		if value == "" || value == "*" {
+			continue
+		}
+		if project, err = s.workspaces.Resolve("", value); err != nil {
+			return errPathNotAllowed
+		}
+	}
+	for _, key := range []string{"filePath", "claudeMDPath", "targetFile"} {
+		var file string
+		if raw := fields[key]; len(raw) == 0 || json.Unmarshal(raw, &file) != nil || file == "" {
+			continue
+		}
+		if denial := s.checkBodyFile(r, project, key, file); denial != nil {
+			return denial
+		}
+	}
+	return nil
+}
+
+// checkBodyFile validates one file field against the resolved project.
+func (s *Server) checkBodyFile(r *http.Request, project, key, file string) *workspaceDenial {
+	if project == "" {
+		// Updates have no projectPath; the service validates the stored task.
+		if key == "targetFile" && strings.HasPrefix(r.URL.Path, "/api/tasks/") {
+			return nil
+		}
+		return &workspaceDenial{"workspace project path required", http.StatusForbidden}
+	}
+	if filepath.IsAbs(file) && key != "targetFile" {
+		rel, err := filepath.Rel(project, file)
+		if err != nil {
+			return errFileNotAllowed
+		}
+		file = rel
+	}
+	if s.workspaces.ValidateChild(project, file) != nil {
+		return errFileNotAllowed
+	}
+	return nil
 }
 
 // handleListWorkspaces returns the configured workspace roots.

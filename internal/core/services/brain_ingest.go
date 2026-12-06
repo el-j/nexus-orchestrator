@@ -26,7 +26,7 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 		if err != nil {
 			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
 		}
-		defer policyRoot.Close()
+		defer func() { _ = policyRoot.Close() }()
 	}
 	var paths []string
 	if claudeMDPath != "" {
@@ -219,7 +219,7 @@ func (b *BrainServiceImpl) readWorkspaceIngestFile(projectPath, real string) ([]
 	if err != nil {
 		return nil, fmt.Errorf("brain_service: open workspace project: %w", err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	f, err := root.Open(rel)
 	if err != nil {
 		return nil, fmt.Errorf("brain_service: open workspace file: %w", err)

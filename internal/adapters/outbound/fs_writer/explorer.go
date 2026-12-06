@@ -38,7 +38,7 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer project.Close()
+		defer func() { _ = project.Close() }()
 		if strings.TrimSpace(relDir) == "" {
 			relDir = "."
 		}
@@ -107,47 +107,7 @@ func (w *Writer) ListDir(projectPath, relDir string) ([]string, error) {
 // (case-insensitive substring), returning at most maxSearchMatches formatted hits.
 func (w *Writer) SearchFiles(projectPath, query string) ([]string, error) {
 	if len(w.roots) > 0 {
-		project, _, err := w.openConfinedProject(projectPath)
-		if err != nil {
-			return nil, err
-		}
-		defer project.Close()
-		needle := strings.ToLower(strings.TrimSpace(query))
-		if needle == "" {
-			return nil, fmt.Errorf("fs_writer: search query is required")
-		}
-		var matches []string
-		_ = fs.WalkDir(project.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil
-			}
-			if d.IsDir() {
-				if path != "." && skippedDirs[d.Name()] {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			if strings.Contains(strings.ToLower(path), needle) {
-				matches = append(matches, path)
-				if len(matches) >= maxSearchMatches {
-					return fs.SkipAll
-				}
-			}
-			info, err := d.Info()
-			if err != nil || info.Size() > maxSearchFileSize || !info.Mode().IsRegular() {
-				return nil
-			}
-			f, err := project.Open(path)
-			if err == nil {
-				matches = scanOpenFile(f, path, needle, matches)
-				_ = f.Close()
-			}
-			if len(matches) >= maxSearchMatches {
-				return fs.SkipAll
-			}
-			return nil
-		})
-		return matches, nil
+		return w.searchConfined(projectPath, query)
 	}
 	if err := w.validateProject(projectPath); err != nil {
 		return nil, err
@@ -186,6 +146,51 @@ func (w *Writer) SearchFiles(projectPath, query string) ([]string, error) {
 		matches = scanFileForNeedle(path, relSlash, needle, matches)
 		if len(matches) >= maxSearchMatches {
 			return filepath.SkipAll
+		}
+		return nil
+	})
+	return matches, nil
+}
+
+// searchConfined searches a project opened through the workspace roots.
+func (w *Writer) searchConfined(projectPath, query string) ([]string, error) {
+	project, _, err := w.openConfinedProject(projectPath)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = project.Close() }()
+	needle := strings.ToLower(strings.TrimSpace(query))
+	if needle == "" {
+		return nil, fmt.Errorf("fs_writer: search query is required")
+	}
+	var matches []string
+	_ = fs.WalkDir(project.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if path != "." && skippedDirs[d.Name()] {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if strings.Contains(strings.ToLower(path), needle) {
+			matches = append(matches, path)
+			if len(matches) >= maxSearchMatches {
+				return fs.SkipAll
+			}
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() > maxSearchFileSize || !info.Mode().IsRegular() {
+			return nil
+		}
+		f, err := project.Open(path)
+		if err == nil {
+			matches = scanOpenFile(f, path, needle, matches)
+			_ = f.Close()
+		}
+		if len(matches) >= maxSearchMatches {
+			return fs.SkipAll
 		}
 		return nil
 	})

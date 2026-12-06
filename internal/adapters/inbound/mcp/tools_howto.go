@@ -2,11 +2,8 @@ package mcp
 
 // ----- Howto Handlers -----
 
-// toolHowto returns the complete integration guide as a text block.
-// This is the in-protocol equivalent of GET /api/howto — useful when an AI
-// agent has only MCP access and no direct HTTP connectivity.
-func (s *Server) toolHowto() (callToolResult, error) {
-	guide := `nexusOrchestrator — Integration Guide
+// howtoGuide is the complete integration guide served by toolHowto.
+const howtoGuide = `nexusOrchestrator — Integration Guide
 ======================================
 
 WHAT IS THIS?
@@ -108,7 +105,12 @@ POST /api/tasks               submit a task
 GET  /api/tasks               list tasks
 .. and more — see /api/howto for the full endpoint list
 `
-	return textResult(guide), nil
+
+// toolHowto returns the complete integration guide as a text block.
+// This is the in-protocol equivalent of GET /api/howto — useful when an AI
+// agent has only MCP access and no direct HTTP connectivity.
+func (s *Server) toolHowto() (callToolResult, error) {
+	return textResult(howtoGuide), nil
 }
 
 // toolHowtoBrief returns an ultra-compact integration guide for small-context models.

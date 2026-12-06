@@ -214,7 +214,7 @@ func (m *Manager) Probe(id, path, nonce string) error {
 	if err != nil {
 		return fmt.Errorf("fs_workspace: open workspace: %w", err)
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 	f, err := dir.Open(path)
 	if err != nil {
 		return fmt.Errorf("fs_workspace: read client nonce: %w", err)

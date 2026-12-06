@@ -14,7 +14,7 @@ import (
 type concurrentCompletionRepo struct{ *faultyRepo }
 
 func (r *concurrentCompletionRepo) UpdateStatusIfDifferent(ctx context.Context, id string, status domain.TaskStatus) (bool, error) {
-	if err := r.faultyRepo.UpdateStatus(ctx, id, status); err != nil {
+	if err := r.UpdateStatus(ctx, id, status); err != nil {
 		return false, err
 	}
 	return false, nil

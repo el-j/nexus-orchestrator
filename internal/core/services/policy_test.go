@@ -173,7 +173,7 @@ func TestRootedPlanScanMatchesLegacyAndIgnoresExternalSymlinks(t *testing.T) {
 	if got, want := scanPlanFiles(project, nil, root), ScanPlanFiles(project, nil); !reflect.DeepEqual(got, want) {
 		t.Fatalf("rooted scan = %+v, legacy scan = %+v", got, want)
 	}
-	if err := os.Symlink(filepath.Join(outside, "TASK-2.md"), filepath.Join(project, ".claude/tasks/TASK-2.md")); err != nil {
+	if err := os.Symlink(filepath.Join(outside, "TASK-2.md"), filepath.Join(project, ".claude", "tasks", "TASK-2.md")); err != nil {
 		t.Fatal(err)
 	}
 	got := scanPlanFiles(project, nil, root)

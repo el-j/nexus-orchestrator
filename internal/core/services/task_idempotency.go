@@ -173,7 +173,7 @@ func (o *OrchestratorService) PromoteTaskWithIdempotency(id, key string) (ports.
 		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	var warning string
-	if _, provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
+	if provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
 		warning = fmt.Sprintf("no active provider available (%s); task will execute when a provider comes online", provErr.Error())
 	}
 	result := ports.PromoteResult{Promoted: true, Warning: warning}

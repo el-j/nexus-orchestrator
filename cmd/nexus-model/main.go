@@ -95,11 +95,11 @@ type handlerSlot struct {
 
 // run serves loading responses until the model is ready and shuts down on cancellation.
 func run(ctx context.Context, cfg config, create handlerFactory) (result error) {
-	listener, err := net.Listen("tcp", cfg.addr)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.addr)
 	if err != nil {
 		return fmt.Errorf("nexus-model: listen: %w", err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	if addr, ok := listener.Addr().(*net.TCPAddr); !ok || !addr.IP.IsLoopback() {
 		return fmt.Errorf("nexus-model: listen address is not loopback: %s", listener.Addr())
 	}
@@ -172,16 +172,28 @@ func run(ctx context.Context, cfg config, create handlerFactory) (result error) 
 	return nil
 }
 
-// main configures and runs the standalone model service.
-func main() {
-	cfg, err := parseConfig(os.Args[1:])
+// execute parses args, serves until interrupted and returns the process exit code.
+func execute(ctx context.Context, args []string, stderr io.Writer, create handlerFactory) int {
+	cfg, err := parseConfig(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fmt.Fprintln(stderr, err)
+		return 2
 	}
+	if err := run(ctx, cfg, create); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// runMain wires process signals to execute so deferred cleanup runs before os.Exit.
+func runMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, cfg, server.NewHandler); err != nil {
-		log.Fatal(err)
-	}
+	return execute(ctx, os.Args[1:], os.Stderr, server.NewHandler)
+}
+
+// main runs the standalone model service.
+func main() {
+	os.Exit(runMain())
 }

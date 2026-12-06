@@ -42,7 +42,7 @@ func loadWorkspacePolicy(workspaces ports.WorkspacePolicy, projectPath string) (
 	if err != nil {
 		return domain.ProjectPolicy{}, false, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	return loadProjectPolicyRoot(root)
 }
 
@@ -62,7 +62,7 @@ func (o *OrchestratorService) SetProjectPolicy(_ context.Context, projectPath st
 		if err != nil {
 			return err
 		}
-		defer root.Close()
+		defer func() { _ = root.Close() }()
 		return writePolicyFileRoot(root, append(data, '\n'))
 	}
 	return writePolicyFile(filepath.Join(projectPath, filepath.FromSlash(PolicyFile)), append(data, '\n'))

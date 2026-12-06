@@ -206,7 +206,7 @@ func (w *Writer) WriteCodeToFile(projectPath, targetFile, code string) error {
 		if err != nil {
 			return err
 		}
-		defer project.Close()
+		defer func() { _ = project.Close() }()
 		rel, err := confinedRelative(real, targetFile)
 		if err != nil {
 			return err
@@ -244,7 +244,7 @@ func (w *Writer) ReadContextFiles(projectPath string, files []string) (string, e
 		if err != nil {
 			return "", err
 		}
-		defer project.Close()
+		defer func() { _ = project.Close() }()
 		var sb strings.Builder
 		for _, f := range files {
 			rel, err := confinedRelative(real, f)

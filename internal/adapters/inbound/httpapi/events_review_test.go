@@ -143,7 +143,7 @@ func TestReplayLiveBoundaryOrdersAndDeduplicates(t *testing.T) {
 			responses <- response{err: err}
 			return
 		}
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // the receiving test closes the body
 		responses <- response{resp: resp, err: err}
 	}()
 	select {
@@ -159,8 +159,9 @@ func TestReplayLiveBoundaryOrdersAndDeduplicates(t *testing.T) {
 	if result.err != nil {
 		t.Fatal(result.err)
 	}
-	defer result.resp.Body.Close()
-	got := readUntil(t, bufio.NewReader(result.resp.Body), `"id":3`)
+	body := result.resp.Body
+	defer body.Close()
+	got := readUntil(t, bufio.NewReader(body), `"id":3`)
 	if strings.Count(got, "id: 1\n") != 1 || strings.Count(got, "id: 2\n") != 1 ||
 		strings.Count(got, "id: 3\n") != 1 ||
 		strings.Index(got, "id: 1\n") > strings.Index(got, "id: 2\n") ||

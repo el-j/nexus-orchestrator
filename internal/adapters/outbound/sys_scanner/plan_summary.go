@@ -23,7 +23,7 @@ func containsCrewAIWith(fsys fs.FS, path string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	scanner := bufio.NewScanner(f)
 	lineNum := 0
@@ -87,7 +87,7 @@ func readSummaryWith(fsys fs.FS, path string) string {
 	if err != nil {
 		return ""
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	buf := make([]byte, 300)
 	n, _ := f.Read(buf)

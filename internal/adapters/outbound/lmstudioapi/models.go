@@ -83,7 +83,7 @@ func ListModels(ctx context.Context, client *http.Client, base string) ([]Model,
 	if legacyErr == nil {
 		legacyErr = fmt.Errorf("lmstudioapi: v0 response has no data array")
 	}
-	return nil, fmt.Errorf("lmstudioapi: native model lists unavailable (v1: %v, v0: %v)", modernErr, legacyErr)
+	return nil, fmt.Errorf("lmstudioapi: native model lists unavailable (v1: %w, v0: %w)", modernErr, legacyErr)
 }
 
 // getJSON reads one bounded native metadata response.

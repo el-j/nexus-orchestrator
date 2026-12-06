@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -205,5 +206,33 @@ func TestRunReportsLoadingAndStopsDuringLoad(t *testing.T) {
 	case <-closed:
 	case <-time.After(2 * time.Second):
 		t.Fatal("model loaded after shutdown was not closed")
+	}
+}
+
+func TestExecuteExitCodes(t *testing.T) {
+	var stderr strings.Builder
+	create := func(...string) (http.Handler, io.Closer, error) { return nil, nil, errors.New("load failed") }
+	if code := execute(context.Background(), []string{"--bogus"}, &stderr, create); code != 2 {
+		t.Fatalf("bad flags exit code = %d, want 2", code)
+	}
+	if code := execute(context.Background(), []string{"--model", "m.gguf", "--addr", "127.0.0.1:0"}, &stderr, create); code != 1 {
+		t.Fatalf("load failure exit code = %d, want 1 (stderr %q)", code, stderr.String())
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ok := func(...string) (http.Handler, io.Closer, error) {
+		return http.NotFoundHandler(), io.NopCloser(strings.NewReader("")), nil
+	}
+	if code := execute(ctx, []string{"--model", "m.gguf", "--addr", "127.0.0.1:0"}, &stderr, ok); code != 0 {
+		t.Fatalf("cancelled run exit code = %d, want 0 (stderr %q)", code, stderr.String())
+	}
+}
+
+func TestRunMainRejectsMissingModel(t *testing.T) {
+	old := os.Args
+	defer func() { os.Args = old }()
+	os.Args = []string{"nexus-model"}
+	if code := runMain(); code != 2 {
+		t.Fatalf("runMain exit code = %d, want 2", code)
 	}
 }
