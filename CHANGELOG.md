@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Retry safety for agent calls**: cancelling a task that is already `CANCELLED` answers `204`; the session that holds a claim can repeat `POST /api/tasks/{id}/claim` and gets the claim back; the owner can repeat `PUT /api/tasks/{id}/status` with the same outcome and gets the task back. None of these announces a second event. Before, each repeat was a `409` although the first call had succeeded.
+- Cancelling a task the worker moves at that moment (for example `PROCESSING` to `NO_PROVIDER`) no longer answers `409`: the cancel is tried again. This made the consumer contract test flaky.
 - `POST /api/tasks/{id}/promote` answers `409 Conflict` (was `400`) for a task that is not a draft, backlog, failed or cancelled task, as cancel already did for its states.
 - Decision D1 recorded in `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus is the complete system for agentic work; Virtual Agency is the control instance for the agency, and each works without the other.
 - The REST request bodies are named types (`taskRequest`, `claimRequest`, ...) and the bearer-token rule is one function (`requiresToken`); behaviour is unchanged.
