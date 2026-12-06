@@ -48,7 +48,7 @@ func TestStartMCPServer_ServesGuardsAndShutsDown(t *testing.T) {
 	}
 
 	// DNS rebinding: a hostile hostname resolving to 127.0.0.1 must be refused.
-	req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/health", nil)
+	req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/health", http.NoBody)
 	req.Host = "attacker.example"
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -126,7 +126,7 @@ func TestRPCEnvelopeValidation(t *testing.T) {
 	srv := httptest.NewServer(mcp.NewMcpServer(newFailOrch(), newFailBrain()))
 	defer srv.Close()
 
-	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/mcp", nil)
+	req, _ := http.NewRequest(http.MethodPut, srv.URL+"/mcp", http.NoBody)
 	resp, _ := http.DefaultClient.Do(req)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusMethodNotAllowed {
@@ -157,7 +157,7 @@ func TestRPCEnvelopeValidation(t *testing.T) {
 func sseClient(t *testing.T, srvURL string) (endpoint string, r *bufio.Reader, closeFn func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvURL+"/sse", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvURL+"/sse", http.NoBody)
 	resp, err := http.DefaultClient.Do(req) //nolint:bodyclose // closed by the returned closeFn
 	if err != nil {
 		cancel()

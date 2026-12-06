@@ -66,7 +66,7 @@ func TestCancelTaskHTTP(t *testing.T) {
 	resp2.Body.Close()
 
 	// Cancel task2 via DELETE.
-	req, err := http.NewRequest(http.MethodDelete, srv.URL+"/api/tasks/"+created.TaskID, nil)
+	req, err := http.NewRequest(http.MethodDelete, srv.URL+"/api/tasks/"+created.TaskID, http.NoBody)
 	if err != nil {
 		t.Fatalf("build DELETE request: %v", err)
 	}
@@ -220,7 +220,7 @@ func TestHTTPErrorScenarios(t *testing.T) {
 			if bodyReader != nil {
 				req, err = http.NewRequest(tc.method, srv.URL+tc.path, bodyReader)
 			} else {
-				req, err = http.NewRequest(tc.method, srv.URL+tc.path, nil)
+				req, err = http.NewRequest(tc.method, srv.URL+tc.path, http.NoBody)
 			}
 			if err != nil {
 				t.Fatalf("build request: %v", err)

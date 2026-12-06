@@ -77,7 +77,7 @@ func TestRunnerCLI_Verify(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	// 1. Success verify
-	_ = os.WriteFile(filepath.Join(tmpDir, "app.go"), []byte("package app\n"), 0644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "app.go"), []byte("package app\n"), 0o644)
 	cmd := NewRunnerStandaloneCmd(nil, tmpDir)
 	buf := &bytes.Buffer{}
 	cmd.SetOut(buf)
@@ -92,7 +92,7 @@ func TestRunnerCLI_Verify(t *testing.T) {
 
 	// 2. Failure verify with violations and failing cmd
 	badFile := filepath.Join(tmpDir, "oversized.go")
-	_ = os.WriteFile(badFile, []byte("1\n2\n3\n4\n"), 0644)
+	_ = os.WriteFile(badFile, []byte("1\n2\n3\n4\n"), 0o644)
 	cmd = NewRunnerStandaloneCmd(nil, tmpDir)
 	buf.Reset()
 	cmd.SetOut(buf)
@@ -183,8 +183,8 @@ func TestRunnerCLI_Execute(t *testing.T) {
 
 func TestRunnerCLI_Inspect(t *testing.T) {
 	tmpDir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(tmpDir, "main.go"), []byte("package main\n"), 0644)
-	_ = os.WriteFile(filepath.Join(tmpDir, "main_test.go"), []byte("package main\n"), 0644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "main.go"), []byte("package main\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "main_test.go"), []byte("package main\n"), 0o644)
 
 	// Initialize git repo in tmpDir so GitStatus is deterministically populated
 	initCmd := exec.Command("git", "init")
@@ -218,9 +218,9 @@ func TestRunnerCLI_Inspect(t *testing.T) {
 	}
 
 	// 3. Inspect failure with violation
-	_ = os.WriteFile(filepath.Join(tmpDir, "oversized.go"), []byte("1\n2\n3\n4\n"), 0644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "oversized.go"), []byte("1\n2\n3\n4\n"), 0o644)
 	polFile := filepath.Join(tmpDir, "policy.json")
-	_ = os.WriteFile(polFile, []byte(`{"max_source_lines": 2}`), 0644)
+	_ = os.WriteFile(polFile, []byte(`{"max_source_lines": 2}`), 0o644)
 
 	cmd = NewRunnerStandaloneCmd(nil, tmpDir)
 	buf.Reset()

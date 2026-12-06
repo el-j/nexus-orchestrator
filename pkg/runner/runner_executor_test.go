@@ -44,7 +44,7 @@ func TestExecutor_Helpers(t *testing.T) {
 	tmpDir := t.TempDir()
 	taskPath := filepath.Join(tmpDir, "task.md")
 	content := "title: Build\ntarget: internal/foo/bar.go\nverification: go test ./...\nInstruction body"
-	if err := os.WriteFile(taskPath, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(taskPath, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	inst, tgt, vcmd, err := readTaskFile(taskPath)
@@ -64,7 +64,7 @@ func TestExecuteWithHealing(t *testing.T) {
 
 	// 1. Task file execution without generator, valid verification
 	taskPath := filepath.Join(tmpDir, "task.md")
-	_ = os.WriteFile(taskPath, []byte("target: out.txt\nverify: echo ok\nBody"), 0644)
+	_ = os.WriteFile(taskPath, []byte("target: out.txt\nverify: echo ok\nBody"), 0o644)
 	res, err := ExecuteWithHealing(ctx, nil, ExecuteConfig{
 		TaskFilePath: taskPath,
 		ProjectPath:  tmpDir,
@@ -226,8 +226,8 @@ func TestInspect(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a source file and a test file
-	_ = os.WriteFile(filepath.Join(tmpDir, "core.go"), []byte("package core\n"), 0644)
-	_ = os.WriteFile(filepath.Join(tmpDir, "core_test.go"), []byte("package core\n"), 0644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "core.go"), []byte("package core\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "core_test.go"), []byte("package core\n"), 0o644)
 
 	pol := DefaultPolicy()
 	report, err := Inspect(ctx, tmpDir, pol)
@@ -241,7 +241,7 @@ func TestInspect(t *testing.T) {
 	// Violation in inspect
 	polViol := DefaultPolicy()
 	polViol.MaxSourceLines = 1
-	_ = os.WriteFile(filepath.Join(tmpDir, "core.go"), []byte("line1\nline2\nline3\n"), 0644)
+	_ = os.WriteFile(filepath.Join(tmpDir, "core.go"), []byte("line1\nline2\nline3\n"), 0o644)
 	repViol, err := Inspect(ctx, tmpDir, polViol)
 	if err != nil || repViol.Passed || len(repViol.Violations) == 0 {
 		t.Fatalf("expected inspect to report violation, got: %+v", repViol)

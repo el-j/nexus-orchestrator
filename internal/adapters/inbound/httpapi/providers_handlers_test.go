@@ -29,7 +29,7 @@ func TestHandleGetProviders_OK(t *testing.T) {
 		{Name: "lmstudio", Active: false},
 	}
 	mock := &mockOrchestrator{getProvidersResult: providers}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -51,7 +51,7 @@ func TestHandleGetProviders_OK(t *testing.T) {
 
 func TestHandleGetProviders_Empty(t *testing.T) {
 	mock := &mockOrchestrator{getProvidersResult: nil}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -118,7 +118,7 @@ func TestHandleRegisterProvider_MissingFields(t *testing.T) {
 
 func TestHandleRemoveProvider_OK(t *testing.T) {
 	mock := &mockOrchestrator{}
-	req := httptest.NewRequest(http.MethodDelete, "/api/providers/ollama", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/providers/ollama", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -130,7 +130,7 @@ func TestHandleRemoveProvider_OK(t *testing.T) {
 
 func TestHandleRemoveProvider_NotFound(t *testing.T) {
 	mock := &mockOrchestrator{removeProviderErr: domain.ErrNotFound}
-	req := httptest.NewRequest(http.MethodDelete, "/api/providers/ghost", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/providers/ghost", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -147,7 +147,7 @@ func TestHandleRemoveProvider_NotFound(t *testing.T) {
 func TestHandleGetProviderModels_OK(t *testing.T) {
 	models := []string{"llama3", "mistral"}
 	mock := &mockOrchestrator{getProviderModelsResult: models}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers/ollama/models", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers/ollama/models", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -166,7 +166,7 @@ func TestHandleGetProviderModels_OK(t *testing.T) {
 
 func TestHandleGetProviderModels_NotFound(t *testing.T) {
 	mock := &mockOrchestrator{getProviderModelsErr: domain.ErrNotFound}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers/ghost/models", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers/ghost/models", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -229,7 +229,7 @@ func TestHandleAddProviderConfig_MissingFields(t *testing.T) {
 
 func TestHandleListProviderConfigs_OK(t *testing.T) {
 	mock := &mockOrchestrator{}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers/config", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers/config", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -292,7 +292,7 @@ func TestHandleUpdateProviderConfig_InvalidJSON(t *testing.T) {
 
 func TestHandleRemoveProviderConfig_OK(t *testing.T) {
 	mock := &mockOrchestrator{}
-	req := httptest.NewRequest(http.MethodDelete, "/api/providers/config/cfg-001", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/providers/config/cfg-001", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -304,7 +304,7 @@ func TestHandleRemoveProviderConfig_OK(t *testing.T) {
 
 func TestHandleRemoveProviderConfig_NotFound(t *testing.T) {
 	mock := &mockOrchestrator{removeProviderConfigErr: domain.ErrNotFound}
-	req := httptest.NewRequest(http.MethodDelete, "/api/providers/config/ghost-cfg", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/providers/config/ghost-cfg", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -323,7 +323,7 @@ func TestHandleGetDiscoveredProviders_OK(t *testing.T) {
 		{ID: "d1", Name: "Ollama", Kind: domain.ProviderKindOllama},
 	}
 	mock := &mockOrchestrator{discoveredProvidersResult: discovered}
-	req := httptest.NewRequest(http.MethodGet, "/api/providers/discovered", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/providers/discovered", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -346,7 +346,7 @@ func TestHandleGetDiscoveredProviders_OK(t *testing.T) {
 
 func TestHandleTriggerScan_OK(t *testing.T) {
 	mock := &mockOrchestrator{}
-	req := httptest.NewRequest(http.MethodPost, "/api/providers/discovered/scan", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/providers/discovered/scan", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -362,7 +362,7 @@ func TestHandleTriggerScan_OK(t *testing.T) {
 
 func TestHandlePromoteProvider_OK(t *testing.T) {
 	mock := &mockOrchestrator{}
-	req := httptest.NewRequest(http.MethodPost, "/api/providers/promote/d1", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/providers/promote/d1", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)
@@ -374,7 +374,7 @@ func TestHandlePromoteProvider_OK(t *testing.T) {
 
 func TestHandlePromoteProvider_NotFound(t *testing.T) {
 	mock := &mockOrchestrator{promoteProviderErr: domain.ErrNotFound}
-	req := httptest.NewRequest(http.MethodPost, "/api/providers/promote/ghost", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/providers/promote/ghost", http.NoBody)
 	rec := httptest.NewRecorder()
 
 	serveWithOrch(mock, req, rec)

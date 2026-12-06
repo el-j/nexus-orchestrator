@@ -55,7 +55,7 @@ func TestSSEEventLifecycle(t *testing.T) {
 
 	// Start SSE reader goroutine
 	go func() {
-		req, err := http.NewRequestWithContext(sseCtx, http.MethodGet, srv.URL+"/api/events", nil)
+		req, err := http.NewRequestWithContext(sseCtx, http.MethodGet, srv.URL+"/api/events", http.NoBody)
 		if err != nil {
 			return
 		}

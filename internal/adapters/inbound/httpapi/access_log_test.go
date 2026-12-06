@@ -21,7 +21,7 @@ func capture(t *testing.T, method, path string, status int, took time.Duration) 
 		time.Sleep(took)
 		w.WriteHeader(status)
 	}))
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, http.NoBody))
 	return buf.String()
 }
 
@@ -58,7 +58,7 @@ func TestAccessLog_KeepsTheResponseIntact(t *testing.T) {
 	rec := httptest.NewRecorder()
 	accessLog(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("body"))
-	})).ServeHTTP(rec, httptest.NewRequest("GET", "/x", nil))
+	})).ServeHTTP(rec, httptest.NewRequest("GET", "/x", http.NoBody))
 	if rec.Code != 200 || rec.Body.String() != "body" {
 		t.Errorf("%d %q", rec.Code, rec.Body.String())
 	}

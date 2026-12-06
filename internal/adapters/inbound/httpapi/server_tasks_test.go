@@ -223,7 +223,7 @@ func TestHandlePromoteTask_Returns204(t *testing.T) {
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
-	req, err := http.NewRequest(http.MethodPost, ts.URL+"/api/tasks/some-id/promote", nil)
+	req, err := http.NewRequest(http.MethodPost, ts.URL+"/api/tasks/some-id/promote", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func TestLoopbackGuard(t *testing.T) {
 		{"127.0.0.1:63989", "null", http.StatusForbidden},
 	}
 	for _, tc := range cases {
-		req := httptest.NewRequest(http.MethodGet, "http://"+tc.host+"/v1/models", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://"+tc.host+"/v1/models", http.NoBody)
 		if tc.origin != "" {
 			req.Header.Set("Origin", tc.origin)
 		}

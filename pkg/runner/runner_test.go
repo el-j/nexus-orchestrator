@@ -59,7 +59,7 @@ func TestPolicy_DefaultsAndLoad(t *testing.T) {
 	// Invalid JSON returns error
 	tmpDir := t.TempDir()
 	badJSON := filepath.Join(tmpDir, "bad.json")
-	if err := os.WriteFile(badJSON, []byte("{bad json"), 0644); err != nil {
+	if err := os.WriteFile(badJSON, []byte("{bad json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, err = LoadPolicy(badJSON)
@@ -69,7 +69,7 @@ func TestPolicy_DefaultsAndLoad(t *testing.T) {
 
 	// Valid JSON with zeroes should restore defaults
 	zeroJSON := filepath.Join(tmpDir, "zero.json")
-	if err := os.WriteFile(zeroJSON, []byte(`{"max_source_lines":0,"max_test_lines":-1}`), 0644); err != nil {
+	if err := os.WriteFile(zeroJSON, []byte(`{"max_source_lines":0,"max_test_lines":-1}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pol, err = LoadPolicy(zeroJSON)
@@ -80,7 +80,7 @@ func TestPolicy_DefaultsAndLoad(t *testing.T) {
 	// Custom valid policy
 	customJSON := filepath.Join(tmpDir, "custom.json")
 	content := `{"max_source_lines":100,"max_test_lines":200,"enforce_test_first":true,"skip_patterns":["vendor/"],"file_extensions":[".go"]}`
-	if err := os.WriteFile(customJSON, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(customJSON, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pol, err = LoadPolicy(customJSON)
@@ -140,7 +140,7 @@ func TestCountFileLines(t *testing.T) {
 
 	// File ending with newline
 	f1 := filepath.Join(tmpDir, "f1.txt")
-	if err := os.WriteFile(f1, []byte("line 1\nline 2\nline 3\n"), 0644); err != nil {
+	if err := os.WriteFile(f1, []byte("line 1\nline 2\nline 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c1, err := countFileLines(f1)
@@ -150,7 +150,7 @@ func TestCountFileLines(t *testing.T) {
 
 	// File ending without newline
 	f2 := filepath.Join(tmpDir, "f2.txt")
-	if err := os.WriteFile(f2, []byte("line 1\nline 2"), 0644); err != nil {
+	if err := os.WriteFile(f2, []byte("line 1\nline 2"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c2, err := countFileLines(f2)
@@ -167,19 +167,19 @@ func TestCheckFileSizes(t *testing.T) {
 
 	// Create oversized source file (4 lines)
 	src := filepath.Join(tmpDir, "app.go")
-	if err := os.WriteFile(src, []byte("1\n2\n3\n4\n"), 0644); err != nil {
+	if err := os.WriteFile(src, []byte("1\n2\n3\n4\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Create oversized test file (5 lines)
 	tst := filepath.Join(tmpDir, "app_test.go")
-	if err := os.WriteFile(tst, []byte("1\n2\n3\n4\n5\n"), 0644); err != nil {
+	if err := os.WriteFile(tst, []byte("1\n2\n3\n4\n5\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// Create compliant files
 	okSrc := filepath.Join(tmpDir, "ok.go")
-	if err := os.WriteFile(okSrc, []byte("1\n2\n"), 0644); err != nil {
+	if err := os.WriteFile(okSrc, []byte("1\n2\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -226,8 +226,8 @@ func TestCheckTestFirst(t *testing.T) {
 	// 3. Source file provided, corresponding test exists on disk: compliant
 	src := filepath.Join(tmpDir, "foo.go")
 	tst := filepath.Join(tmpDir, "foo_test.go")
-	_ = os.WriteFile(src, []byte("package foo"), 0644)
-	_ = os.WriteFile(tst, []byte("package foo"), 0644)
+	_ = os.WriteFile(src, []byte("package foo"), 0o644)
+	_ = os.WriteFile(tst, []byte("package foo"), 0o644)
 
 	v, err = CheckTestFirst(ctx, tmpDir, []string{"foo.go"})
 	if err != nil || len(v) != 0 {
@@ -236,7 +236,7 @@ func TestCheckTestFirst(t *testing.T) {
 
 	// 4. Source file provided, test missing on disk: violation
 	srcMissing := filepath.Join(tmpDir, "bar.go")
-	_ = os.WriteFile(srcMissing, []byte("package bar"), 0644)
+	_ = os.WriteFile(srcMissing, []byte("package bar"), 0o644)
 	v, err = CheckTestFirst(ctx, tmpDir, []string{"bar.go"})
 	if err != nil || len(v) != 1 {
 		t.Fatalf("expected 1 violation for missing test, got: %+v", v)
@@ -283,7 +283,7 @@ func TestVerificationCommandAndVerify(t *testing.T) {
 	pol := DefaultPolicy()
 	pol.MaxSourceLines = 2
 	src := filepath.Join(tmpDir, "viol.go")
-	_ = os.WriteFile(src, []byte("1\n2\n3\n4\n"), 0644)
+	_ = os.WriteFile(src, []byte("1\n2\n3\n4\n"), 0o644)
 	pol.VerificationCmd = "echo verify-ran"
 
 	vRes, err := Verify(ctx, tmpDir, pol)

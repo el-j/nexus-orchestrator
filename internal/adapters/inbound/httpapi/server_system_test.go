@@ -39,7 +39,7 @@ func TestHTTPAPI_TokenAuth_GuardsAPI(t *testing.T) {
 		t.Fatalf("unauthenticated: want 401, got %d", resp.StatusCode)
 	}
 
-	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/tasks", nil)
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/tasks", http.NoBody)
 	req.Header.Set("Authorization", "Bearer test-token")
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {

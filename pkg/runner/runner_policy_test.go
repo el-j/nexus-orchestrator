@@ -77,7 +77,7 @@ func TestPolicy_MoreEdges(t *testing.T) {
 
 	// Empty arrays in JSON policy trigger default resets
 	emptyArrJSON := filepath.Join(tmpDir, "empty.json")
-	_ = os.WriteFile(emptyArrJSON, []byte(`{"skip_patterns":[], "file_extensions":[]}`), 0644)
+	_ = os.WriteFile(emptyArrJSON, []byte(`{"skip_patterns":[], "file_extensions":[]}`), 0o644)
 	pol, err := LoadPolicy(emptyArrJSON)
 	if err != nil || len(pol.SkipPatterns) == 0 || len(pol.FileExtensions) == 0 {
 		t.Fatalf("expected defaults for empty arrays: %+v", pol)
@@ -85,12 +85,12 @@ func TestPolicy_MoreEdges(t *testing.T) {
 
 	// scanFiles with directory skipped and file skipped
 	skipDir := filepath.Join(tmpDir, "node_modules", "sub")
-	_ = os.MkdirAll(skipDir, 0755)
-	_ = os.WriteFile(filepath.Join(skipDir, "a.go"), []byte("package a"), 0644)
+	_ = os.MkdirAll(skipDir, 0o755)
+	_ = os.WriteFile(filepath.Join(skipDir, "a.go"), []byte("package a"), 0o644)
 	skipFile := filepath.Join(tmpDir, "test.d.ts")
-	_ = os.WriteFile(skipFile, []byte("type X = string;"), 0644)
+	_ = os.WriteFile(skipFile, []byte("type X = string;"), 0o644)
 	validFile := filepath.Join(tmpDir, "valid.go")
-	_ = os.WriteFile(validFile, []byte("package valid"), 0644)
+	_ = os.WriteFile(validFile, []byte("package valid"), 0o644)
 
 	files, err := scanFiles(tmpDir, pol)
 	if err != nil || len(files) != 1 || !strings.HasSuffix(files[0], "valid.go") {
@@ -127,13 +127,13 @@ func TestPolicy_MoreEdges(t *testing.T) {
 
 	// gitStatusFiles in a real git repository
 	gitDir := filepath.Join(tmpDir, "gitrepo")
-	_ = os.MkdirAll(gitDir, 0755)
+	_ = os.MkdirAll(gitDir, 0o755)
 	initCmd := exec.CommandContext(ctx, "git", "init")
 	initCmd.Dir = gitDir
 	_ = initCmd.Run()
 
 	testGitFile := filepath.Join(gitDir, "hello.go")
-	_ = os.WriteFile(testGitFile, []byte("package gitrepo"), 0644)
+	_ = os.WriteFile(testGitFile, []byte("package gitrepo"), 0o644)
 
 	stFiles, err := gitStatusFiles(ctx, gitDir)
 	if err != nil || len(stFiles) == 0 || !strings.Contains(stFiles[0], "hello.go") {

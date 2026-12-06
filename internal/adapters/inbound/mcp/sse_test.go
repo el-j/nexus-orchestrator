@@ -147,7 +147,7 @@ func TestSSE_POST_MissingSessionID(t *testing.T) {
 
 func TestSSE_MethodNotAllowed(t *testing.T) {
 	srv := newServer(t, &mockOrch{})
-	req, err := http.NewRequest(http.MethodDelete, srv.URL+"/sse", nil)
+	req, err := http.NewRequest(http.MethodDelete, srv.URL+"/sse", http.NoBody)
 	if err != nil {
 		t.Fatalf("DELETE /sse request: %v", err)
 	}
@@ -273,7 +273,7 @@ func (p *plainWriter) WriteHeader(code int)        { p.code = code }
 
 func TestSSE_ConnectNeedsAStreamingWriter(t *testing.T) {
 	w := &plainWriter{}
-	mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", nil))
+	mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", http.NoBody))
 	if w.code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", w.code)
 	}
@@ -284,7 +284,7 @@ func TestSSE_ConnectEndsWhenTheEndpointEventCannotBeSent(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", nil))
+		mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", http.NoBody))
 	}()
 	select {
 	case <-done:
@@ -302,7 +302,7 @@ func TestSSE_ConnectEndsWhenAKeepalivePingFails(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", nil))
+		mcp.NewMcpServer(&mockOrch{}, nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sse", http.NoBody))
 	}()
 	select {
 	case <-done:

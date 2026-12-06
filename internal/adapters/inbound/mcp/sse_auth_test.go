@@ -22,7 +22,7 @@ func TestSSE_TokenAuth_RejectsMissingBearer(t *testing.T) {
 func TestSSE_TokenAuth_AllowsValidBearer(t *testing.T) {
 	t.Setenv("NEXUS_MCP_TOKEN", "secret-token")
 	srv := newServer(t, &mockOrch{})
-	req, err := http.NewRequest(http.MethodGet, srv.URL+"/sse", nil)
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/sse", http.NoBody)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestMCP_OriginValidation_ForeignOrigin_Blocked(t *testing.T) {
 
 func TestMCP_CORS_Preflight(t *testing.T) {
 	srv := newServer(t, &mockOrch{})
-	req, _ := http.NewRequest("OPTIONS", srv.URL+"/mcp", nil)
+	req, _ := http.NewRequest("OPTIONS", srv.URL+"/mcp", http.NoBody)
 	req.Header.Set("Origin", "http://localhost:3000")
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	resp, err := http.DefaultClient.Do(req)
@@ -155,7 +155,7 @@ func TestOrigin_AnyPortOnAnAllowedHostPasses_AForeignOriginDoesNot(t *testing.T)
 		"http://localhost.evil.io": http.StatusForbidden,
 		"https://evil.example":     http.StatusForbidden,
 	} {
-		req, err := http.NewRequest(http.MethodGet, srv.URL+"/health", nil)
+		req, err := http.NewRequest(http.MethodGet, srv.URL+"/health", http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}

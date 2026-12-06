@@ -132,7 +132,7 @@ func TestResolveChain_Targets(t *testing.T) {
 func TestResolveChain_RolesAndLadder(t *testing.T) {
 	tmpDir := t.TempDir()
 	nexusDir := filepath.Join(tmpDir, ".nexus")
-	if err := os.MkdirAll(nexusDir, 0755); err != nil {
+	if err := os.MkdirAll(nexusDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	policyJSON := `{
@@ -140,7 +140,7 @@ func TestResolveChain_RolesAndLadder(t *testing.T) {
 			"coder": ["Ollama/*", "Anthropic/*"]
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(policyJSON), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(policyJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -400,13 +400,13 @@ func TestGateway_CoverageGaps(t *testing.T) {
 func TestGateway_AllCooling_And_LadderUnmatched(t *testing.T) {
 	tmpDir := t.TempDir()
 	nexusDir := filepath.Join(tmpDir, ".nexus")
-	_ = os.MkdirAll(nexusDir, 0755)
+	_ = os.MkdirAll(nexusDir, 0o755)
 	policyJSON := `{
 		"ladder": {
 			"coder": ["Ollama/*"]
 		}
 	}`
-	_ = os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(policyJSON), 0644)
+	_ = os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(policyJSON), 0o644)
 
 	c1 := &fakeClient{name: "Ollama", model: "codellama", alive: true}
 	c2 := &fakeClient{name: "Custom", model: "custom-model", alive: true}

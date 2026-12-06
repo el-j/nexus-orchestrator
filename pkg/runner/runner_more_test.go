@@ -97,7 +97,7 @@ func TestPolicy_GitStatusAndFileGaps(t *testing.T) {
 
 	// Git status in a real repo with short line and rename
 	gitDir := filepath.Join(tmpDir, "git-rename-repo")
-	_ = os.MkdirAll(gitDir, 0755)
+	_ = os.MkdirAll(gitDir, 0o755)
 	c1 := exec.CommandContext(ctx, "git", "init")
 	c1.Dir = gitDir
 	_ = c1.Run()
@@ -111,7 +111,7 @@ func TestPolicy_GitStatusAndFileGaps(t *testing.T) {
 	_ = c3.Run()
 
 	file1 := filepath.Join(gitDir, "f1.go")
-	_ = os.WriteFile(file1, []byte("package gitrepo"), 0644)
+	_ = os.WriteFile(file1, []byte("package gitrepo"), 0o644)
 	c4 := exec.CommandContext(ctx, "git", "add", "f1.go")
 	c4.Dir = gitDir
 	_ = c4.Run()
