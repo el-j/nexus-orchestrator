@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"nexus-orchestrator/internal/adapters/inbound/mcp"
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 )
 
 // mockBrainForMCP implements ports.BrainService with configurable return values.
@@ -410,5 +412,17 @@ func TestMCP_UpdateTask_TargetFileHintAndStatus(t *testing.T) {
 	}
 	if orch.updateArg.TargetFile != "cmd/main.go" || orch.updateArg.ProviderHint != "Ollama" || orch.updateArg.Status != domain.StatusBacklog {
 		t.Errorf("updateArg = %+v, want targetFile=cmd/main.go providerHint=Ollama status=BACKLOG", orch.updateArg)
+	}
+}
+
+func TestLifecycleToolsNeedABrainThatHasThem(t *testing.T) {
+	t.Setenv("NEXUS_MCP_TOKEN", "")
+	srv := httptest.NewServer(mcp.NewMcpServer(newFailOrch(), struct{ ports.BrainService }{newFailBrain()}))
+	defer srv.Close()
+	for _, tool := range []string{"export_knowledge", "purge_knowledge", "refresh_knowledge"} {
+		r := callTool(t, srv, 1, tool, map[string]any{"projectPath": "/p", "all": true})
+		if r.Error == nil || !strings.Contains(r.Error.Message, "no knowledge lifecycle") {
+			t.Errorf("%s: %+v", tool, r.Error)
+		}
 	}
 }

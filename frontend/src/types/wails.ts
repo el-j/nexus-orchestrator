@@ -16,11 +16,18 @@ import type {
   ContextResponse,
   ContextSection,
   ProjectKnowledge,
+  KnowledgeExport,
+  KnowledgePurge,
+  KnowledgePurgeResult,
+  KnowledgeRefresh,
   AutoModeRequest,
   AutoModeRun,
 } from './domain';
 import type { DiscoveredProvider } from './domain';
 import { CONTRACT_VERSION } from './domain';
+import { authHeaders } from './apiAuth';
+
+export { getApiToken, setApiToken, authHeaders } from './apiAuth';
 
 // Wails Go bindings are injected at runtime via window.go
 declare global {
@@ -78,6 +85,9 @@ declare global {
           ListKnowledge(projectPath: string, kind: string): Promise<ProjectKnowledge[]>;
           DeleteKnowledge(id: string): Promise<void>;
           GetFileMap(projectPath: string, focusArea: string): Promise<string[]>;
+          ExportKnowledge(projectPath: string): Promise<KnowledgeExport>;
+          PurgeKnowledge(purge: KnowledgePurge): Promise<KnowledgePurgeResult>;
+          RefreshKnowledge(projectPath: string, dryRun: boolean): Promise<KnowledgeRefresh>;
         };
       };
     };
@@ -85,29 +95,7 @@ declare global {
 }
 
 // Safe wrappers that fall back gracefully when not in Wails (browser dev mode)
-const isWails = (): boolean => !!window.go?.main?.App;
-
-const API_TOKEN_KEY = 'nexus:apiToken';
-
-/** Reads the saved HTTP API bearer token from localStorage. */
-export function getApiToken(): string {
-  return localStorage.getItem(API_TOKEN_KEY) ?? '';
-}
-
-/** Saves or clears the HTTP API bearer token in localStorage. */
-export function setApiToken(token: string): void {
-  const trimmed = token.trim();
-  if (trimmed) localStorage.setItem(API_TOKEN_KEY, trimmed);
-  else localStorage.removeItem(API_TOKEN_KEY);
-}
-
-/** Builds request headers with Authorization: Bearer <token> when an API token is stored. */
-export function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const token = getApiToken();
-  const headers: Record<string, string> = { ...(extra ?? {}) };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return headers;
-}
+export const isWails = (): boolean => !!window.go?.main?.App;
 
 /**
  * Calls the daemon's REST API (browser dev mode) and returns the parsed JSON body.
@@ -115,7 +103,7 @@ export function authHeaders(extra?: Record<string, string>): Record<string, stri
  * message (or `HTTP <status>`), so callers can never mistake a 429/422/500 for
  * success. An empty body (204) yields undefined.
  */
-async function request<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   const url = isWails() && path.startsWith('/') ? `${await getServerAddr()}${path}` : path;
   const headers = authHeaders(
     body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -139,7 +127,8 @@ async function request<T = void>(method: string, path: string, body?: unknown): 
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-const q = encodeURIComponent;
+/** URL-encodes one path or query component. */
+export const q = encodeURIComponent;
 
 /** Queues a task and returns its id. */
 export async function submitTask(task: TaskInput): Promise<string> {

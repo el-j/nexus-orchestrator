@@ -97,9 +97,9 @@ func TestServeStdio_ProtocolFlow(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected tools slice, got %T", resMap["tools"])
 	}
-	// Standalone brain tools count should be 10 (the brainToolDefs)
-	if len(toolSlice) != 10 {
-		t.Errorf("expected 10 brain tools in standalone mode, got %d", len(toolSlice))
+	// Standalone brain tools count should be 13 (the brainToolDefs)
+	if len(toolSlice) != 13 {
+		t.Errorf("expected 13 brain tools in standalone mode, got %d", len(toolSlice))
 	}
 }
 

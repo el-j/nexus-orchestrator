@@ -25,6 +25,14 @@
     },
     {
       "binary": "nexus-brain",
+      "command": "export",
+      "summary": "Export every knowledge entry of a project with its source and a content hash",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
       "command": "file-map",
       "summary": "Print the file map entries for a project",
       "flags": [
@@ -69,6 +77,27 @@
       "flags": [
         "port",
         "stdio"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "purge",
+      "summary": "Delete the knowledge entries a filter selects (--kind, --source, --older-than-days) or all of a project",
+      "flags": [
+        "all",
+        "kind",
+        "older-than-days",
+        "project",
+        "source"
+      ]
+    },
+    {
+      "binary": "nexus-brain",
+      "command": "refresh",
+      "summary": "Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources",
+      "flags": [
+        "dry-run",
+        "project"
       ]
     },
     {
@@ -163,6 +192,14 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "brain export",
+      "summary": "Export every knowledge entry of a project with its source and a content hash",
+      "flags": [
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
       "command": "brain file-map",
       "summary": "Print the file map entries for a project",
       "flags": [
@@ -207,6 +244,27 @@
       "flags": [
         "port",
         "stdio"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain purge",
+      "summary": "Delete the knowledge entries a filter selects (--kind, --source, --older-than-days) or all of a project",
+      "flags": [
+        "all",
+        "kind",
+        "older-than-days",
+        "project",
+        "source"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "brain refresh",
+      "summary": "Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources",
+      "flags": [
+        "dry-run",
+        "project"
       ]
     },
     {
@@ -525,6 +583,10 @@
       "summary": "DeregisterAISession removes the AI session with the given ID."
     },
     {
+      "name": "ExportKnowledge",
+      "summary": "ExportKnowledge returns every knowledge entry of a project with its source and a content hash."
+    },
+    {
       "name": "GetActivityTimeline",
       "summary": "GetActivityTimeline returns a cross-agent chronological activity feed."
     },
@@ -623,6 +685,14 @@
     {
       "name": "PurgeDisconnectedSessions",
       "summary": "PurgeDisconnectedSessions deletes all AI sessions that are disconnected and"
+    },
+    {
+      "name": "PurgeKnowledge",
+      "summary": "PurgeKnowledge deletes the knowledge entries a filter selects."
+    },
+    {
+      "name": "RefreshKnowledge",
+      "summary": "RefreshKnowledge re-reads the files a project's knowledge came from; with dryRun it only reports."
     },
     {
       "name": "RegisterAISession",
