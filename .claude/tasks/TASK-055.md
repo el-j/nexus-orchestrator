@@ -1,3 +1,11 @@
+---
+id: TASK-055
+title: 'HTTP API: provider management endpoints'
+role: 'api'
+planId: PLAN-006
+status: done
+---
+
 # TASK-055 — HTTP API: provider management endpoints
 
 **Plan:** PLAN-006  

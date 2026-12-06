@@ -235,7 +235,7 @@ func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error
 	}
 	// Soft pre-flight: check provider availability (no DB side effects)
 	var warning string
-	if _, provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
+	if provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
 		warning = fmt.Sprintf("no active provider available (%s); task will execute when a provider comes online", provErr.Error())
 	}
 	ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, task.Status, domain.StatusQueued)
@@ -251,14 +251,15 @@ func (o *OrchestratorService) PromoteTask(id string) (ports.PromoteResult, error
 }
 
 // selectProviderForTaskDryRun checks provider availability without mutating task state.
-func (o *OrchestratorService) selectProviderForTaskDryRun(task domain.Task) (ports.LLMClient, error) {
+func (o *OrchestratorService) selectProviderForTaskDryRun(task domain.Task) error {
 	if task.ProviderName != "" {
-		if client, ok := o.discovery.GetClientByName(task.ProviderName); ok {
-			return client, nil
+		if _, ok := o.discovery.GetClientByName(task.ProviderName); ok {
+			return nil
 		}
-		return nil, fmt.Errorf("provider %q not found or not active", task.ProviderName)
+		return fmt.Errorf("provider %q not found or not active", task.ProviderName)
 	}
-	return o.discovery.FindForModel(task.ModelID, task.ProviderHint)
+	_, err := o.discovery.FindForModel(task.ModelID, task.ProviderHint)
+	return err
 }
 
 // UpdateTask merges non-zero fields from updates into the stored task and persists.

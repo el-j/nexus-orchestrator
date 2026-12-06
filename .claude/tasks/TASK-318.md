@@ -1,3 +1,11 @@
+---
+id: TASK-318
+title: 'Ports + OrchestratorService + SQLite + HTTP API for plan-file discovery'
+role: 'backend'
+planId: PLAN-048
+status: done
+---
+
 # TASK-318: Ports + OrchestratorService + SQLite + HTTP API for plan-file discovery
 
 **Plan:** PLAN-048

@@ -97,3 +97,19 @@ func SetMaxPlanWalkEntries(n int) (restore func()) {
 	maxPlanWalkEntries = n
 	return func() { maxPlanWalkEntries = old }
 }
+
+// MarkCompleted exposes the completion step (including opt-in output capture) to the external tests.
+func (o *OrchestratorService) MarkCompleted(task domain.Task, logEntry, logLine string, output ...string) bool {
+	return o.markCompleted(task, logEntry, logLine, output...)
+}
+
+// ScanPlanFilesConfined scans a project through a confined root handle, as the daemon does under workspace roots.
+func ScanPlanFilesConfined(project string, cfg *domain.PlanFilesPolicy, root *os.Root) PlanScan {
+	return scanPlanFiles(project, cfg, root)
+}
+
+// WorkspacesForTest returns the workspace policy the brain is confined by.
+func (b *BrainServiceImpl) WorkspacesForTest() ports.WorkspacePolicy { return b.workspaces }
+
+// DefaultIdempotencyRetention is the retention used when no positive duration is configured.
+const DefaultIdempotencyRetention = defaultIdempotencyRetention

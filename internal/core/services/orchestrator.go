@@ -95,6 +95,9 @@ func WithWorkspaces(policy ports.WorkspacePolicy) Option {
 	return func(s *OrchestratorService) { s.workspaces = policy }
 }
 
+// defaultIdempotencyRetention is how long a client idempotency key stays live unless configured.
+const defaultIdempotencyRetention = 7 * 24 * time.Hour
+
 // runHandle lets CancelTask and Stop abort the generation of a task in flight.
 type runHandle struct {
 	ctx           context.Context
@@ -215,7 +218,7 @@ func NewOrchestrator(
 		maxResponseTokens: 512,
 		cleanupInterval:   2 * time.Minute,
 		staleThreshold:    5 * time.Minute,
-		idemRetention:     7 * 24 * time.Hour,
+		idemRetention:     defaultIdempotencyRetention,
 		daemonAddr:        "http://127.0.0.1:63987",
 		running:           make(map[string]*runHandle),
 	}

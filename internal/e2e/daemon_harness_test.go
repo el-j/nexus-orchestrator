@@ -103,6 +103,9 @@ func freeAddr(t *testing.T) string {
 
 // fakeOllama speaks just enough of the Ollama API for the daemon to treat it as
 // a live provider. chat and generate return whatever the test scripts.
+// scoutSystemPrompt starts the system message of the daemon's repository scout call.
+const scoutSystemPrompt = "You are a fast read-only repository scout."
+
 type fakeOllama struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -160,6 +163,12 @@ func newFakeOllama(t *testing.T) *fakeOllama {
 		}
 		if n := len(req.Messages); n > 0 {
 			last = req.Messages[n-1].Content
+		}
+		if len(req.Messages) > 0 && strings.HasPrefix(req.Messages[0].Content, scoutSystemPrompt) {
+			// The daemon scouts the repository before an agent starts on a task without pinned files.
+			// That call is not one of the turns a test scripts, so it is answered here and not counted.
+			_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]string{"content": "Scout brief: nothing specific; start from the top-level entries."}, "prompt_eval_count": 1, "eval_count": 1})
+			return
 		}
 		f.mu.Lock()
 		f.chats = append(f.chats, all)

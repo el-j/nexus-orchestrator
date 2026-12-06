@@ -1,3 +1,10 @@
+---
+id: TASK-370
+title: 'Live AI view — Session grouping and conversation thread display'
+planId: PLAN-054
+status: done
+---
+
 # TASK-370: Live AI view — Session grouping and conversation thread display
 
 **Plan:** PLAN-054 | **Wave:** 1 | **Status:** done | **Role:** frontend

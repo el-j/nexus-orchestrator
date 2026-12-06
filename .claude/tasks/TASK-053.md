@@ -1,3 +1,11 @@
+---
+id: TASK-053
+title: 'Architecture: ProviderConfig domain type + extend Orchestrator port + DiscoveryService safety'
+role: 'architecture'
+planId: PLAN-006
+status: done
+---
+
 # TASK-053 — Architecture: ProviderConfig domain type + extend Orchestrator port + DiscoveryService safety
 
 **Plan:** PLAN-006  

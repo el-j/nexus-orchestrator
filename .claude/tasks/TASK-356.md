@@ -1,3 +1,10 @@
+---
+id: TASK-356
+title: 'Add missing standard MCP protocol methods'
+planId: PLAN-052
+status: done
+---
+
 # TASK-356: Add missing standard MCP protocol methods
 
 **Plan:** PLAN-052 | **Wave:** 1 | **Status:** done

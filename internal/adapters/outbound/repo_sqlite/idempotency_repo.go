@@ -40,40 +40,14 @@ func (r *Repository) SaveTaskWithIdempotency(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM task_idempotency WHERE key = ? AND expires_at <= ?`, key, time.Now().UnixMilli()); err != nil {
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: expire idempotency key: %w", err)
+	if existing, found, err := lookupExisting(ctx, tx, key, operation, requestSHA256); found || err != nil {
+		return existing, found, err
 	}
-	if existing, readErr := readIdempotency(ctx, tx, key); readErr == nil {
-		if existing.Operation != operation || existing.RequestSHA256 != requestSHA256 {
-			return ports.IdempotencyRecord{}, false, domain.ErrIdempotencyConflict
-		}
-		return existing, true, nil
-	} else if !errors.Is(readErr, domain.ErrNotFound) {
-		return ports.IdempotencyRecord{}, false, readErr
-	}
-
 	if err := insertTask(ctx, tx, task); err != nil {
 		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: save idempotent task: %w", err)
 	}
-	record := ports.IdempotencyRecord{
-		Operation:     operation,
-		RequestSHA256: requestSHA256,
-		TaskID:        task.ID,
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO task_idempotency (key, operation, request_sha256, task_id, result_json, expires_at) VALUES (?, ?, ?, ?, '', ?)`,
-		key, operation, requestSHA256, task.ID, expiresAt.UnixMilli(),
-	); err != nil {
-		_ = tx.Rollback()
-		if existing, replay, conflictErr := r.readIdempotencyAfterConflict(ctx, key, operation, requestSHA256); replay || conflictErr != nil {
-			return existing, replay, conflictErr
-		}
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: save idempotency key: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: commit idempotent task save: %w", err)
-	}
-	return record, false, nil
+	record := ports.IdempotencyRecord{Operation: operation, RequestSHA256: requestSHA256, TaskID: task.ID}
+	return r.commitWithKey(ctx, tx, key, record, expiresAt)
 }
 
 // PromoteWithIdempotency atomically queues a task and records the promotion
@@ -90,18 +64,9 @@ func (r *Repository) PromoteWithIdempotency(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM task_idempotency WHERE key = ? AND expires_at <= ?`, key, time.Now().UnixMilli()); err != nil {
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: expire idempotency key: %w", err)
+	if existing, found, err := lookupExisting(ctx, tx, key, "promote", requestSHA256); found || err != nil {
+		return existing, found, err
 	}
-	if existing, readErr := readIdempotency(ctx, tx, key); readErr == nil {
-		if existing.Operation != "promote" || existing.RequestSHA256 != requestSHA256 {
-			return ports.IdempotencyRecord{}, false, domain.ErrIdempotencyConflict
-		}
-		return existing, true, nil
-	} else if !errors.Is(readErr, domain.ErrNotFound) {
-		return ports.IdempotencyRecord{}, false, readErr
-	}
-
 	res, err := tx.ExecContext(ctx,
 		`UPDATE tasks SET status = ?, updated_at = ? WHERE id = ? AND status = ?`,
 		string(domain.StatusQueued), time.Now().UnixMilli(), taskID, expectedStatus,
@@ -110,33 +75,64 @@ func (r *Repository) PromoteWithIdempotency(
 		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: promote task: %w", err)
 	}
 	if affected(res) == 0 {
-		var current string
-		if scanErr := tx.QueryRowContext(ctx, `SELECT status FROM tasks WHERE id = ?`, taskID).Scan(&current); errors.Is(scanErr, sql.ErrNoRows) {
-			return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: promote task: %w", domain.ErrNotFound)
-		} else if scanErr != nil {
-			return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: read task status during promotion: %w", scanErr)
-		}
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: promote task: task state changed during promotion (status %s)", current)
+		return ports.IdempotencyRecord{}, false, promotionRefusal(ctx, tx, taskID)
 	}
+	record := ports.IdempotencyRecord{Operation: "promote", RequestSHA256: requestSHA256, TaskID: taskID, ResultJSON: resultJSON}
+	return r.commitWithKey(ctx, tx, key, record, expiresAt)
+}
 
-	record := ports.IdempotencyRecord{
-		Operation:     "promote",
-		RequestSHA256: requestSHA256,
-		TaskID:        taskID,
-		ResultJSON:    resultJSON,
+// promotionRefusal explains why a promotion changed no row: the task is gone or no longer in the
+// expected state.
+func promotionRefusal(ctx context.Context, tx *sql.Tx, taskID string) error {
+	var current string
+	err := tx.QueryRowContext(ctx, `SELECT status FROM tasks WHERE id = ?`, taskID).Scan(&current)
+	return refusalError(current, err)
+}
+
+// refusalError turns the outcome of reading the task's status into the promotion error.
+func refusalError(current string, readErr error) error {
+	switch {
+	case errors.Is(readErr, sql.ErrNoRows):
+		return fmt.Errorf("sqlite: promote task: %w", domain.ErrNotFound)
+	case readErr != nil:
+		return fmt.Errorf("sqlite: read task status during promotion: %w", readErr)
 	}
+	return fmt.Errorf("sqlite: promote task: task state changed during promotion (status %s)", current)
+}
+
+// lookupExisting expires the key and reports a stored record: found for a replay of the same
+// request, ErrIdempotencyConflict for another request, and found=false when the key is free.
+func lookupExisting(ctx context.Context, tx *sql.Tx, key, operation, requestSHA256 string) (ports.IdempotencyRecord, bool, error) {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM task_idempotency WHERE key = ? AND expires_at <= ?`, key, time.Now().UnixMilli()); err != nil {
+		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: expire idempotency key: %w", err)
+	}
+	existing, err := readIdempotency(ctx, tx, key)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return ports.IdempotencyRecord{}, false, nil
+	case err != nil:
+		return ports.IdempotencyRecord{}, false, err
+	case existing.Operation != operation || existing.RequestSHA256 != requestSHA256:
+		return ports.IdempotencyRecord{}, false, domain.ErrIdempotencyConflict
+	}
+	return existing, true, nil
+}
+
+// commitWithKey stores the key and commits. When a concurrent writer took the key first, the
+// stored record decides between a replay and a conflict.
+func (r *Repository) commitWithKey(ctx context.Context, tx *sql.Tx, key string, record ports.IdempotencyRecord, expiresAt time.Time) (ports.IdempotencyRecord, bool, error) {
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO task_idempotency (key, operation, request_sha256, task_id, result_json, expires_at) VALUES (?, 'promote', ?, ?, ?, ?)`,
-		key, requestSHA256, taskID, resultJSON, expiresAt.UnixMilli(),
+		`INSERT INTO task_idempotency (key, operation, request_sha256, task_id, result_json, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		key, record.Operation, record.RequestSHA256, record.TaskID, record.ResultJSON, expiresAt.UnixMilli(),
 	); err != nil {
 		_ = tx.Rollback()
-		if existing, replay, conflictErr := r.readIdempotencyAfterConflict(ctx, key, "promote", requestSHA256); replay || conflictErr != nil {
+		if existing, replay, conflictErr := r.readIdempotencyAfterConflict(ctx, key, record.Operation, record.RequestSHA256); replay || conflictErr != nil {
 			return existing, replay, conflictErr
 		}
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: save promotion idempotency key: %w", err)
+		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: save idempotency key: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: commit idempotent promotion: %w", err)
+		return ports.IdempotencyRecord{}, false, fmt.Errorf("sqlite: commit idempotency key: %w", err)
 	}
 	return record, false, nil
 }

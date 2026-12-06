@@ -57,46 +57,50 @@ func mergeAgents(found [][]domain.DiscoveredAgent, now time.Time) []domain.Disco
 				merged[a.ID] = a
 				continue
 			}
-			if a.IsRunning {
-				existing.IsRunning = true
-			}
-			if a.MCPEndpoint != "" {
-				existing.MCPEndpoint = a.MCPEndpoint
-			}
-			if a.ConfigPath != "" {
-				existing.ConfigPath = a.ConfigPath
-			}
-			if a.CLIPath != "" {
-				existing.CLIPath = a.CLIPath
-			}
-			if a.PID > 0 {
-				existing.PID = a.PID
-			}
-			if a.ProcessName != "" {
-				existing.ProcessName = a.ProcessName
-			}
-			merged[a.ID] = existing
+			merged[a.ID] = mergeSighting(existing, a)
 		}
 	}
-
-	// Post-merge pass: populate SubAgentIDs on parent agents.
-	for id, a := range merged {
-		if a.ParentAgentID == "" {
-			continue
-		}
-		parent, ok := merged[a.ParentAgentID]
-		if !ok {
-			continue
-		}
-		parent.SubAgentIDs = append(parent.SubAgentIDs, id)
-		merged[a.ParentAgentID] = parent
-	}
+	linkSubAgents(merged)
 
 	out := make([]domain.DiscoveredAgent, 0, len(merged))
 	for _, a := range merged {
 		out = append(out, a)
 	}
 	return out
+}
+
+// mergeSighting folds a later sighting of the same agent into the earlier one: a field the later
+// probe filled in wins, and the agent is running if either probe saw it running.
+func mergeSighting(existing, a domain.DiscoveredAgent) domain.DiscoveredAgent {
+	existing.IsRunning = existing.IsRunning || a.IsRunning
+	existing.MCPEndpoint = firstNonEmpty(a.MCPEndpoint, existing.MCPEndpoint)
+	existing.ConfigPath = firstNonEmpty(a.ConfigPath, existing.ConfigPath)
+	existing.CLIPath = firstNonEmpty(a.CLIPath, existing.CLIPath)
+	existing.ProcessName = firstNonEmpty(a.ProcessName, existing.ProcessName)
+	if a.PID > 0 {
+		existing.PID = a.PID
+	}
+	return existing
+}
+
+// firstNonEmpty returns later when it is set, else earlier.
+func firstNonEmpty(later, earlier string) string {
+	if later != "" {
+		return later
+	}
+	return earlier
+}
+
+// linkSubAgents adds each sub-agent to the SubAgentIDs of its parent when the parent was found.
+func linkSubAgents(merged map[string]domain.DiscoveredAgent) {
+	for id, a := range merged {
+		parent, ok := merged[a.ParentAgentID]
+		if a.ParentAgentID == "" || !ok {
+			continue
+		}
+		parent.SubAgentIDs = append(parent.SubAgentIDs, id)
+		merged[a.ParentAgentID] = parent
+	}
 }
 
 // probeClaudeConfig reports Claude Code (settings in ~/.claude) and the Claude desktop app (its application

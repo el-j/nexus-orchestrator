@@ -1,3 +1,11 @@
+---
+id: TASK-338
+title: 'Bridge discovered agents → sessions via activity'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-338: Bridge discovered agents → sessions via activity
 
 **Plan:** PLAN-050 · Wave 3

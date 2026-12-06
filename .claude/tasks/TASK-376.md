@@ -1,3 +1,10 @@
+---
+id: TASK-376
+title: 'Add workspace isolation tests to taskQueueProvider.test.ts'
+planId: PLAN-055
+status: done
+---
+
 # TASK-376: Add workspace isolation tests to taskQueueProvider.test.ts
 
 **Plan:** PLAN-055 | **Wave:** 2 | **Status:** done | **Role:** extension

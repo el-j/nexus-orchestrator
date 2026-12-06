@@ -1,3 +1,10 @@
+---
+id: TASK-380
+title: 'Create mcp/tools_test.go — table-driven tests for all 31 MCP tool handlers'
+planId: PLAN-055
+status: done
+---
+
 # TASK-380: Create mcp/tools_test.go — table-driven tests for all 31 MCP tool handlers
 
 **Plan:** PLAN-055 | **Wave:** 4 | **Status:** done | **Role:** testing

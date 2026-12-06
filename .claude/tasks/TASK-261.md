@@ -1,3 +1,10 @@
+---
+id: TASK-261
+title: 'Wire Antigravity in buildProviders()'
+planId: PLAN-040
+status: done
+---
+
 # TASK-261 — Wire Antigravity in buildProviders()
 
 **Plan**: PLAN-040  

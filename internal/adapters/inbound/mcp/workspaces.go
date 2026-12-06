@@ -23,10 +23,7 @@ func (s *Server) toolListWorkspaces() (callToolResult, error) {
 	if s.workspaces != nil {
 		list = s.workspaces.List()
 	}
-	data, err := json.Marshal(list)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: list workspaces: %w", err)
-	}
+	data, _ := json.Marshal(list) // a list of strings always encodes
 	return textResult(string(data)), nil
 }
 
@@ -39,27 +36,52 @@ func (s *Server) validateWorkspaceArguments(tool string, args json.RawMessage) (
 	if err := json.Unmarshal(args, &fields); err != nil {
 		return nil, fmt.Errorf("mcp: workspace arguments: %w", err)
 	}
+	project, err := s.resolveArgumentProject(fields)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validateArgumentFiles(tool, project, fields); err != nil {
+		return nil, err
+	}
+	if err := s.validateContextFiles(project, fields); err != nil {
+		return nil, err
+	}
+	data, _ := json.Marshal(fields) // fields came from valid JSON and only had strings added
+	return data, nil
+}
+
+// resolveArgumentProject resolves the project argument inside its workspace and
+// rewrites the field to the resolved absolute path.
+func (s *Server) resolveArgumentProject(fields map[string]json.RawMessage) (string, error) {
 	var project, id string
 	for _, key := range []string{"projectPath", "project_path"} {
-		if raw, ok := fields[key]; ok {
-			if err := json.Unmarshal(raw, &project); err != nil {
-				return nil, fmt.Errorf("mcp: project path: %w", err)
-			}
-			if project != "" && project != "*" {
-				if rawID := fields["workspaceId"]; len(rawID) > 0 {
-					if err := json.Unmarshal(rawID, &id); err != nil {
-						return nil, fmt.Errorf("mcp: workspace ID: %w", err)
-					}
-				}
-				resolved, err := s.workspaces.Resolve(id, project)
-				if err != nil {
-					return nil, fmt.Errorf("mcp: resolve project: %w", err)
-				}
-				project = resolved
-				fields[key], _ = json.Marshal(project)
+		raw, ok := fields[key]
+		if !ok {
+			continue
+		}
+		if err := json.Unmarshal(raw, &project); err != nil {
+			return "", fmt.Errorf("mcp: project path: %w", err)
+		}
+		if project == "" || project == "*" {
+			continue
+		}
+		if rawID := fields["workspaceId"]; len(rawID) > 0 {
+			if err := json.Unmarshal(rawID, &id); err != nil {
+				return "", fmt.Errorf("mcp: workspace ID: %w", err)
 			}
 		}
+		resolved, err := s.workspaces.Resolve(id, project)
+		if err != nil {
+			return "", fmt.Errorf("mcp: resolve project: %w", err)
+		}
+		project = resolved
+		fields[key], _ = json.Marshal(project)
 	}
+	return project, nil
+}
+
+// validateArgumentFiles checks every single-file argument against the project.
+func (s *Server) validateArgumentFiles(tool, project string, fields map[string]json.RawMessage) error {
 	for _, key := range []string{"targetFile", "filePath", "claudeMDPath"} {
 		raw := fields[key]
 		if len(raw) == 0 {
@@ -67,7 +89,7 @@ func (s *Server) validateWorkspaceArguments(tool string, args json.RawMessage) (
 		}
 		var file string
 		if err := json.Unmarshal(raw, &file); err != nil {
-			return nil, fmt.Errorf("mcp: decode file path: %w", err)
+			return fmt.Errorf("mcp: decode file path: %w", err)
 		}
 		if file == "" {
 			continue
@@ -76,33 +98,42 @@ func (s *Server) validateWorkspaceArguments(tool string, args json.RawMessage) (
 			if tool == "update_task" && key == "targetFile" {
 				continue
 			}
-			return nil, fmt.Errorf("mcp: project path required")
+			return fmt.Errorf("mcp: project path required")
 		}
-		if filepath.IsAbs(file) && key != "targetFile" {
-			var err error
-			file, err = filepath.Rel(project, file)
-			if err != nil {
-				return nil, fmt.Errorf("mcp: relative file path: %w", err)
-			}
+		rel, err := relativeToProject(project, file, key)
+		if err == nil {
+			err = s.workspaces.ValidateChild(project, rel)
 		}
+		if err != nil {
+			return fmt.Errorf("mcp: validate file path: %w", err)
+		}
+	}
+	return nil
+}
+
+// validateContextFiles checks the contextFiles list against the project.
+func (s *Server) validateContextFiles(project string, fields map[string]json.RawMessage) error {
+	raw := fields["contextFiles"]
+	if len(raw) == 0 {
+		return nil
+	}
+	var files []string
+	if err := json.Unmarshal(raw, &files); err != nil {
+		return fmt.Errorf("mcp: context files: %w", err)
+	}
+	for _, file := range files {
 		if err := s.workspaces.ValidateChild(project, file); err != nil {
-			return nil, fmt.Errorf("mcp: validate file path: %w", err)
+			return fmt.Errorf("mcp: context file: %w", err)
 		}
 	}
-	if raw := fields["contextFiles"]; len(raw) > 0 {
-		var files []string
-		if err := json.Unmarshal(raw, &files); err != nil {
-			return nil, fmt.Errorf("mcp: context files: %w", err)
-		}
-		for _, file := range files {
-			if err := s.workspaces.ValidateChild(project, file); err != nil {
-				return nil, fmt.Errorf("mcp: context file: %w", err)
-			}
-		}
+	return nil
+}
+
+// relativeToProject expresses an absolute file argument relative to its project; a target file
+// is already relative to it.
+func relativeToProject(project, file, key string) (string, error) {
+	if !filepath.IsAbs(file) || key == "targetFile" {
+		return file, nil
 	}
-	data, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("mcp: encode arguments: %w", err)
-	}
-	return data, nil
+	return filepath.Rel(project, file)
 }

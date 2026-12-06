@@ -130,19 +130,13 @@ func (o *OrchestratorService) PromoteTaskWithIdempotency(id, key string) (ports.
 	if err := domain.ValidateIdempotencyKey(key); err != nil {
 		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
-	requestHash, err := canonicalRequestHash("promote", canonicalPromoteRequest{TaskID: id})
-	if err != nil {
-		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: canonicalize request: %w", err)
-	}
+	requestHash := promoteRequestHash(id)
 	idemRepo, err := o.idempotencyRepository()
 	if err != nil {
 		return ports.PromoteResult{}, false, err
 	}
-	if record, replayed, lookupErr := o.findIdempotency(idemRepo, key, "promote", requestHash); lookupErr != nil {
-		return ports.PromoteResult{}, false, lookupErr
-	} else if replayed {
-		result, decodeErr := decodePromoteResult(record.ResultJSON)
-		return result, true, decodeErr
+	if result, replayed, replayErr := o.replayPromotion(idemRepo, key, requestHash); replayErr != nil || replayed {
+		return result, replayed, replayErr
 	}
 	task, err := o.repo.GetByID(o.dbCtx(), id)
 	if err != nil {
@@ -152,57 +146,59 @@ func (o *OrchestratorService) PromoteTaskWithIdempotency(id, key string) (ports.
 		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	if !promotableStatus(task.Status) {
-		if record, replayed, lookupErr := o.findIdempotency(idemRepo, key, "promote", requestHash); lookupErr != nil {
-			return ports.PromoteResult{}, false, lookupErr
-		} else if replayed {
-			result, decodeErr := decodePromoteResult(record.ResultJSON)
-			return result, true, decodeErr
-		}
-		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: cannot promote task with status %s", task.Status)
+		return o.promotionRefused(idemRepo, key, requestHash,
+			fmt.Errorf("orchestrator: promote task: cannot promote task with status %s", task.Status))
 	}
 	if err := o.validateOutputCapture(task); err != nil {
 		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
 	}
 	if err := o.validateQueueAdmission(task); err != nil {
-		if record, replayed, lookupErr := o.findIdempotency(idemRepo, key, "promote", requestHash); lookupErr != nil {
-			return ports.PromoteResult{}, false, lookupErr
-		} else if replayed {
-			result, decodeErr := decodePromoteResult(record.ResultJSON)
-			return result, true, decodeErr
-		}
-		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
+		return o.promotionRefused(idemRepo, key, requestHash, fmt.Errorf("orchestrator: promote task: %w", err))
 	}
 	var warning string
-	if _, provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
+	if provErr := o.selectProviderForTaskDryRun(task); provErr != nil {
 		warning = fmt.Sprintf("no active provider available (%s); task will execute when a provider comes online", provErr.Error())
 	}
 	result := ports.PromoteResult{Promoted: true, Warning: warning}
-	resultJSON, err := json.Marshal(result)
-	if err != nil {
-		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: encode result: %w", err)
-	}
 	record, replayed, err := idemRepo.PromoteWithIdempotency(
-		o.dbCtx(), id, string(task.Status), key, requestHash, string(resultJSON), time.Now().Add(o.idemRetention),
+		o.dbCtx(), id, string(task.Status), key, requestHash, encodePromoteResult(result), time.Now().Add(o.idemRetention),
 	)
 	if err != nil {
-		if record, replayed, lookupErr := o.findIdempotency(idemRepo, key, "promote", requestHash); lookupErr != nil {
-			return ports.PromoteResult{}, false, lookupErr
-		} else if replayed {
-			result, decodeErr := decodePromoteResult(record.ResultJSON)
-			return result, true, decodeErr
-		}
-		return ports.PromoteResult{}, false, fmt.Errorf("orchestrator: promote task: %w", err)
+		return o.promotionRefused(idemRepo, key, requestHash, fmt.Errorf("orchestrator: promote task: %w", err))
 	}
 	if replayed {
-		result, err = decodePromoteResult(record.ResultJSON)
-		if err != nil {
-			return ports.PromoteResult{}, false, err
-		}
-		return result, true, nil
+		return decodeReplayedPromotion(record)
 	}
 	o.signalWorker()
 	o.emit(task.ID, domain.StatusQueued)
 	return result, false, nil
+}
+
+// replayPromotion returns the stored result when this key already completed the same promotion.
+func (o *OrchestratorService) replayPromotion(repo ports.IdempotencyRepository, key, requestHash string) (ports.PromoteResult, bool, error) {
+	record, found, err := o.findIdempotency(repo, key, "promote", requestHash)
+	if err != nil || !found {
+		return ports.PromoteResult{}, false, err
+	}
+	return decodeReplayedPromotion(record)
+}
+
+// promotionRefused prefers the stored result of a concurrent identical promotion over cause.
+func (o *OrchestratorService) promotionRefused(repo ports.IdempotencyRepository, key, requestHash string, cause error) (ports.PromoteResult, bool, error) {
+	result, replayed, err := o.replayPromotion(repo, key, requestHash)
+	if err != nil || replayed {
+		return result, replayed, err
+	}
+	return ports.PromoteResult{}, false, cause
+}
+
+// decodeReplayedPromotion turns a stored record into the replayed response.
+func decodeReplayedPromotion(record ports.IdempotencyRecord) (ports.PromoteResult, bool, error) {
+	result, err := decodePromoteResult(record.ResultJSON)
+	if err != nil {
+		return ports.PromoteResult{}, false, err
+	}
+	return result, true, nil
 }
 
 // GetTaskByIdempotencyKey resolves any still-live submit or promotion key.
@@ -254,17 +250,32 @@ func (o *OrchestratorService) findIdempotency(
 	return record, true, nil
 }
 
+// canonicalEnvelope is the stable shape that is hashed for every operation.
+type canonicalEnvelope struct {
+	Operation string `json:"operation"`
+	Request   any    `json:"request"`
+}
+
 // canonicalRequestHash hashes the operation together with its stable request data.
 func canonicalRequestHash(operation string, request any) (string, error) {
-	body, err := json.Marshal(struct {
-		Operation string `json:"operation"`
-		Request   any    `json:"request"`
-	}{Operation: operation, Request: request})
+	body, err := json.Marshal(canonicalEnvelope{Operation: operation, Request: request})
 	if err != nil {
 		return "", fmt.Errorf("marshal canonical request: %w", err)
 	}
+	return hashBody(body), nil
+}
+
+// promoteRequestHash fingerprints a promotion. The request holds only a string,
+// which always marshals, so unlike canonicalRequestHash it cannot fail.
+func promoteRequestHash(taskID string) string {
+	body, _ := json.Marshal(canonicalEnvelope{Operation: "promote", Request: canonicalPromoteRequest{TaskID: taskID}})
+	return hashBody(body)
+}
+
+// hashBody returns the hex SHA-256 of body.
+func hashBody(body []byte) string {
 	hash := sha256.Sum256(body)
-	return hex.EncodeToString(hash[:]), nil
+	return hex.EncodeToString(hash[:])
 }
 
 // nonNilStrings makes omitted and empty arrays identical during canonicalization.
@@ -283,6 +294,13 @@ func promotableStatus(status domain.TaskStatus) bool {
 	default:
 		return false
 	}
+}
+
+// encodePromoteResult serializes the response stored for replays. The result
+// holds only a bool and a string, so marshalling cannot fail.
+func encodePromoteResult(result ports.PromoteResult) string {
+	data, _ := json.Marshal(result)
+	return string(data)
 }
 
 // decodePromoteResult restores the persisted response for a repeated promotion.

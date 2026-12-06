@@ -68,3 +68,6 @@ internal/adapters/inbound/webui/dist/*
 !internal/adapters/inbound/webui/dist/.gitkeep
 
 frontend/playwright-report/
+
+# Scratch output of the orchestrator's agent runs
+.build/

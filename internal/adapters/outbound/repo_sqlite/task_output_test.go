@@ -31,7 +31,7 @@ func TestMigrationCreatesDurableTaskOutputSnapshotTable(t *testing.T) {
 	err = db.QueryRowContext(context.Background(),
 		`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_outputs'`).Scan(&name)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			t.Fatal("migration did not create task_outputs")
 		}
 		t.Fatal(err)

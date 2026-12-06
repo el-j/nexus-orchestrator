@@ -1,3 +1,11 @@
+---
+id: TASK-275
+title: 'Start daemon + end-to-end validation'
+role: 'qa'
+planId: PLAN-043
+status: done
+---
+
 # TASK-275 — Start daemon + end-to-end validation
 
 **Plan**: PLAN-043  
@@ -33,6 +41,7 @@ curl -s http://127.0.0.1:63987/api/tasks | python3 -m json.tool
 ```
 
 ## Acceptance
+
 - `health` returns `{"status":"ok"}`
 - `/.well-known/nexus.json` returns schema_version + name
 - Task submission returns a task_id

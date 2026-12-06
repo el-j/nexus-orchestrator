@@ -216,7 +216,7 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 	}
 
 	var rejectionReason string
-	totalAffinity := 0.0
+	var totalAffinity float64
 	if !contextFit {
 		rejectionReason = "prompt exceeds model context window"
 		totalAffinity = -1.0

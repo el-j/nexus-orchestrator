@@ -279,7 +279,7 @@ func (b *BrainServiceImpl) buildOnboarding(ctx context.Context, projectPath stri
 		if err != nil {
 			return "", fmt.Errorf("brain_service: onboarding policy: %w", err)
 		}
-		defer projectRoot.Close()
+		defer func() { _ = projectRoot.Close() }()
 		policy, hasPolicy, policyErr = loadProjectPolicyRoot(projectRoot)
 		paths := []string{".claude"}
 		if hasPolicy && policy.PlanFiles != nil {

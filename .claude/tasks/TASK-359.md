@@ -1,3 +1,10 @@
+---
+id: TASK-359
+title: 'Security — Origin validation & CORS headers'
+planId: PLAN-052
+status: done
+---
+
 # TASK-359: Security — Origin validation & CORS headers
 
 **Plan:** PLAN-052 | **Wave:** 4 | **Status:** done

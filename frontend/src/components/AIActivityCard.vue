@@ -36,7 +36,7 @@
 
     <!-- Row 3: project path (last 2 parts) -->
     <div v-if="activity.projectPath" class="text-[10px] text-slate-600 truncate">
-      {{ shortPath }}
+      {{ shortProject }}
     </div>
   </div>
 </template>
@@ -45,6 +45,7 @@
 import { computed } from 'vue';
 import type { AIActivity } from '../types/domain';
 import { timeAgo } from '../utils/time';
+import { shortPath } from '../utils/path';
 
 const props = defineProps<{ activity: AIActivity }>();
 
@@ -104,11 +105,8 @@ const tokenTotal = computed(() => {
   return total > 0 ? total.toLocaleString() : null;
 });
 
-const shortPath = computed(() => {
-  // Only rendered when a project path is set (see the v-if on the row).
-  const parts = props.activity.projectPath!.replace(/\\/g, '/').split('/').filter(Boolean);
-  return parts.slice(-2).join('/');
-});
+// Only rendered when a project path is set (see the v-if on the row).
+const shortProject = computed(() => shortPath(props.activity.projectPath!));
 
 const metaTitle = computed(() => {
   const lines: string[] = [

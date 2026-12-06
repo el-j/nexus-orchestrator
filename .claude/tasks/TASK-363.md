@@ -1,3 +1,10 @@
+---
+id: TASK-363
+title: 'Documentation & orchestrator update'
+planId: PLAN-052
+status: done
+---
+
 # TASK-363: Documentation & orchestrator update
 
 **Plan:** PLAN-052 | **Wave:** 7 | **Status:** done

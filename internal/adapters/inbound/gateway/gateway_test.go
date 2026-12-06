@@ -497,3 +497,40 @@ func TestGatewayConfinedPolicyErrorsAreNotIgnored(t *testing.T) {
 		t.Fatalf("empty project should not access a policy: %v", err)
 	}
 }
+
+// sequencedPolicy grants a history budget and fails its failOnCall-th read.
+type sequencedPolicy struct {
+	calls      int
+	failOnCall int
+}
+
+func (p *sequencedPolicy) GetProjectPolicy(context.Context, string) (domain.ProjectPolicy, bool, error) {
+	p.calls++
+	if p.calls == p.failOnCall {
+		return domain.ProjectPolicy{}, false, domain.ErrPathNotAllowed
+	}
+	return domain.ProjectPolicy{HistoryBudget: 50}, true, nil
+}
+
+func (*sequencedPolicy) SetProjectPolicy(context.Context, string, domain.ProjectPolicy) error {
+	return nil
+}
+
+func TestGatewayAppliesTheConfiguredPolicyBudgetAndStopsWhenItBecomesUnreadable(t *testing.T) {
+	req := ChatCompletionRequest{Model: "coder", Messages: []ChatMessage{{Role: "user", Content: "hello"}}}
+	newGateway := func(p *sequencedPolicy) *Gateway {
+		client := &fakeClient{name: "local", model: "model", alive: true, chatReply: "hi", streamChunks: []string{"hi"}}
+		return NewGateway(Config{Policy: p}, services.NewDiscoveryService(client))
+	}
+	if _, err := newGateway(&sequencedPolicy{}).ExecuteChat(context.Background(), req, "/proj"); err != nil {
+		t.Fatalf("chat with a policy budget: %v", err)
+	}
+	// Reads: routing first, then the history budget.
+	if _, err := newGateway(&sequencedPolicy{failOnCall: 2}).ExecuteChat(context.Background(), req, "/proj"); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Errorf("chat: budget policy error = %v", err)
+	}
+	onChunk := func(string) error { return nil }
+	if _, err := newGateway(&sequencedPolicy{failOnCall: 2}).StreamChat(context.Background(), req, "/proj", onChunk); !errors.Is(err, domain.ErrPathNotAllowed) {
+		t.Errorf("stream: budget policy error = %v", err)
+	}
+}

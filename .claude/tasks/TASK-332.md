@@ -1,3 +1,11 @@
+---
+id: TASK-332
+title: 'Claude global history reader'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-332: Claude global history reader
 
 **Plan:** PLAN-050 · Wave 2

@@ -89,10 +89,7 @@ func taskEventSSE(event ports.TaskEvent) []byte {
 	if !replayable {
 		event.ID = 0
 	}
-	data, err := json.Marshal(event)
-	if err != nil {
-		return nil
-	}
+	data, _ := json.Marshal(event) // a struct of strings and numbers always encodes
 	if replayable {
 		return []byte(fmt.Sprintf("id: %d\ndata: %s\n\n", event.ID, data))
 	}

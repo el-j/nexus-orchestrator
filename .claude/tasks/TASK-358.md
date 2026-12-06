@@ -1,3 +1,10 @@
+---
+id: TASK-358
+title: 'Add Streamable HTTP transport support'
+planId: PLAN-052
+status: done
+---
+
 # TASK-358: Add Streamable HTTP transport support
 
 **Plan:** PLAN-052 | **Wave:** 3 | **Status:** done

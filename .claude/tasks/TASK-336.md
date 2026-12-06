@@ -1,3 +1,11 @@
+---
+id: TASK-336
+title: 'HTTP API — activity endpoints + SSE events'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-336: HTTP API — activity endpoints + SSE events
 
 **Plan:** PLAN-050 · Wave 3

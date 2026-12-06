@@ -134,6 +134,9 @@ type Runtime struct {
 // newWatcher creates the workspace watcher; tests replace it to make creation fail.
 var newWatcher = fs_watcher.New
 
+// newConfinedWriter builds the workspace-confined file writer; tests replace it to fail.
+var newConfinedWriter = fs_writer.NewWithRoots
+
 // Start opens the database, wires every service and starts the REST API, the
 // MCP server and the background scans. The servers run until ctx is cancelled or
 // Close is called. The caller must Close the returned Runtime. Log output is
@@ -141,19 +144,9 @@ var newWatcher = fs_watcher.New
 func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, error) {
 	cfg = cfg.withDefaults()
 
-	var workspacePolicy ports.WorkspacePolicy
-	var writer ports.FileWriter = fs_writer.New()
-	if len(cfg.WorkspaceRoots) > 0 {
-		manager, err := fs_workspace.New(cfg.WorkspaceRoots)
-		if err != nil {
-			return nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
-		}
-		confinedWriter, err := fs_writer.NewWithRoots(cfg.WorkspaceRoots)
-		if err != nil {
-			return nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
-		}
-		workspacePolicy = manager
-		writer = confinedWriter
+	workspacePolicy, writer, err := configureWorkspaces(cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	if cfg.DBPath == DefaultDBPath() && filepath.IsAbs(cfg.DBPath) {
@@ -228,19 +221,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	services.WithPlanFileRepo(repo_sqlite.NewPlanFileRepo(repo))(orch)
 	services.WithUsageRepo(repo_sqlite.NewUsageRepo(repo))(orch) // tokens and cost per call, GET /api/usage
 
-	// Register every persisted, enabled provider.
-	if cfgs, err := providerConfigRepo.ListProviderConfigs(runCtx); err != nil {
-		log.Printf("startup: list provider configs: %v", err)
-	} else {
-		for _, pc := range cfgs {
-			if !pc.Enabled {
-				continue
-			}
-			if err := orch.RegisterCloudProvider(pc); err != nil {
-				log.Printf("startup: register persisted provider %q: %v", pc.Name, err)
-			}
-		}
-	}
+	registerPersistedProviders(runCtx, providerConfigRepo, orch)
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
@@ -262,6 +243,40 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	})
 	rt.goRun(func() { rt.scanLoop(runCtx) })
 	return rt, nil
+}
+
+// configureWorkspaces builds the workspace policy and the file writer confined to it.
+// Without configured roots the policy is nil and the writer is unconfined.
+func configureWorkspaces(cfg Config) (ports.WorkspacePolicy, ports.FileWriter, error) {
+	if len(cfg.WorkspaceRoots) == 0 {
+		return nil, fs_writer.New(), nil
+	}
+	manager, err := fs_workspace.New(cfg.WorkspaceRoots)
+	if err != nil {
+		return nil, nil, fmt.Errorf("bootstrap: configure workspaces: %w", err)
+	}
+	confinedWriter, err := newConfinedWriter(cfg.WorkspaceRoots)
+	if err != nil {
+		return nil, nil, fmt.Errorf("bootstrap: configure workspace writer: %w", err)
+	}
+	return manager, confinedWriter, nil
+}
+
+// registerPersistedProviders registers every persisted, enabled provider; failures are logged.
+func registerPersistedProviders(ctx context.Context, store ports.ProviderConfigRepository, orch *services.OrchestratorService) {
+	cfgs, err := store.ListProviderConfigs(ctx)
+	if err != nil {
+		log.Printf("startup: list provider configs: %v", err)
+		return
+	}
+	for _, pc := range cfgs {
+		if !pc.Enabled {
+			continue
+		}
+		if err := orch.RegisterCloudProvider(pc); err != nil {
+			log.Printf("startup: register persisted provider %q: %v", pc.Name, err)
+		}
+	}
 }
 
 // goRun starts fn in a goroutine that Close waits for.

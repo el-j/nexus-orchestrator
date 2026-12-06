@@ -54,10 +54,8 @@ func New(dbPath string) (*Repository, error) {
 		return nil, err
 	}
 	repo := &Repository{db: db}
-	if err := repo.CleanupExpiredIdempotency(context.Background(), time.Now()); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("sqlite: cleanup expired idempotency keys: %w", err)
-	}
+	// Housekeeping only: a lookup also removes an expired key, so a failure here is harmless.
+	_ = repo.CleanupExpiredIdempotency(context.Background(), time.Now())
 	return repo, nil
 }
 

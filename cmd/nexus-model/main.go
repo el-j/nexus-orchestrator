@@ -57,13 +57,7 @@ func isLoopbackHost(host string) bool {
 // loopbackGuard blocks nonlocal Host and cross-origin browser requests.
 func loopbackGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := r.Host
-		if h, _, err := net.SplitHostPort(host); err == nil {
-			host = h
-		} else {
-			host = strings.TrimPrefix(strings.TrimSuffix(host, "]"), "[")
-		}
-		if !isLoopbackHost(host) {
+		if !isLoopbackHost(hostOnly(r.Host)) {
 			http.Error(w, "invalid host", http.StatusForbidden)
 			return
 		}
@@ -81,6 +75,58 @@ func loopbackGuard(next http.Handler) http.Handler {
 	})
 }
 
+// hostOnly strips the port and any IPv6 brackets from a Host header value.
+func hostOnly(hostport string) string {
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		return h
+	}
+	return strings.TrimPrefix(strings.TrimSuffix(hostport, "]"), "[")
+}
+
+// requireLoopback refuses a listener that is not bound to a loopback address.
+func requireLoopback(addr net.Addr) error {
+	if tcp, ok := addr.(*net.TCPAddr); !ok || !tcp.IP.IsLoopback() {
+		return fmt.Errorf("nexus-model: listen address is not loopback: %s", addr)
+	}
+	return nil
+}
+
+// serveOutcome turns the result of Serve into an error: a deliberate shutdown is not one.
+func serveOutcome(err error) error {
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return fmt.Errorf("nexus-model: serve: %w", err)
+}
+
+// shutdownServer stops the server gracefully within timeout (forcing it afterwards) and reports
+// how Serve ended.
+func shutdownServer(srv *http.Server, done <-chan error, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		return fmt.Errorf("nexus-model: shutdown: %w", errors.Join(err, srv.Close()))
+	}
+	return serveOutcome(<-done)
+}
+
+// closeModel closes a model, logging why when it cannot be closed.
+func closeModel(closer io.Closer, when string) {
+	if closer == nil {
+		return
+	}
+	if err := closer.Close(); err != nil {
+		log.Printf("nexus-model: close model %s: %v", when, err)
+	}
+}
+
+const shutdownTimeout = 10 * time.Second
+
+// listen opens the TCP listener; tests replace it to reach the server's own failures.
+var listen = func(ctx context.Context, addr string) (net.Listener, error) {
+	return (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+}
+
 type handlerFactory func(...string) (http.Handler, io.Closer, error)
 
 type loadedModel struct {
@@ -95,13 +141,13 @@ type handlerSlot struct {
 
 // run serves loading responses until the model is ready and shuts down on cancellation.
 func run(ctx context.Context, cfg config, create handlerFactory) (result error) {
-	listener, err := net.Listen("tcp", cfg.addr)
+	listener, err := listen(ctx, cfg.addr)
 	if err != nil {
 		return fmt.Errorf("nexus-model: listen: %w", err)
 	}
-	defer listener.Close()
-	if addr, ok := listener.Addr().(*net.TCPAddr); !ok || !addr.IP.IsLoopback() {
-		return fmt.Errorf("nexus-model: listen address is not loopback: %s", listener.Addr())
+	defer func() { _ = listener.Close() }()
+	if err := requireLoopback(listener.Addr()); err != nil {
+		return err
 	}
 
 	var handler atomic.Pointer[handlerSlot]
@@ -123,24 +169,10 @@ func run(ctx context.Context, cfg config, create handlerFactory) (result error) 
 		select {
 		case loaded <- loadedModel{handler: h, closer: closer, err: err}:
 		case <-loadCtx.Done():
-			if closer != nil {
-				if err := closer.Close(); err != nil {
-					log.Printf("nexus-model: close model after canceled load: %v", err)
-				}
-			}
+			closeModel(closer, "after canceled load")
 		}
 	}()
-	shutdown := func() error {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("nexus-model: shutdown: %w", errors.Join(err, srv.Close()))
-		}
-		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("nexus-model: serve: %w", err)
-		}
-		return nil
-	}
+	shutdown := func() error { return shutdownServer(srv, done, shutdownTimeout) }
 	select {
 	case model := <-loaded:
 		if model.err != nil {
@@ -154,34 +186,40 @@ func run(ctx context.Context, cfg config, create handlerFactory) (result error) 
 		handler.Store(&handlerSlot{handler: model.handler})
 		log.Printf("nexus-model: model ready")
 	case err := <-done:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("nexus-model: serve: %w", err)
-		}
-		return nil
+		return serveOutcome(err)
 	case <-ctx.Done():
 		return shutdown()
 	}
 	select {
 	case err := <-done:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("nexus-model: serve: %w", err)
-		}
+		return serveOutcome(err)
 	case <-ctx.Done():
 		return shutdown()
 	}
-	return nil
 }
 
-// main configures and runs the standalone model service.
-func main() {
-	cfg, err := parseConfig(os.Args[1:])
+// execute parses args, serves until interrupted and returns the process exit code.
+func execute(ctx context.Context, args []string, stderr io.Writer, create handlerFactory) int {
+	cfg, err := parseConfig(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fmt.Fprintln(stderr, err)
+		return 2
 	}
+	if err := run(ctx, cfg, create); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// runMain wires process signals to execute so deferred cleanup runs before os.Exit.
+func runMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, cfg, server.NewHandler); err != nil {
-		log.Fatal(err)
-	}
+	return execute(ctx, os.Args[1:], os.Stderr, server.NewHandler)
+}
+
+// main runs the standalone model service.
+func main() {
+	os.Exit(runMain())
 }

@@ -1,3 +1,10 @@
+---
+id: TASK-290
+title: 'TS tests for AgentDetector + delegation command'
+planId: PLAN-044
+status: done
+---
+
 # TASK-290 — TS tests for AgentDetector + delegation command
 
 **Plan:** PLAN-044  

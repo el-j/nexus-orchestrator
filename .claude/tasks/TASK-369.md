@@ -1,3 +1,10 @@
+---
+id: TASK-369
+title: 'Providers view — Add "AI Coding Tools" section with discovered agents'
+planId: PLAN-054
+status: done
+---
+
 # TASK-369: Providers view — Add "AI Coding Tools" section with discovered agents
 
 **Plan:** PLAN-054 | **Wave:** 1 | **Status:** done | **Role:** frontend

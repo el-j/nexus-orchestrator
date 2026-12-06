@@ -1,3 +1,10 @@
+---
+id: TASK-381
+title: 'HTTP API test — NO_PROVIDER cancel pipeline + promote pre-flight'
+planId: PLAN-055
+status: done
+---
+
 # TASK-381: HTTP API test — NO_PROVIDER cancel pipeline + promote pre-flight
 
 **Plan:** PLAN-055 | **Wave:** 4 | **Status:** done | **Role:** testing

@@ -1,3 +1,11 @@
+---
+id: TASK-340
+title: 'AIActivityCard component'
+role: 'UI Designer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-340: AIActivityCard component
 
 **Plan:** PLAN-050 · Wave 4

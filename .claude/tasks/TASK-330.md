@@ -1,3 +1,11 @@
+---
+id: TASK-330
+title: 'Extend AISession domain with activity fields'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-330: Extend AISession domain with activity fields
 
 **Plan:** PLAN-050 · Wave 1

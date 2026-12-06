@@ -1,3 +1,11 @@
+---
+id: TASK-058
+title: 'QA: tests for all PLAN-006 additions'
+role: 'qa'
+planId: PLAN-006
+status: done
+---
+
 # TASK-058 — QA: tests for all PLAN-006 additions
 
 **Plan:** PLAN-006  

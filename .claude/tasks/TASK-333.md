@@ -1,3 +1,11 @@
+---
+id: TASK-333
+title: 'Continue sessions activity reader'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-333: Continue sessions activity reader
 
 **Plan:** PLAN-050 · Wave 2

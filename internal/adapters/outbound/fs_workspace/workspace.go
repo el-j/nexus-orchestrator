@@ -2,12 +2,9 @@
 package fs_workspace
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,6 +45,9 @@ func New(paths []string) (*Manager, error) {
 	}
 	return m, nil
 }
+
+// absPath makes a path absolute; tests replace it to fail.
+var absPath = filepath.Abs
 
 // within reports whether path is equal to or below root.
 func within(root, path string) bool {
@@ -96,7 +96,7 @@ func (m *Manager) Resolve(id, path string) (string, error) {
 	} else if path == "" {
 		return "", fmt.Errorf("fs_workspace: empty project path: %w", domain.ErrPathNotAllowed)
 	}
-	abs, err := filepath.Abs(path)
+	abs, err := absPath(path)
 	if err != nil {
 		return "", fmt.Errorf("fs_workspace: absolute project path: %w", err)
 	}
@@ -104,6 +104,17 @@ func (m *Manager) Resolve(id, path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("fs_workspace: resolve project: %w", err)
 	}
+	project, err := m.locate(id, real)
+	if err != nil {
+		return "", err
+	}
+	_ = project.Close()
+	return real, nil
+}
+
+// locate opens the directory real through the first identity-checked root that contains it; a
+// non-empty id restricts the search to that workspace.
+func (m *Manager) locate(id, real string) (*os.Root, error) {
 	for _, r := range m.roots {
 		if id != "" && r.id != id {
 			continue
@@ -114,17 +125,17 @@ func (m *Manager) Resolve(id, path string) (string, error) {
 		}
 		realRoot, err := filepath.EvalSymlinks(r.path)
 		if err == nil && within(realRoot, real) {
-			rel, relErr := filepath.Rel(realRoot, real)
+			rel, _ := filepath.Rel(realRoot, real) // cannot fail: real lies within realRoot
 			project, openErr := dir.OpenRoot(rel)
-			if relErr == nil && openErr == nil {
-				_ = project.Close()
-				_ = dir.Close()
-				return real, nil
+			_ = dir.Close()
+			if openErr == nil {
+				return project, nil
 			}
+			continue
 		}
 		_ = dir.Close()
 	}
-	return "", fmt.Errorf("fs_workspace: path outside configured roots: %w", domain.ErrPathNotAllowed)
+	return nil, fmt.Errorf("fs_workspace: path outside configured roots: %w", domain.ErrPathNotAllowed)
 }
 
 // OpenProject opens a project within an identity-checked workspace root.
@@ -133,26 +144,7 @@ func (m *Manager) OpenProject(path string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range m.roots {
-		dir, err := r.open()
-		if err != nil {
-			continue
-		}
-		realRoot, err := filepath.EvalSymlinks(r.path)
-		if err == nil && within(realRoot, real) {
-			rel, relErr := filepath.Rel(realRoot, real)
-			if relErr == nil {
-				project, openErr := dir.OpenRoot(rel)
-				_ = dir.Close()
-				if openErr == nil {
-					return project, nil
-				}
-				return nil, fmt.Errorf("fs_workspace: open project: %w", openErr)
-			}
-		}
-		_ = dir.Close()
-	}
-	return nil, fmt.Errorf("fs_workspace: open project outside configured roots: %w", domain.ErrPathNotAllowed)
+	return m.locate("", real)
 }
 
 // List returns root existence and actual daemon writability.
@@ -199,75 +191,6 @@ func (m *Manager) ValidateChild(project, path string) error {
 	}
 	if !within(realProject, resolved) {
 		return fmt.Errorf("fs_workspace: child outside project: %w", domain.ErrPathNotAllowed)
-	}
-	return nil
-}
-
-// Probe compares a client-created nonce and independently verifies daemon writability.
-// The client retains ownership of its nonce file and must remove it.
-func (m *Manager) Probe(id, path, nonce string) error {
-	r, ok := m.find(id)
-	if !ok || !filepath.IsLocal(path) || len(nonce) < 32 || len(nonce) > 256 {
-		return fmt.Errorf("fs_workspace: invalid probe: %w", domain.ErrPathNotAllowed)
-	}
-	dir, err := r.open()
-	if err != nil {
-		return fmt.Errorf("fs_workspace: open workspace: %w", err)
-	}
-	defer dir.Close()
-	f, err := dir.Open(path)
-	if err != nil {
-		return fmt.Errorf("fs_workspace: read client nonce: %w", err)
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("fs_workspace: client nonce must be a regular file")
-	}
-	data, err := io.ReadAll(io.LimitReader(f, 257))
-	if err != nil {
-		return fmt.Errorf("fs_workspace: read client nonce: %w", err)
-	}
-	if subtle.ConstantTimeCompare(data, []byte(nonce)) != 1 {
-		return fmt.Errorf("fs_workspace: client nonce mismatch")
-	}
-	if err := checkWritable(dir); err != nil {
-		return fmt.Errorf("fs_workspace: check daemon writability: %w", err)
-	}
-	return nil
-}
-
-// checkWritable writes, reads and removes a unique daemon-owned probe file.
-func checkWritable(dir *os.Root) error {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return fmt.Errorf("fs_workspace: generate probe name: %w", err)
-	}
-	name := ".nexus-probe-" + hex.EncodeToString(b)
-	f, err := dir.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("fs_workspace: create probe: %w", err)
-	}
-	_, writeErr := f.Write(b)
-	closeErr := f.Close()
-	if writeErr != nil {
-		_ = dir.Remove(name)
-		return fmt.Errorf("fs_workspace: write probe: %w", writeErr)
-	}
-	if closeErr != nil {
-		_ = dir.Remove(name)
-		return fmt.Errorf("fs_workspace: close probe: %w", closeErr)
-	}
-	data, readErr := dir.ReadFile(name)
-	removeErr := dir.Remove(name)
-	if readErr != nil {
-		return fmt.Errorf("fs_workspace: read probe: %w", readErr)
-	}
-	if subtle.ConstantTimeCompare(data, b) != 1 {
-		return fmt.Errorf("fs_workspace: probe readback mismatch")
-	}
-	if removeErr != nil {
-		return fmt.Errorf("fs_workspace: remove probe: %w", removeErr)
 	}
 	return nil
 }

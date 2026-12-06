@@ -1,3 +1,10 @@
+---
+id: TASK-374
+title: 'Add provider pre-flight soft-check to PromoteTask'
+planId: PLAN-055
+status: done
+---
+
 # TASK-374: Add provider pre-flight soft-check to PromoteTask
 
 **Plan:** PLAN-055 | **Wave:** 1 | **Status:** done | **Role:** backend

@@ -1,3 +1,11 @@
+---
+id: TASK-335
+title: 'ActivityService — periodic polling + session bridge'
+role: 'Senior Developer'
+planId: PLAN-050
+status: done
+---
+
 # TASK-335: ActivityService — periodic polling + session bridge
 
 **Plan:** PLAN-050 · Wave 3
