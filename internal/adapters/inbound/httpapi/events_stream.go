@@ -14,6 +14,9 @@ import (
 	"nexus-orchestrator/internal/core/ports"
 )
 
+// eventPollInterval is how often a durable subscriber catches up from the journal; tests shorten it.
+var eventPollInterval = time.Second
+
 // eventStream is the per-connection state of one /api/events subscriber.
 type eventStream struct {
 	w       http.ResponseWriter
@@ -75,7 +78,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	// catch up even when the last notification was dropped by a full queue.
 	var tick <-chan time.Time
 	if s.eventReplay != nil {
-		ticker := time.NewTicker(time.Second)
+		ticker := time.NewTicker(eventPollInterval)
 		defer ticker.Stop()
 		tick = ticker.C
 	}

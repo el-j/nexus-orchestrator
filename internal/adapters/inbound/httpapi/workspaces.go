@@ -130,14 +130,12 @@ func (s *Server) checkBodyFile(r *http.Request, project, key, file string) *work
 		}
 		return &workspaceDenial{"workspace project path required", http.StatusForbidden}
 	}
+	rel := file
+	var relErr error
 	if filepath.IsAbs(file) && key != "targetFile" {
-		rel, err := filepath.Rel(project, file)
-		if err != nil {
-			return errFileNotAllowed
-		}
-		file = rel
+		rel, relErr = filepath.Rel(project, file)
 	}
-	if s.workspaces.ValidateChild(project, file) != nil {
+	if relErr != nil || s.workspaces.ValidateChild(project, rel) != nil {
 		return errFileNotAllowed
 	}
 	return nil

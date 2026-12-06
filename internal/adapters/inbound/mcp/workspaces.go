@@ -23,10 +23,7 @@ func (s *Server) toolListWorkspaces() (callToolResult, error) {
 	if s.workspaces != nil {
 		list = s.workspaces.List()
 	}
-	data, err := json.Marshal(list)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: list workspaces: %w", err)
-	}
+	data, _ := json.Marshal(list) // a list of strings always encodes
 	return textResult(string(data)), nil
 }
 
@@ -49,10 +46,7 @@ func (s *Server) validateWorkspaceArguments(tool string, args json.RawMessage) (
 	if err := s.validateContextFiles(project, fields); err != nil {
 		return nil, err
 	}
-	data, err := json.Marshal(fields)
-	if err != nil {
-		return nil, fmt.Errorf("mcp: encode arguments: %w", err)
-	}
+	data, _ := json.Marshal(fields) // fields came from valid JSON and only had strings added
 	return data, nil
 }
 
@@ -106,14 +100,11 @@ func (s *Server) validateArgumentFiles(tool, project string, fields map[string]j
 			}
 			return fmt.Errorf("mcp: project path required")
 		}
-		if filepath.IsAbs(file) && key != "targetFile" {
-			rel, err := filepath.Rel(project, file)
-			if err != nil {
-				return fmt.Errorf("mcp: relative file path: %w", err)
-			}
-			file = rel
+		rel, err := relativeToProject(project, file, key)
+		if err == nil {
+			err = s.workspaces.ValidateChild(project, rel)
 		}
-		if err := s.workspaces.ValidateChild(project, file); err != nil {
+		if err != nil {
 			return fmt.Errorf("mcp: validate file path: %w", err)
 		}
 	}
@@ -136,4 +127,13 @@ func (s *Server) validateContextFiles(project string, fields map[string]json.Raw
 		}
 	}
 	return nil
+}
+
+// relativeToProject expresses an absolute file argument relative to its project; a target file
+// is already relative to it.
+func relativeToProject(project, file, key string) (string, error) {
+	if !filepath.IsAbs(file) || key == "targetFile" {
+		return file, nil
+	}
+	return filepath.Rel(project, file)
 }
