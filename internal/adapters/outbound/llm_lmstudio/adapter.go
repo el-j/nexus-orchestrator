@@ -84,7 +84,7 @@ func (a *Adapter) do(ctx context.Context, method, url string, body []byte) (*htt
 }
 
 // ProviderName identifies this adapter.
-func (a *Adapter) ProviderName() string { return "LM Studio" }
+func (*Adapter) ProviderName() string { return "LM Studio" }
 
 // BaseURL returns the configured endpoint URL for this adapter.
 func (a *Adapter) BaseURL() string { return a.baseURL }

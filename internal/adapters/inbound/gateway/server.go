@@ -221,7 +221,7 @@ func (s *Server) handleStreamingChat(w http.ResponseWriter, r *http.Request, req
 }
 
 // writeSSEChunk writes a single serialized SSE chunk to the response writer.
-func (s *Server) writeSSEChunk(w http.ResponseWriter, flusher http.Flusher, chunk ChatCompletionChunk) {
+func (*Server) writeSSEChunk(w http.ResponseWriter, flusher http.Flusher, chunk ChatCompletionChunk) {
 	data, err := json.Marshal(chunk)
 	if err == nil {
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
@@ -247,7 +247,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleHealth returns basic service liveness.
-func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+func (*Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"status":"ok","service":"nexus-router"}`))
@@ -259,7 +259,7 @@ func (s *Server) handleNotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeError serializes and writes an OpenAI-style JSON error response.
-func (s *Server) writeError(w http.ResponseWriter, status int, msg, errType string) {
+func (*Server) writeError(w http.ResponseWriter, status int, msg, errType string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(APIError{

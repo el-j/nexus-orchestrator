@@ -208,7 +208,7 @@ func (s *Scanner) probePort(ctx context.Context, t portTarget) ([]domain.Discove
 	}
 	conn.Close()
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", t.port, t.endpoint)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) // the URL is built from a port number: it always parses
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody) // the URL is built from a port number: it always parses
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
 		return nil, nil // something listens there, but it does not speak HTTP
@@ -240,7 +240,7 @@ func (s *Scanner) probePort(ctx context.Context, t portTarget) ([]domain.Discove
 // loaded in memory and whether any generation is actively in progress.
 func (s *Scanner) probeOllamaPS(ctx context.Context, port int) (activeModels []string, generating bool) {
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/ps", port)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) // the URL is built from a port number: it always parses
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody) // the URL is built from a port number: it always parses
 	resp, err := s.httpClient.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		if resp != nil {
@@ -286,16 +286,10 @@ func makePortProvider(t portTarget, models []string, activeModels []string, gene
 	}
 }
 
-// parseModels returns the model names advertised in an OpenAI-style
-// ({"data":[{"id":...}]}) or Ollama-style ({"models":[{"name":...}]}) listing.
-func parseModels(body []byte) []string {
-	models, _ := parseModelList(body)
-	return models
-}
-
-// parseModelList is parseModels plus a flag telling whether body has the shape
-// of a model listing at all (a "data" or "models" array, possibly empty). An
-// idle server with no model loaded is still a valid listing.
+// parseModelList returns the model names advertised in an OpenAI-style
+// ({"data":[{"id":...}]}) or Ollama-style ({"models":[{"name":...}]}) listing, plus a flag
+// telling whether body has the shape of a model listing at all (a "data" or "models" array,
+// possibly empty). An idle server with no model loaded is still a valid listing.
 func parseModelList(body []byte) (models []string, ok bool) {
 	var shape struct {
 		Data []struct {
@@ -332,7 +326,7 @@ func parseModelList(body []byte) (models []string, ok bool) {
 }
 
 // probeCLI looks for a client program on the search path and reports it.
-func (s *Scanner) probeCLI(ctx context.Context, t cliTarget) ([]domain.DiscoveredProvider, error) {
+func (*Scanner) probeCLI(ctx context.Context, t cliTarget) ([]domain.DiscoveredProvider, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -348,7 +342,7 @@ func (s *Scanner) probeCLI(ctx context.Context, t cliTarget) ([]domain.Discovere
 }
 
 // probeProcess reports a provider whose process is running.
-func (s *Scanner) probeProcess(ctx context.Context, p processPattern) ([]domain.DiscoveredProvider, error) {
+func (*Scanner) probeProcess(ctx context.Context, p processPattern) ([]domain.DiscoveredProvider, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

@@ -52,7 +52,7 @@ func newQueueCmd(orch ports.Orchestrator) *cobra.Command {
 	list := &cobra.Command{
 		Use:   "list",
 		Short: "List all pending and processing tasks",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			tasks, err := orch.GetQueue()
 			if err != nil {
 				return fmt.Errorf("queue list: %w", err)
@@ -109,7 +109,7 @@ func newDraftCmd(orch ports.Orchestrator) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "draft",
 		Short: "Create a draft task without queuing it",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			task := domain.Task{
 				ProjectPath:  project,
 				Instruction:  instruction,
@@ -156,7 +156,7 @@ func newBacklogCmd(orch ports.Orchestrator) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "backlog",
 		Short: "List backlog (DRAFT/BACKLOG) tasks for a project",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			tasks, err := orch.GetBacklog(project)
 			if err != nil {
 				return fmt.Errorf("cli: backlog: %w", err)
@@ -280,7 +280,7 @@ func NewProvidersCmd(orch ports.Orchestrator) *cobra.Command {
 	return &cobra.Command{
 		Use:   "providers",
 		Short: "Show the status of all registered LLM backends",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			providers, err := orch.GetProviders()
 			if err != nil {
 				return fmt.Errorf("providers: %w", err)

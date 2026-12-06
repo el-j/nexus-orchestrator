@@ -58,7 +58,7 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Start the OpenAI-compatible reverse proxy HTTP server",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg := gateway.Config{
 				APIKey:      apiKey,
 				DefaultRole: role,
@@ -186,7 +186,7 @@ func newRouterStatusCmd(discovery *services.DiscoveryService, orch ports.Orchest
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Show status of LLM providers and active cooldowns",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			var providers []ports.ProviderInfo
 			if orch != nil {
@@ -228,7 +228,7 @@ func newRouterLocalRoutingCmd(gw *gateway.Gateway) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "routing",
 		Short: "Preview provider routing chain and ladder",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			chain, ladder, err := gw.ResolveChain(cmd.Context(), role, project)
 			if err != nil {
 				return fmt.Errorf("routing preview: %w", err)
@@ -259,7 +259,7 @@ func newRouterLocalProvidersCmd(discovery *services.DiscoveryService) *cobra.Com
 	return &cobra.Command{
 		Use:   "providers",
 		Short: "List registered providers in JSON format",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if discovery == nil {
 				return errors.New("discovery service not available")
 			}

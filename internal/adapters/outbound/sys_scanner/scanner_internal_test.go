@@ -154,7 +154,7 @@ func TestMergeProvidersAndStatusRank(t *testing.T) {
 	}
 }
 
-func TestParseModels_Shapes(t *testing.T) {
+func TestParseModelList_Shapes(t *testing.T) {
 	cases := map[string]string{
 		`{"data":[{"id":"a"},{"id":"b"}]}`:                    "a,b",
 		`{"models":[{"name":"x"}]}`:                           "x",
@@ -164,8 +164,9 @@ func TestParseModels_Shapes(t *testing.T) {
 		``:            "",
 	}
 	for in, want := range cases {
-		if got := strings.Join(parseModels([]byte(in)), ","); got != want {
-			t.Errorf("parseModels(%q) = %q, want %q", in, got, want)
+		models, _ := parseModelList([]byte(in))
+		if got := strings.Join(models, ","); got != want {
+			t.Errorf("parseModelList(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

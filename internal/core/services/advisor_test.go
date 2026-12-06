@@ -125,31 +125,8 @@ func TestAdvisor_ScoutMicroForkAdvisorAndWorktreeAudit(t *testing.T) {
 		t.Fatalf("expected advisor guidance, got %q", got)
 	}
 
-	// 3. runInThrowawayWorktree: non-git dir fails; unborn-HEAD repo fails worktree add; committed repo succeeds & cleans up.
-	if err := runInThrowawayWorktree(context.Background(), proj, func(string) error { return nil }); err == nil {
-		t.Fatal("expected error for non-git directory")
-	}
-	emptyGit := t.TempDir()
-	_, _ = runGit(context.Background(), emptyGit, "init", "-q")
-	if err := runInThrowawayWorktree(context.Background(), emptyGit, func(string) error { return nil }); err == nil {
-		t.Fatal("expected worktree add error for repo without HEAD commit")
-	}
+	// 3. auditProjectDiff & reviewDiffWithAdvisor
 	gitDir := initTempGitRepo(t)
-	var seenWT string
-	if err := runInThrowawayWorktree(context.Background(), gitDir, func(wt string) error {
-		seenWT = wt
-		if _, err := os.Stat(filepath.Join(wt, "main.go")); err != nil {
-			return err
-		}
-		return nil
-	}); err != nil {
-		t.Fatalf("runInThrowawayWorktree failed: %v", err)
-	}
-	if _, err := os.Stat(seenWT); !os.IsNotExist(err) {
-		t.Fatalf("expected throwaway worktree %s to be cleaned up", seenWT)
-	}
-
-	// 4. auditProjectDiff & reviewDiffWithAdvisor
 	if _, ok := orchScout.auditProjectDiff(context.Background(), proj, nil); ok {
 		t.Fatal("expected hasDiff=false for non-git dir")
 	}

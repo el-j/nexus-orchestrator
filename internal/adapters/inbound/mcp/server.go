@@ -307,7 +307,7 @@ func StartMCPServerWithWorkspaces(ctx context.Context, orch ports.Orchestrator, 
 // ----- HTTP handlers -----
 
 // handleHealth answers the unauthenticated liveness probe.
-func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+func (*Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
@@ -367,7 +367,7 @@ func (s *Server) processRPC(w http.ResponseWriter, r *http.Request, req rpcReque
 
 // handleInitialize answers the MCP handshake with the protocol version, the tools capability and the
 // server info.
-func (s *Server) handleInitialize(w http.ResponseWriter, req rpcRequest) {
+func (*Server) handleInitialize(w http.ResponseWriter, req rpcRequest) {
 	result := initializeResult{
 		ProtocolVersion: "2024-11-05",
 		Capabilities:    capabilities{Tools: map[string]any{}},

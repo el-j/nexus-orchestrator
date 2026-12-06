@@ -70,7 +70,8 @@ func (s *DiscoveryService) ReplaceProvider(c ports.LLMClient) {
 		}
 		kept = append(kept, old)
 	}
-	s.availableClients = append(kept, c)
+	kept = append(kept, c)
+	s.availableClients = kept
 }
 
 // RemoveProvider removes the first registered provider whose ProviderName()

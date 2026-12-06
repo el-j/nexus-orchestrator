@@ -298,7 +298,7 @@ func (o *OrchestratorService) firstFailedTaskReason(taskIDs []string) string {
 }
 
 // markAutoStopped sets the run to AutoPhaseStopped unless already terminal.
-func (o *OrchestratorService) markAutoStopped(state *autoRunState) {
+func (*OrchestratorService) markAutoStopped(state *autoRunState) {
 	state.update(func(r *domain.AutoModeRun) {
 		if !r.Phase.IsTerminal() {
 			r.Phase = domain.AutoPhaseStopped

@@ -13,7 +13,7 @@ import (
 )
 
 // handleProviders lists the providers the daemon knows with their models and health.
-func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleProviders(w http.ResponseWriter, _ *http.Request) {
 	providers, err := s.orch.GetProviders()
 	if err != nil {
 		log.Printf("httpapi: get providers: %v", err)
@@ -163,7 +163,7 @@ func (s *Server) handleRemoveProviderConfig(w http.ResponseWriter, r *http.Reque
 }
 
 // handleGetDiscoveredProviders lists what the last scan found on this machine, without scanning again.
-func (s *Server) handleGetDiscoveredProviders(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetDiscoveredProviders(w http.ResponseWriter, _ *http.Request) {
 	providers, err := s.orch.GetDiscoveredProviders()
 	if err != nil {
 		writeJSONError(w, "failed to get discovered providers", http.StatusInternalServerError)

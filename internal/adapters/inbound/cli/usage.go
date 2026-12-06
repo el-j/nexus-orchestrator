@@ -18,7 +18,7 @@ func newUsageCmd(orch ports.Orchestrator) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "usage",
 		Short: "Show the tokens and cost the models consumed, per provider, model and role",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			q, ok := orch.(ports.UsageQuerier)
 			if !ok {
 				return fmt.Errorf("usage: the usage ledger is not available")

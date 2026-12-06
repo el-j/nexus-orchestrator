@@ -481,7 +481,7 @@ func writeVerificationCommands(sb *strings.Builder, stackStr string) {
 }
 
 // fitOnboarding cuts text to the token budget, marking the cut.
-func (b *BrainServiceImpl) fitOnboarding(result string, maxTokens int) string {
+func (*BrainServiceImpl) fitOnboarding(result string, maxTokens int) string {
 	if estimateStringTokens(result) > maxTokens {
 		if maxChars := maxTokens * 4; len(result) > maxChars {
 			result = cutUTF8(result, maxChars) + "\n\n...[Onboarding context truncated to fit token budget]"

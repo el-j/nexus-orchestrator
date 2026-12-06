@@ -49,7 +49,7 @@ func NewClaudeHistoryReaderAt(path string) *ClaudeHistoryReader {
 }
 
 // SourceName satisfies ports.ActivityReader.
-func (r *ClaudeHistoryReader) SourceName() string {
+func (*ClaudeHistoryReader) SourceName() string {
 	return "claude-history"
 }
 

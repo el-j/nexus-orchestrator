@@ -109,12 +109,12 @@ GET  /api/tasks               list tasks
 // toolHowto returns the complete integration guide as a text block.
 // This is the in-protocol equivalent of GET /api/howto — useful when an AI
 // agent has only MCP access and no direct HTTP connectivity.
-func (s *Server) toolHowto() (callToolResult, error) {
+func (*Server) toolHowto() (callToolResult, error) {
 	return textResult(howtoGuide), nil
 }
 
 // toolHowtoBrief returns an ultra-compact integration guide for small-context models.
-func (s *Server) toolHowtoBrief() (callToolResult, error) {
+func (*Server) toolHowtoBrief() (callToolResult, error) {
 	guide := `nexusOrchestrator — Quick Start (compact edition)
 ==================================================
 You are connected to nexusOrchestrator, an AI task orchestration server.

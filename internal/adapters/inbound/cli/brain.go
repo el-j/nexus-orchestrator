@@ -67,7 +67,7 @@ func newBrainMcpCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Run a dedicated Nexus Brain MCP server exposing knowledge tools",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			srv := mcp.NewMcpServer(nil, brain)
 			if stdio || port == 0 {
 				return srv.ServeStdio(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
@@ -89,7 +89,7 @@ func newBrainStatusCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Get the knowledge base status for a project",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			status, err := brain.GetStatus(context.Background(), project)
 			if err != nil {
 				return fmt.Errorf("cli: brain status: %w", err)
@@ -111,7 +111,7 @@ func newBrainIngestCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ingest",
 		Short: "Ingest a markdown file or a single knowledge entry into the project knowledge repository",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if file == "" && content != "" {
 				k := domain.KnowledgeKind(kind)
 				if k == "" {
@@ -193,7 +193,7 @@ func newBrainInitCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			status, err := brain.InitProject(context.Background(), project, file)
 			if err != nil {
 				return fmt.Errorf("cli: brain init: %w", err)
@@ -216,7 +216,7 @@ func newBrainListCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List knowledge entries for a project, optionally filtered by kind",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			entries, err := brain.ListKnowledge(context.Background(), project, kind)
 			if err != nil {
 				return fmt.Errorf("cli: brain list: %w", err)
@@ -238,7 +238,7 @@ func newBrainDeleteCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete",
 		Short: "Delete a knowledge entry by ID",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := brain.DeleteKnowledge(context.Background(), id); err != nil {
 				return fmt.Errorf("cli: brain delete: %w", err)
 			}
@@ -259,7 +259,7 @@ func newBrainContextCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "context",
 		Short: "Assemble a token-budget-constrained context response for a project",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			q := domain.ContextQuery{
 				ProjectPath: project,
 				Question:    question,
@@ -297,7 +297,7 @@ func newBrainFileMapCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "file-map",
 		Short: "Print the file map entries for a project",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			paths, err := brain.GetFileMap(context.Background(), project, focus)
 			if err != nil {
 				return fmt.Errorf("cli: brain file-map: %w", err)

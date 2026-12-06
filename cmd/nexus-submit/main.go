@@ -223,7 +223,7 @@ func waitForCompletion(ctx context.Context, stdout, stderr io.Writer, addr, task
 			return exitFailure
 		case <-time.After(pollEvery):
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks/"+taskID, nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks/"+taskID, http.NoBody)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)
 			return exitFailure

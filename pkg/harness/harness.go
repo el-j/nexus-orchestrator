@@ -53,7 +53,7 @@ type CommandExecutor interface {
 type OSCommandExecutor struct{}
 
 // Execute executes cmdStr using sh -c in workDir.
-func (e *OSCommandExecutor) Execute(ctx context.Context, cmdStr string, workDir string) (LadderStepResult, error) {
+func (*OSCommandExecutor) Execute(ctx context.Context, cmdStr string, workDir string) (LadderStepResult, error) {
 	start := time.Now()
 	cmd := exec.CommandContext(ctx, "sh", "-c", cmdStr)
 	if workDir != "" {

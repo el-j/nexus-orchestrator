@@ -47,7 +47,7 @@ func (s *Server) toolGetProviders(args json.RawMessage) (callToolResult, error) 
 }
 
 // toolHealth serves the health tool: a fixed ok, so a client can check the connection.
-func (s *Server) toolHealth() (callToolResult, error) {
+func (*Server) toolHealth() (callToolResult, error) {
 	b, _ := json.Marshal(map[string]string{"status": "ok"})
 	return textResult(string(b)), nil
 }

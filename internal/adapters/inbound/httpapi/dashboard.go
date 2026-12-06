@@ -20,7 +20,7 @@ func generateNonce() string {
 }
 
 // handleUI serves the dashboard page with a fresh nonce in its security headers.
-func (s *Server) handleUI(w http.ResponseWriter, _ *http.Request) {
+func (*Server) handleUI(w http.ResponseWriter, _ *http.Request) {
 	nonce := generateNonce()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
