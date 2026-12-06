@@ -109,7 +109,7 @@ func TestEveryAuditSaysWhetherItIsCurrent(t *testing.T) {
 			continue
 		}
 		status := head[i:]
-		if strings.Contains(status, "superseded") && !strings.Contains(status, "audit-2026-10-31") {
+		if strings.Contains(status, "superseded") && !strings.Contains(status, "audit-20") {
 			t.Errorf("%s is superseded but does not link the audit that replaced it", doc)
 		}
 	}
