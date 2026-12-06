@@ -5,12 +5,12 @@
 
 ## Tasks
 
-| ID | Title | Role | Completed |
-|----|-------|------|-----------|
-| TASK-199 | DiscoveryService: TTL health cache + circuit breaker backoff | backend | 2026-03-12T00:00:00Z |
-| TASK-200 | Reduce frontend provider polling interval | frontend | 2026-03-12T00:00:00Z |
-| TASK-201 | VS Code: WorkspaceScanner + WorkspaceOrchView + extension wiring | vscode | 2026-03-12T00:00:00Z |
-| TASK-202 | QA: verify health throttle, tree view, tests | qa | 2026-03-12T00:00:00Z |
+| ID       | Title                                                            | Role     | Completed            |
+| -------- | ---------------------------------------------------------------- | -------- | -------------------- |
+| TASK-199 | DiscoveryService: TTL health cache + circuit breaker backoff     | backend  | 2026-03-12T00:00:00Z |
+| TASK-200 | Reduce frontend provider polling interval                        | frontend | 2026-03-12T00:00:00Z |
+| TASK-201 | VS Code: WorkspaceScanner + WorkspaceOrchView + extension wiring | vscode   | 2026-03-12T00:00:00Z |
+| TASK-202 | QA: verify health throttle, tree view, tests                     | qa       | 2026-03-12T00:00:00Z |
 
 ## Summary
 
