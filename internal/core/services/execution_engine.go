@@ -174,10 +174,7 @@ func (o *OrchestratorService) processNext() bool {
 			logMsg = err.Error()
 		}
 		log.Printf("orchestrator: no provider for task %s (role=%q, model=%q): %s", task.ID, task.Role, task.ModelID, logMsg)
-		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logMsg); err2 != nil {
-			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-		}
-		o.updateStatusAndEmit(task.ID, domain.StatusNoProvider)
+		o.logAndSetStatus(task.ID, domain.StatusNoProvider, logMsg)
 		return true
 	}
 	var ladder []string
@@ -403,48 +400,39 @@ func (o *OrchestratorService) failAllProviders(task domain.Task, tried []string,
 // with retry on transient failures. On fatal failure it persists StatusFailed.
 // On success with a sessionRepo it appends the user and assistant messages to the session.
 func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task, llm ports.LLMClient, prompt string, sessionHistory []domain.Message) (string, error) {
+	var (
+		code string
+		err  error
+		op   = "generate code"
+	)
 	if o.sessionRepo != nil {
 		// Build the chat history using the already-loaded session (no second DB call).
 		userMsg := domain.Message{Role: domain.RoleUser, Content: prompt, CreatedAt: time.Now()}
 		history := append(append([]domain.Message(nil), sessionHistory...), userMsg)
-		code, err := nonEmpty(o.liveChat(run.ctx, task.ID, llm, history))
-		if run.ctx.Err() != nil {
-			o.finishInterrupted(task, run)
-			return "", run.ctx.Err()
-		}
-		if err != nil {
-			logEntry := fmt.Sprintf("failed via %s: %v", llm.ProviderName(), err)
-			log.Printf("orchestrator: chat for task %s: %v", task.ID, err)
-			if o.requeueForRetry(task) {
-				return "", err
-			}
-			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-			}
-			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
-			return "", err
-		}
-		return code, nil
+		op = "chat"
+		code, err = nonEmpty(o.liveChat(run.ctx, task.ID, llm, history))
+	} else {
+		code, err = nonEmpty(o.liveGenerate(run.ctx, task.ID, llm, prompt))
 	}
-
-	code, err := nonEmpty(o.liveGenerate(run.ctx, task.ID, llm, prompt))
 	if run.ctx.Err() != nil {
 		o.finishInterrupted(task, run)
 		return "", run.ctx.Err()
 	}
 	if err != nil {
-		logEntry := fmt.Sprintf("failed via %s: %v", llm.ProviderName(), err)
-		log.Printf("orchestrator: generate code for task %s: %v", task.ID, err)
-		if o.requeueForRetry(task) {
-			return "", err
-		}
-		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-		}
-		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
-		return "", err
+		return "", o.failGeneration(task, llm, op, err)
 	}
 	return code, nil
+}
+
+// failGeneration handles a failed model call: the task is queued for another try when it has any
+// left, otherwise it fails with the provider and error in its log. It returns err.
+func (o *OrchestratorService) failGeneration(task domain.Task, llm ports.LLMClient, op string, err error) error {
+	log.Printf("orchestrator: %s for task %s: %v", op, task.ID, err)
+	if o.requeueForRetry(task) {
+		return err
+	}
+	o.logAndSetStatus(task.ID, domain.StatusFailed, fmt.Sprintf("failed via %s: %v", llm.ProviderName(), err))
+	return err
 }
 
 // noteProviderError puts a provider that reported a rate limit, an exhausted quota or an overload on

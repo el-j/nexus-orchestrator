@@ -190,39 +190,21 @@ func (s *Server) toolTerminateAISession(ctx context.Context, args json.RawMessag
 
 // toolDeregisterAISession serves deregister_ai_session: the agent says it is done.
 func (s *Server) toolDeregisterAISession(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
-		SessionID string `json:"session_id"`
+	id, err := requiredStringArg(args, "deregister_ai_session", "session_id")
+	if err != nil {
+		return callToolResult{}, err
 	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid deregister_ai_session params"}
-	}
-	if p.SessionID == "" {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "session_id is required"}
-	}
-	if err := s.orch.DeregisterAISession(ctx, p.SessionID); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: deregister_ai_session: %w", err)
-	}
-	b, _ := json.Marshal(map[string]bool{"ok": true})
-	return textResult(string(b)), nil
+	return okResult("deregister_ai_session", s.orch.DeregisterAISession(ctx, id))
 }
 
 // toolHeartbeatAISession serves heartbeat_ai_session: it keeps a session from being marked
 // disconnected.
 func (s *Server) toolHeartbeatAISession(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
-		SessionID string `json:"session_id"`
+	id, err := requiredStringArg(args, "heartbeat_ai_session", "session_id")
+	if err != nil {
+		return callToolResult{}, err
 	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid heartbeat_ai_session params"}
-	}
-	if p.SessionID == "" {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "session_id is required"}
-	}
-	if err := s.orch.HeartbeatAISession(ctx, p.SessionID); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: heartbeat_ai_session: %w", err)
-	}
-	b, _ := json.Marshal(map[string]bool{"ok": true})
-	return textResult(string(b)), nil
+	return okResult("heartbeat_ai_session", s.orch.HeartbeatAISession(ctx, id))
 }
 
 // toolPurgeDisconnectedSessions serves purge_disconnected_sessions: it removes the sessions that

@@ -3,7 +3,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -78,9 +77,7 @@ func newQueueCmd(orch ports.Orchestrator) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("queue get: %w", err)
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(task)
+			return printJSON(cmd, task)
 		},
 	}
 
@@ -289,9 +286,7 @@ func NewProvidersCmd(orch ports.Orchestrator) *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), "No providers registered.")
 				return nil
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(providers)
+			return printJSON(cmd, providers)
 		},
 	}
 }

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -51,16 +52,8 @@ func (s *Server) handleRegisterProvider(w http.ResponseWriter, r *http.Request) 
 // handleRemoveProvider unregisters a running provider by name.
 func (s *Server) handleRemoveProvider(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
-	if err := s.orch.RemoveProvider(name); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "provider not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: remove provider %s: %v", name, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.RemoveProvider(name)
+	writeNoContentOrError(w, err, "provider not found", fmt.Sprintf("remove provider %s", name))
 }
 
 // handleProviderModels lists the models one provider offers.
@@ -150,16 +143,8 @@ func (s *Server) handleUpdateProviderConfig(w http.ResponseWriter, r *http.Reque
 // handleRemoveProviderConfig deletes a stored configuration; 404 when it does not exist.
 func (s *Server) handleRemoveProviderConfig(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if err := s.orch.RemoveProviderConfig(r.Context(), id); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "provider config not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: remove provider config %s: %v", id, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.RemoveProviderConfig(r.Context(), id)
+	writeNoContentOrError(w, err, "provider config not found", fmt.Sprintf("remove provider config %s", id))
 }
 
 // handleGetDiscoveredProviders lists what the last scan found on this machine, without scanning again.

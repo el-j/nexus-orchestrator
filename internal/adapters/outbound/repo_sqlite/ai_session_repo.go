@@ -61,14 +61,7 @@ func (a *AISessionRepo) GetAISessionByID(ctx context.Context, id string) (domain
 		`SELECT id, source, external_id, agent_name, project_path, status, last_activity, routed_task_ids, created_at, updated_at, delegated_to_nexus, delegation_timestamp, agent_capabilities, detection_method, model_id, current_activity, message_count, tokens_used, last_message, pid
 		 FROM ai_sessions WHERE id = ?`, id,
 	)
-	s, err := scanAISession(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.AISession{}, fmt.Errorf("repo_sqlite: get ai session: %w", domain.ErrNotFound)
-		}
-		return domain.AISession{}, fmt.Errorf("repo_sqlite: get ai session: %w", err)
-	}
-	return s, nil
+	return scanOne(row, "repo_sqlite: get ai session", scanAISession)
 }
 
 // GetAISessionByExternalID returns the AI session with the given external ID, or domain.ErrNotFound.
@@ -78,39 +71,14 @@ func (a *AISessionRepo) GetAISessionByExternalID(ctx context.Context, externalID
 		 FROM ai_sessions WHERE external_id = ? AND external_id != ''
 		 ORDER BY last_activity DESC LIMIT 1`, externalID,
 	)
-	s, err := scanAISession(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.AISession{}, fmt.Errorf("repo_sqlite: get ai session by external id: %w", domain.ErrNotFound)
-		}
-		return domain.AISession{}, fmt.Errorf("repo_sqlite: get ai session by external id: %w", err)
-	}
-	return s, nil
+	return scanOne(row, "repo_sqlite: get ai session by external id", scanAISession)
 }
 
 // ListAISessions returns all AI session records ordered by last activity descending.
 func (a *AISessionRepo) ListAISessions(ctx context.Context) ([]domain.AISession, error) {
-	rows, err := a.db.QueryContext(ctx,
+	return queryAll(ctx, a.db, "repo_sqlite: list ai sessions", scanAISession,
 		`SELECT id, source, external_id, agent_name, project_path, status, last_activity, routed_task_ids, created_at, updated_at, delegated_to_nexus, delegation_timestamp, agent_capabilities, detection_method, model_id, current_activity, message_count, tokens_used, last_message, pid
-		 FROM ai_sessions ORDER BY last_activity DESC`,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("repo_sqlite: list ai sessions: %w", err)
-	}
-	defer rows.Close()
-
-	sessions := []domain.AISession{}
-	for rows.Next() {
-		s, err := scanAISession(rows)
-		if err != nil {
-			return nil, fmt.Errorf("repo_sqlite: list ai sessions: %w", err)
-		}
-		sessions = append(sessions, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("repo_sqlite: list ai sessions: %w", err)
-	}
-	return sessions, nil
+		 FROM ai_sessions ORDER BY last_activity DESC`)
 }
 
 // UpdateAISessionStatus updates the status and last_activity of an AI session.

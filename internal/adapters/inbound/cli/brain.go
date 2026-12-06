@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -25,16 +24,7 @@ func NewBrainStandaloneCmd(brain ports.BrainService) *cobra.Command {
 		Short: "Nexus Brain — Standalone RAG, semantic search, and knowledge management",
 	}
 
-	cmd.AddCommand(newBrainStatusCmd(brain))
-	cmd.AddCommand(newBrainIngestCmd(brain))
-	cmd.AddCommand(newBrainSearchCmd(brain))
-	cmd.AddCommand(newBrainInitCmd(brain))
-	cmd.AddCommand(newBrainListCmd(brain))
-	cmd.AddCommand(newBrainDeleteCmd(brain))
-	cmd.AddCommand(newBrainContextCmd(brain))
-	cmd.AddCommand(newBrainFileMapCmd(brain))
-	cmd.AddCommand(newBrainMcpCmd(brain))
-
+	addBrainSubcommands(cmd, brain)
 	return cmd
 }
 
@@ -45,6 +35,13 @@ func newBrainCmd(brain ports.BrainService) *cobra.Command {
 		Short: "Manage the Nexus Brain project knowledge repository",
 	}
 
+	addBrainSubcommands(cmd, brain)
+	return cmd
+}
+
+// addBrainSubcommands registers every brain command on cmd; the unified CLI and the standalone
+// nexus-brain binary offer the same set.
+func addBrainSubcommands(cmd *cobra.Command, brain ports.BrainService) {
 	cmd.AddCommand(newBrainStatusCmd(brain))
 	cmd.AddCommand(newBrainIngestCmd(brain))
 	cmd.AddCommand(newBrainSearchCmd(brain))
@@ -54,8 +51,6 @@ func newBrainCmd(brain ports.BrainService) *cobra.Command {
 	cmd.AddCommand(newBrainContextCmd(brain))
 	cmd.AddCommand(newBrainFileMapCmd(brain))
 	cmd.AddCommand(newBrainMcpCmd(brain))
-
-	return cmd
 }
 
 // newBrainMcpCmd builds "brain mcp": runs a dedicated Brain MCP server over stdio or HTTP.
@@ -94,9 +89,7 @@ func newBrainStatusCmd(brain ports.BrainService) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("cli: brain status: %w", err)
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(status)
+			return printJSON(cmd, status)
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project path (required)")
@@ -173,9 +166,7 @@ func newBrainSearchCmd(brain ports.BrainService) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("cli: brain search: %w", err)
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(results)
+			return printJSON(cmd, results)
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project path (empty or '*' searches all projects)")
@@ -185,51 +176,44 @@ func newBrainSearchCmd(brain ports.BrainService) *cobra.Command {
 	return cmd
 }
 
-// newBrainInitCmd builds "brain init": it registers a project and reads its CLAUDE.md into the
-// knowledge base.
-func newBrainInitCmd(brain ports.BrainService) *cobra.Command {
-	var project string
-	var file string
+// newBrainProjectCmd builds a brain command with a required --project flag and one optional extra
+// flag. It calls run with both values and prints the result as JSON.
+func newBrainProjectCmd(use, short, extraFlag, extraUsage string, run func(ctx context.Context, project, extra string) (any, error)) *cobra.Command {
+	var project, extra string
 	cmd := &cobra.Command{
-		Use:   "init",
-		Short: "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
+		Use:   use,
+		Short: short,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			status, err := brain.InitProject(context.Background(), project, file)
+			out, err := run(context.Background(), project, extra)
 			if err != nil {
-				return fmt.Errorf("cli: brain init: %w", err)
+				return fmt.Errorf("cli: brain %s: %w", use, err)
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(status)
+			return printJSON(cmd, out)
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project path (required)")
-	cmd.Flags().StringVar(&file, "file", "", "Path to CLAUDE.md (optional; auto-detected if empty)")
+	cmd.Flags().StringVar(&extra, extraFlag, "", extraUsage)
 	_ = cmd.MarkFlagRequired("project")
 	return cmd
 }
 
+// newBrainInitCmd builds "brain init": it registers a project and reads its CLAUDE.md into the
+// knowledge base.
+func newBrainInitCmd(brain ports.BrainService) *cobra.Command {
+	return newBrainProjectCmd("init", "Initialise the knowledge base for a project by ingesting its CLAUDE.md",
+		"file", "Path to CLAUDE.md (optional; auto-detected if empty)",
+		func(ctx context.Context, project, file string) (any, error) {
+			return brain.InitProject(ctx, project, file)
+		})
+}
+
 // newBrainListCmd builds "brain list": the stored entries of a project, optionally of one kind.
 func newBrainListCmd(brain ports.BrainService) *cobra.Command {
-	var project string
-	var kind string
-	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List knowledge entries for a project, optionally filtered by kind",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			entries, err := brain.ListKnowledge(context.Background(), project, kind)
-			if err != nil {
-				return fmt.Errorf("cli: brain list: %w", err)
-			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(entries)
-		},
-	}
-	cmd.Flags().StringVar(&project, "project", "", "Project path (required)")
-	cmd.Flags().StringVar(&kind, "kind", "", "Knowledge kind filter (optional)")
-	_ = cmd.MarkFlagRequired("project")
-	return cmd
+	return newBrainProjectCmd("list", "List knowledge entries for a project, optionally filtered by kind",
+		"kind", "Knowledge kind filter (optional)",
+		func(ctx context.Context, project, kind string) (any, error) {
+			return brain.ListKnowledge(ctx, project, kind)
+		})
 }
 
 // newBrainDeleteCmd builds "brain delete": it removes one knowledge entry by id.
@@ -277,9 +261,7 @@ func newBrainContextCmd(brain ports.BrainService) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("cli: brain context: %w", err)
 			}
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(resp)
+			return printJSON(cmd, resp)
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project path (required)")

@@ -153,20 +153,11 @@ func (s *Server) toolUpdateProviderConfig(ctx context.Context, args json.RawMess
 
 // toolRemoveProviderConfig serves remove_provider_config: it deletes a stored provider configuration.
 func (s *Server) toolRemoveProviderConfig(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
-		ID string `json:"id"`
+	id, err := requiredStringArg(args, "remove_provider_config", "id")
+	if err != nil {
+		return callToolResult{}, err
 	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid remove_provider_config params"}
-	}
-	if p.ID == "" {
-		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "id is required"}
-	}
-	if err := s.orch.RemoveProviderConfig(ctx, p.ID); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: remove_provider_config: %w", err)
-	}
-	b, _ := json.Marshal(map[string]bool{"ok": true})
-	return textResult(string(b)), nil
+	return okResult("remove_provider_config", s.orch.RemoveProviderConfig(ctx, id))
 }
 
 // ----- Provider Schema Definitions -----

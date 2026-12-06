@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -264,9 +263,7 @@ func newRouterLocalProvidersCmd(discovery *services.DiscoveryService) *cobra.Com
 				return errors.New("discovery service not available")
 			}
 			providers := discovery.ListProviders()
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(providers)
+			return printJSON(cmd, providers)
 		},
 	}
 }

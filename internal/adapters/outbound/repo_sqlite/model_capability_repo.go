@@ -3,7 +3,6 @@ package repo_sqlite
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -61,39 +60,14 @@ func (m *ModelCapabilityRepo) GetByModelID(ctx context.Context, modelID string) 
 		`SELECT model_id, context_window, recommended_max_output, notes, built_in, created_at, updated_at
 		 FROM model_capabilities WHERE model_id = ?`, modelID,
 	)
-	p, err := scanModelCapability(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.ModelCapabilityProfile{}, fmt.Errorf("sqlite: get model capability: %w", domain.ErrNotFound)
-		}
-		return domain.ModelCapabilityProfile{}, fmt.Errorf("sqlite: get model capability: %w", err)
-	}
-	return p, nil
+	return scanOne(row, "sqlite: get model capability", scanModelCapability)
 }
 
 // GetAll returns all model capability profiles ordered by model_id.
 func (m *ModelCapabilityRepo) GetAll(ctx context.Context) ([]domain.ModelCapabilityProfile, error) {
-	rows, err := m.db.QueryContext(ctx,
+	return queryAll(ctx, m.db, "sqlite: list model capabilities", scanModelCapability,
 		`SELECT model_id, context_window, recommended_max_output, notes, built_in, created_at, updated_at
-		 FROM model_capabilities ORDER BY model_id`,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("sqlite: list model capabilities: %w", err)
-	}
-	defer rows.Close()
-
-	profiles := []domain.ModelCapabilityProfile{}
-	for rows.Next() {
-		p, err := scanModelCapability(rows)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: list model capabilities: %w", err)
-		}
-		profiles = append(profiles, p)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("sqlite: list model capabilities: %w", err)
-	}
-	return profiles, nil
+		 FROM model_capabilities ORDER BY model_id`)
 }
 
 // Delete removes the model capability profile with the given model ID.
