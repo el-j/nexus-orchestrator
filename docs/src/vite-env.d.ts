@@ -1,5 +1,17 @@
 /// <reference types="vite/client" />
 
+/** A markdown file rendered to HTML by the build (build-tools/markdownPages.ts). */
+declare module '*.md?page' {
+  const page: import('./utils/markdown').RenderedMarkdown;
+  export default page;
+}
+
+/** Like `?page`, with the links between guides rewritten to site pages. */
+declare module '*.md?guide' {
+  const page: import('./utils/markdown').RenderedMarkdown;
+  export default page;
+}
+
 interface ImportMetaEnv {
   /** 'stable' on main, 'beta' on develop. Baked in at SSG build time. */
   readonly VITE_DOCS_CHANNEL: 'stable' | 'beta' | undefined;

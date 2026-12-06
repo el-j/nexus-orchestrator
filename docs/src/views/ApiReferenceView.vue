@@ -70,12 +70,11 @@
 
 <script setup lang="ts">
 import UiIcon from '../ui/UiIcon.vue';
-import { renderMarkdown } from '../utils/markdown';
 import { scrollToId } from '../utils/scroll';
-import apiReference from '../../api-reference.md?raw';
+import apiReference from '../../api-reference.md?page';
 
-// Rendered once, at build time for the static site and on first load in dev.
-const { html, toc } = renderMarkdown(apiReference);
+// Rendered to HTML by the build (build-tools/markdownPages.ts).
+const { html, toc } = apiReference;
 </script>
 
 <style scoped>
