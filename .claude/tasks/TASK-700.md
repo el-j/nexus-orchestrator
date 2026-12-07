@@ -4,7 +4,7 @@ title: 'Authoritative provider lifecycle and deterministic routing'
 role: backend
 planId: PLAN-086
 phase: 4
-status: todo
+status: done
 dependencies: [TASK-692]
 issue: 231
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 4: Routing and provider management. Part of PLAN-086 and the v0.16.0 epic;
 
 ## Acceptance criteria
 
-- [ ] Overrides are deterministic and tested; documented.
+- [x] Overrides are deterministic and tested; documented.
 
 ## Rules
 

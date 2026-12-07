@@ -62,6 +62,12 @@ type ProjectPolicy struct {
 	// ContextStrict makes the context budget a limit instead of a trimming rule: a task whose context files
 	// do not fit ContextBudget fails before the model is called, so context is delivered exactly or not at all.
 	ContextStrict bool `json:"contextStrict,omitempty"`
+	// PinStrict makes a task's providerName exclusive: when the named provider fails or cools down, the task
+	// fails instead of falling back to another provider.
+	PinStrict bool `json:"pinStrict,omitempty"`
+	// LocalOnly keeps every task of the project on local providers (Ollama, LM Studio and the like). A task
+	// that names a cloud provider, or finds no local one, waits as NO_PROVIDER and nothing leaves the machine.
+	LocalOnly bool `json:"localOnly,omitempty"`
 }
 
 // DefaultQuotaThreshold is the allowance share at which routing starts to prefer other providers.
