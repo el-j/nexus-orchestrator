@@ -22,18 +22,19 @@ import (
 
 // Server holds the HTTP API dependencies.
 type Server struct {
-	orch         ports.Orchestrator
-	hub          *Hub
-	logHub       *LogHub
-	activitySvc  activityQuerier
-	eventReplay  ports.TaskEventReplaySource
-	brain        ports.BrainService
-	workspaces   ports.WorkspacePolicy
-	capabilities ports.CapabilityReporter // answers GET /api/capabilities
-	guard        *httpguard.Policy
-	gateway      http.Handler // OpenAI-compatible routes served under /v1; nil serves none
-	mcpAddr      string       // listen address of the companion MCP server, advertised in discovery
-	ui           http.Handler // the full frontend, served under /app/ (nil: only the built-in dashboard)
+	orch          ports.Orchestrator
+	hub           *Hub
+	logHub        *LogHub
+	activitySvc   activityQuerier
+	eventReplay   ports.TaskEventReplaySource
+	brain         ports.BrainService
+	workspaces    ports.WorkspacePolicy
+	capabilities  ports.CapabilityReporter // answers GET /api/capabilities
+	guard         *httpguard.Policy
+	serviceTokens serviceTokens // scoped consumer tokens from NEXUS_SERVICE_TOKENS
+	gateway       http.Handler  // OpenAI-compatible routes served under /v1; nil serves none
+	mcpAddr       string        // listen address of the companion MCP server, advertised in discovery
+	ui            http.Handler  // the full frontend, served under /app/ (nil: only the built-in dashboard)
 }
 
 // WithWorkspaces enables optional workspace root enforcement and discovery.
@@ -146,8 +147,9 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// tokenAuthMiddleware requires the bearer token when one is set in the environment or the settings;
-// without one the API is open on the loopback.
+// tokenAuthMiddleware requires a bearer token when one is configured: the daemon token (environment or
+// settings), which may do everything, or a service token from NEXUS_SERVICE_TOKENS, which may do what its
+// scopes say. Without any, the API is open on the loopback.
 func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := os.Getenv("NEXUS_API_TOKEN")
@@ -156,9 +158,10 @@ func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 				token = cfg.APIToken
 			}
 		}
+		service := s.serviceTokens.get()
 
 		// If no token is configured, allow requests (backward compatible default).
-		if token == "" {
+		if token == "" && len(service) == 0 {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -170,13 +173,28 @@ func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 
 		auth := r.Header.Get("Authorization")
 		const prefix = "Bearer "
-		// Constant-time comparison so response timing does not leak the token.
 		given := strings.TrimSpace(strings.TrimPrefix(auth, prefix))
-		if !strings.HasPrefix(auth, prefix) || subtle.ConstantTimeCompare([]byte(given), []byte(token)) != 1 {
+		if !strings.HasPrefix(auth, prefix) {
 			writeJSONError(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-
+		// Constant-time comparison so response timing does not leak the token.
+		if token != "" && subtle.ConstantTimeCompare([]byte(given), []byte(token)) == 1 {
+			next.ServeHTTP(w, r)
+			return
+		}
+		svc, ok := s.serviceTokens.match(given)
+		if !ok {
+			writeJSONError(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if need := requiredScope(r.Method, r.URL.Path); !scopeAllows(svc.Scopes, need) {
+			log.Printf("httpapi: service token %q lacks the %s scope for %s %s", svc.Name, need, r.Method, r.URL.Path)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "insufficient scope", "code": "insufficient_scope", "required": need})
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }

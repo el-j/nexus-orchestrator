@@ -4,7 +4,7 @@ title: 'Scoped access and the multi-tenant claim gate'
 role: security
 planId: PLAN-086
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-707, TASK-699]
 issue: 240
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 6: Deployment, security and operations. Part of PLAN-086 and the v0.16.0 e
 
 ## Acceptance criteria
 
-- [ ] Either passing isolation tests or an explicit non-claim in the docs.
+- [x] Either passing isolation tests or an explicit non-claim in the docs.
 
 ## Rules
 

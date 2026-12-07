@@ -53,4 +53,4 @@ A proxy that rewrites the `Host` header (to the service name, say) is fine for a
 ## Not built
 
 - TLS inside the daemon or the router, and mutual TLS.
-- Per-consumer scopes: one token still grants everything on its endpoint. Scoped access follows in the next step of the plan.
+- Per-consumer scopes: one token still grants everything on its endpoint. See [scoped access](scoped-access.md).

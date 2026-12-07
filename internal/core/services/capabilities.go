@@ -48,10 +48,10 @@ func (s *CapabilityService) GetCapabilities(ctx context.Context, clientContract 
 	return out, nil
 }
 
-// authMode is "bearer" when an API token is set in the environment or the settings, as the REST
-// middleware decides it, and "none" otherwise.
+// authMode is "bearer" when an API token or any service token is set in the environment or the settings, as
+// the REST middleware decides it, and "none" otherwise.
 func (s *CapabilityService) authMode(ctx context.Context) string {
-	if os.Getenv("NEXUS_API_TOKEN") != "" {
+	if os.Getenv("NEXUS_API_TOKEN") != "" || os.Getenv("NEXUS_SERVICE_TOKENS") != "" {
 		return "bearer"
 	}
 	if s.settings != nil {

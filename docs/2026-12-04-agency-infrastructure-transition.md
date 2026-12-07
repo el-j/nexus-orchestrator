@@ -41,7 +41,7 @@ Nexus is the complete system for agentic work. Virtual Agency (VA) is the contro
 
 ## Decision D3: authentication between VA and Nexus (decided 2026-12-07, owner)
 
-**Static service tokens with scopes.** Keep bearer tokens for the API and MCP endpoints and add scopes (at least read, submit and admin) with an optional per-project binding. TLS is terminated by a reverse proxy and documented, not built into the daemon. VA end-user authorisation stays in VA; Nexus only sees service credentials. Mutual TLS is not part of v0.16.0. A multi-tenant claim stays gated on demonstrated scoped access and workspace isolation (TASK-709).
+**Static service tokens with scopes.** Keep bearer tokens for the API and MCP endpoints and add scopes (at least read, submit and admin) with an optional per-project binding. TLS is terminated by a reverse proxy and documented, not built into the daemon. VA end-user authorisation stays in VA; Nexus only sees service credentials. Mutual TLS is not part of v0.16.0. Scopes (read, submit, admin) are built on REST (`docs/scoped-access.md`); per-project binding and scoped MCP tools are not, so a multi-tenant claim stays gated and is not made in v0.16.0 (TASK-709).
 
 ## 1. Decide and publish the service contract
 
