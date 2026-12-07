@@ -117,5 +117,5 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                              | Role    | Status | Issue |
 | -------- | -------------------------------------------------- | ------- | ------ | ----- |
-| TASK-713 | VA integration proof against the release candidate | tester  | todo   | #244  |
+| TASK-713 | VA integration proof against the release candidate | tester  | done   | #244  |
 | TASK-714 | Release v0.16.0                                    | tooling | todo   | #245  |
