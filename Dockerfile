@@ -18,17 +18,25 @@
 
 ARG GO_VERSION=1.27
 ARG ALPINE_VERSION=3.21
+# UI=full embeds the web frontend (default); UI=none builds the headless image: HTTP API, MCP and CLI only,
+# with the built-in /ui dashboard as the recovery page and no Node build stage.
+ARG UI=full
 
 # ---------------------------------------------------------------------------
-# Stage 0 — webui (Vite frontend embedded into nexus-daemon)
+# Stage 0 — webui (Vite frontend embedded into nexus-daemon), or nothing for the headless image
 # ---------------------------------------------------------------------------
-FROM node:22-alpine AS webui
+FROM node:22-alpine AS webui-full
 
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
+
+FROM alpine:${ALPINE_VERSION} AS webui-none
+RUN mkdir -p /app/build/frontend
+
+FROM webui-${UI} AS webui
 
 # ---------------------------------------------------------------------------
 # Stage 1 — builder

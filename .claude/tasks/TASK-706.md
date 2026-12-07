@@ -4,7 +4,7 @@ title: 'Headless image and explicit surface-matrix exemptions'
 role: tooling
 planId: PLAN-086
 phase: 5
-status: todo
+status: done
 dependencies: [TASK-704]
 issue: 237
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 5: Operator UI and headless packaging. Part of PLAN-086 and the v0.16.0 ep
 
 ## Acceptance criteria
 
-- [ ] The headless image starts and passes the contract tests; the matrix test lists each exemption with a reason.
+- [x] The headless image starts and passes the contract tests; the matrix test lists each exemption with a reason.
 
 ## Rules
 
