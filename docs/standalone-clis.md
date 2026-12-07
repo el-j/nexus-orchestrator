@@ -73,6 +73,8 @@ Configure your editor's MCP configuration (`.mcp.json` or `claude_desktop_config
 
 `nexus-router` provides a standalone model gateway with automatic multi-provider discovery, fallback ladder execution, provider rate-limit cooldowns, and real-time streaming.
 
+> With `NEXUS_ADDR` set, `status`, `providers` and `routing` show the daemon, but `prompt` and `serve` still use the router's own providers and share no usage or cooldowns with it. See [router versus daemon](router-vs-daemon.md).
+
 ### Standalone Proxy Server
 
 Start an OpenAI-compatible HTTP proxy on a dedicated port:

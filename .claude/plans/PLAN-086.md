@@ -90,7 +90,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | Task     | Title                                                                            | Role     | Status | Issue |
 | -------- | -------------------------------------------------------------------------------- | -------- | ------ | ----- |
 | TASK-700 | Authoritative provider lifecycle and deterministic routing                       | backend  | done   | #231  |
-| TASK-701 | Daemon gateway versus standalone nexus-router: document and test the differences | tester   | todo   | #232  |
+| TASK-701 | Daemon gateway versus standalone nexus-router: document and test the differences | tester   | done   | #232  |
 | TASK-702 | Secure provider migration, rotation and admin protection                         | security | todo   | #233  |
 
 ## Phase 5: Operator UI and headless packaging

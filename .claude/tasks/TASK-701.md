@@ -4,7 +4,7 @@ title: 'Daemon gateway versus standalone nexus-router: document and test the dif
 role: tester
 planId: PLAN-086
 phase: 4
-status: todo
+status: done
 dependencies: [TASK-700]
 issue: 232
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 4: Routing and provider management. Part of PLAN-086 and the v0.16.0 epic;
 
 ## Acceptance criteria
 
-- [ ] Behaviour documented; test pins it.
+- [x] Behaviour documented; test pins it.
 
 ## Rules
 

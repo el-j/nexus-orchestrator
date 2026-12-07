@@ -14,10 +14,10 @@ import (
 // every such marker names a guarantee that is on the page. A guarantee cannot be written down without a
 // test, and a test cannot claim a guarantee the page does not make.
 func TestEveryLifecycleGuaranteeHasATestAndEveryMarkerAGuarantee(t *testing.T) {
-	page := read(t, "docs/task-lifecycle.md") + read(t, "docs/execution-policy.md") + read(t, "docs/project-identity.md") + read(t, "docs/knowledge-lifecycle.md") + read(t, "docs/artifact-handoff.md") + read(t, "docs/provider-routing.md")
+	page := read(t, "docs/task-lifecycle.md") + read(t, "docs/execution-policy.md") + read(t, "docs/project-identity.md") + read(t, "docs/knowledge-lifecycle.md") + read(t, "docs/artifact-handoff.md") + read(t, "docs/provider-routing.md") + read(t, "docs/router-vs-daemon.md")
 
 	documented := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^\| \*\*([A-Z]\d+)\*\*\s*\|`).FindAllStringSubmatch(page, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^\| \*\*([A-Z]+\d+)\*\*\s*\|`).FindAllStringSubmatch(page, -1) {
 		documented[m[1]] = true
 	}
 	if len(documented) < 20 {
@@ -25,23 +25,25 @@ func TestEveryLifecycleGuaranteeHasATestAndEveryMarkerAGuarantee(t *testing.T) {
 	}
 
 	marked := map[string][]string{}
-	marker := regexp.MustCompile(`(?m)^// guarantee: ([A-Z]\d+)\s*$`)
-	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, "_test.go") {
-			return err
+	marker := regexp.MustCompile(`(?m)^// guarantee: ([A-Z]+\d+)\s*$`)
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			b, readErr := os.ReadFile(path)
+			if readErr != nil {
+				return readErr
+			}
+			for _, m := range marker.FindAllStringSubmatch(string(b), -1) {
+				rel, _ := filepath.Rel(root, path)
+				marked[m[1]] = append(marked[m[1]], rel)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		b, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
-		}
-		for _, m := range marker.FindAllStringSubmatch(string(b), -1) {
-			rel, _ := filepath.Rel(root, path)
-			marked[m[1]] = append(marked[m[1]], rel)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 
 	var missing, unknown []string
