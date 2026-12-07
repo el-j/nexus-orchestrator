@@ -4,7 +4,7 @@ title: 'Backup, restore and migration of the SQLite stores'
 role: backend
 planId: PLAN-086
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-692]
 issue: 241
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 6: Deployment, security and operations. Part of PLAN-086 and the v0.16.0 e
 
 ## Acceptance criteria
 
-- [ ] Backup then restore round-trip test; documented.
+- [x] Backup then restore round-trip test; documented.
 
 ## Rules
 
