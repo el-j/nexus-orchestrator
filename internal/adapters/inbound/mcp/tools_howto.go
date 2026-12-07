@@ -40,6 +40,7 @@ ALL AVAILABLE TOOLS
 - howto              this guide
 - health             ping the daemon
 - get_capabilities   daemon version, API version, auth mode, supported capabilities
+- get_operations     readiness, backlog, failures, routing, 24h cost
 - get_providers      list active LLM backends
 - discover_providers scan the local system for AI providers
 - promote_provider   activate a discovered provider

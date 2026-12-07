@@ -44,6 +44,7 @@ type Server struct {
 	brain          ports.BrainService
 	workspaces     ports.WorkspacePolicy
 	capabilities   ports.CapabilityReporter
+	operations     ports.OperationsReporter
 	mux            *http.ServeMux
 	sse            *sseManager
 	allowedOrigins map[string]bool
@@ -58,6 +59,12 @@ type Server struct {
 // WithWorkspaces enables optional workspace root enforcement.
 func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
 	s.workspaces = policy
+	return s
+}
+
+// WithOperations sets the reporter behind the get_operations tool; the default reads the orchestrator in process.
+func (s *Server) WithOperations(reporter ports.OperationsReporter) *Server {
+	s.operations = reporter
 	return s
 }
 
@@ -84,6 +91,8 @@ func NewMcpServer(orch ports.Orchestrator, brain ports.BrainService) *Server {
 		guard:     httpguard.New(""),
 	}
 	s.capabilities = services.NewCapabilityService(domain.BuildInfo{Version: "dev"}, orch, nil, brain != nil)
+	usage, _ := orch.(ports.UsageQuerier)
+	s.operations = services.NewOperationsService(orch, orch, usage, brain)
 	s.mux.HandleFunc("/mcp", s.handleRPC)
 	s.mux.HandleFunc("/health", s.handleHealth)
 	s.mux.HandleFunc("/sse", s.handleSSE)

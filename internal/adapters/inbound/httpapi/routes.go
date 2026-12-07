@@ -82,6 +82,7 @@ func (s *Server) routeSystem(r chi.Router) {
 	r.Post("/api/workspaces/probe", s.handleProbeWorkspace)
 	r.Get("/api/health", s.handleHealth)
 	r.Get("/api/capabilities", s.handleCapabilities)
+	r.Get("/api/ops", s.handleOperations)
 	r.Get("/api/logs", s.handleGetLogs)
 	r.Get("/api/config", s.handleGetConfig)
 	r.Put("/api/config", s.handlePutConfig)

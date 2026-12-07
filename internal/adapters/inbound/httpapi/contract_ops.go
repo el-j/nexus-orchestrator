@@ -88,6 +88,8 @@ var operationMeta = map[string]opMeta{
 	"GET /api/howto":                  {summary: "The machine-readable integration guide", tag: "discovery", resp: howToDoc{}},
 	"GET /api/capabilities": {summary: "Daemon version, API version, auth mode and supported capabilities", tag: "discovery", resp: domain.Capabilities{}, query: []string{"clientContract"},
 		note: "Public. Send ?clientContract=MAJOR.MINOR.PATCH to get a compatibility verdict for the contract version the client was built against."},
+	"GET /api/ops": {summary: "Operator report: readiness, backlog, failures, routing, cost, ingestion", tag: "system", resp: domain.Operations{}, query: []string{"projectPath"},
+		note: "Needs the read scope. Always 200: read ready and services in the body. Carries no prompts, file contents or secrets. Every response has an X-Request-ID header; send your own to correlate."},
 	"GET /.well-known/nexus.json": {summary: "Discovery document: where the REST and MCP servers are", tag: "discovery", resp: nexusDiscoveryDoc{}},
 	// Brain.
 	"POST /api/brain/ingest":           {summary: "Read a file into the project brain", tag: "brain", req: ingestFileRequest{}, note: "Reply: {ingestedSections: number}."},

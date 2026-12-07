@@ -247,6 +247,11 @@ export const tools = [
   },
   {
     category: 'Discovery & System',
+    name: 'get_operations',
+    desc: 'Readiness, backlog, recent failures, routing and 24h cost; ingestion state with projectPath',
+  },
+  {
+    category: 'Discovery & System',
     name: 'get_routing',
     desc: 'How providers would be ordered for a role in a project: model ladder, cooldowns and quota readings',
   },

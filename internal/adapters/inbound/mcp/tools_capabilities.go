@@ -6,6 +6,15 @@ import (
 	"fmt"
 )
 
+// reportResult wraps a report as the tool's text result.
+func reportResult(tool string, report any, err error) (callToolResult, error) {
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("%s: %w", tool, err)
+	}
+	data, _ := json.Marshal(report) // plain structs always encode
+	return textResult(string(data)), nil
+}
+
 // capabilityToolDefs describes the capability report.
 func capabilityToolDefs() []toolDef {
 	return []toolDef{{
@@ -26,15 +35,9 @@ func (s *Server) toolGetCapabilities(ctx context.Context, args json.RawMessage) 
 	var in struct {
 		ClientContract string `json:"clientContract"`
 	}
-	if len(args) > 0 && string(args) != "null" {
-		if err := json.Unmarshal(args, &in); err != nil {
-			return callToolResult{}, fmt.Errorf("get_capabilities: invalid arguments: %w", err)
-		}
+	if err := decodeOptionalArgs(args, &in); err != nil {
+		return callToolResult{}, err
 	}
 	report, err := s.capabilities.GetCapabilities(ctx, in.ClientContract)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("get_capabilities: %w", err)
-	}
-	data, _ := json.Marshal(report) // plain structs always encode
-	return textResult(string(data)), nil
+	return reportResult("get_capabilities", report, err)
 }

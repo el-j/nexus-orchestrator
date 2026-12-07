@@ -408,6 +408,26 @@
         },
         "type": "object"
       },
+      "CostSummary": {
+        "properties": {
+          "calls": {
+            "type": "integer"
+          },
+          "costUSD": {
+            "type": "number"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "windowHours": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DiscoveredAgent": {
         "properties": {
           "cliPath": {
@@ -488,6 +508,20 @@
           },
           "summary": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorSummary": {
+        "properties": {
+          "failed": {
+            "type": "integer"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RecentFailure"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -650,6 +684,42 @@
           "timestamp": {
             "format": "date-time",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Operations": {
+        "properties": {
+          "backlog": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostSummary"
+          },
+          "errors": {
+            "$ref": "#/components/schemas/ErrorSummary"
+          },
+          "generatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ingestion": {
+            "$ref": "#/components/schemas/BrainStatus"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "routing": {
+            "$ref": "#/components/schemas/RoutingSummary"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceReadiness"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -897,6 +967,24 @@
         },
         "type": "object"
       },
+      "RecentFailure": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RoutingEntry": {
         "properties": {
           "cooldownReason": {
@@ -943,6 +1031,40 @@
           },
           "role": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RoutingSummary": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "providers": {
+            "type": "integer"
+          },
+          "rateLimited": {
+            "type": "integer"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ServiceReadiness": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -3263,6 +3385,52 @@
           }
         ],
         "summary": "Recent daemon log lines",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/ops": {
+      "get": {
+        "description": "Needs the read scope. Always 200: read ready and services in the body. Carries no prompts, file contents or secrets. Every response has an X-Request-ID header; send your own to correlate.",
+        "operationId": "get_api_ops",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectPath",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operations"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Operator report: readiness, backlog, failures, routing, cost, ingestion",
         "tags": [
           "system"
         ]
