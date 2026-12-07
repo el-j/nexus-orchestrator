@@ -97,7 +97,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                 | Role         | Status | Issue |
 | -------- | ----------------------------------------------------- | ------------ | ------ | ----- |
-| TASK-703 | Decision D2: UI sunset policy                         | owner        | todo   | #234  |
+| TASK-703 | Decision D2: UI sunset policy                         | owner        | done   | #234  |
 | TASK-704 | UI capability inventory and classification            | architecture | todo   | #235  |
 | TASK-705 | Small operator UI: daemon, router, brain, runner      | frontend     | todo   | #236  |
 | TASK-706 | Headless image and explicit surface-matrix exemptions | tooling      | todo   | #237  |
@@ -106,7 +106,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 
 | Task     | Title                                                                        | Role     | Status | Issue |
 | -------- | ---------------------------------------------------------------------------- | -------- | ------ | ----- |
-| TASK-707 | Decision D3: authentication model between VA and Nexus                       | owner    | todo   | #238  |
+| TASK-707 | Decision D3: authentication model between VA and Nexus                       | owner    | done   | #238  |
 | TASK-708 | Service authentication, TLS guidance and host/origin policy                  | security | todo   | #239  |
 | TASK-709 | Scoped access and the multi-tenant claim gate                                | security | todo   | #240  |
 | TASK-710 | Backup, restore and migration of the SQLite stores                           | backend  | todo   | #241  |

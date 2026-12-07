@@ -35,6 +35,14 @@ Nexus is the complete system for agentic work. Virtual Agency (VA) is the contro
 - A VA with several Nexus connections treats each as an independent endpoint with its own capabilities and health.
 - Nothing in Nexus may require VA state to run a task; nothing in VA may require Nexus to run a workflow.
 
+## Decision D2: UI sunset policy (decided 2026-12-07, owner)
+
+**Keep both.** The desktop app and the full `/app/` UI stay and nothing is removed in v0.16.0. A small operator UI (daemon, router, brain, runner) and a headless image ship next to them. Any later sunset is announced separately with a written window, a bookmark migration and a rollback, and only once the operator UI covers every flow the old UI offers (the inventory of TASK-704 decides that). Until then the surface matrix keeps its desktop and frontend columns; exemptions are explicit per capability, not blanket.
+
+## Decision D3: authentication between VA and Nexus (decided 2026-12-07, owner)
+
+**Static service tokens with scopes.** Keep bearer tokens for the API and MCP endpoints and add scopes (at least read, submit and admin) with an optional per-project binding. TLS is terminated by a reverse proxy and documented, not built into the daemon. VA end-user authorisation stays in VA; Nexus only sees service credentials. Mutual TLS is not part of v0.16.0. A multi-tenant claim stays gated on demonstrated scoped access and workspace isolation (TASK-709).
+
 ## 1. Decide and publish the service contract
 
 1. Inventory actual REST routes in `internal/adapters/inbound/httpapi/routes.go`, gateway `/v1`, MCP tools, CLIs, editor extension and Wails bindings. Record payloads, errors, auth, pagination, streaming, cancellation, defaults and state ownership. Separate supported contracts from internal implementation.
