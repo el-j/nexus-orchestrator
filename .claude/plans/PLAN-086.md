@@ -99,7 +99,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | -------- | ----------------------------------------------------- | ------------ | ------ | ----- |
 | TASK-703 | Decision D2: UI sunset policy                         | owner        | done   | #234  |
 | TASK-704 | UI capability inventory and classification            | architecture | done   | #235  |
-| TASK-705 | Small operator UI: daemon, router, brain, runner      | frontend     | todo   | #236  |
+| TASK-705 | Small operator UI: daemon, router, brain, runner      | frontend     | done   | #236  |
 | TASK-706 | Headless image and explicit surface-matrix exemptions | tooling      | todo   | #237  |
 
 ## Phase 6: Deployment, security and operations

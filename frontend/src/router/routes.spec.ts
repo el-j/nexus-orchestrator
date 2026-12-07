@@ -22,6 +22,7 @@ describe('routes', () => {
       'Providers',
       'Projects',
       'Settings',
+      'Operator',
     ]);
     for (const r of nav) {
       expect(r.label, String(r.name)).toBeTruthy();
