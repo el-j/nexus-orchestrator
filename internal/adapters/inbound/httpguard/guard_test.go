@@ -126,3 +126,11 @@ func TestNilPolicyAllowsEverything(t *testing.T) {
 		t.Error("even a nil policy must not accept a foreign origin")
 	}
 }
+
+func TestIsLoopbackAddr_ExportedAndMeansOnlyThisMachine(t *testing.T) {
+	for addr, want := range map[string]bool{"127.0.0.1:1": true, "localhost": true, "[::1]:9": true, "0.0.0.0:1": false, ":63987": false, "10.0.0.2": false} {
+		if got := IsLoopbackAddr(addr); got != want {
+			t.Errorf("IsLoopbackAddr(%q) = %v, want %v", addr, got, want)
+		}
+	}
+}

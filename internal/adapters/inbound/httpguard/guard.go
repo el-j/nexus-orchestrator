@@ -59,6 +59,10 @@ func envSet(name string) map[string]bool {
 	return set
 }
 
+// IsLoopbackAddr reports whether addr (host or host:port) names only this machine: localhost or a
+// loopback IP. An empty host, which listens on every interface, is not loopback.
+func IsLoopbackAddr(addr string) bool { return isLoopbackAddr(addr) }
+
 // isLoopbackAddr reports whether addr ("host:port") binds only to the loopback
 // interface. An empty host (":8080") or 0.0.0.0 binds every interface.
 func isLoopbackAddr(addr string) bool {

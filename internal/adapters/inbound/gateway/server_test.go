@@ -26,8 +26,14 @@ func TestServer_CORS_And_Auth(t *testing.T) {
 	if wOpt.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 for OPTIONS, got %d", wOpt.Code)
 	}
-	if wOpt.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Fatal("missing CORS header")
+	if wOpt.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("a request with no Origin is not a browser page and gets no CORS header; the proxy never answers with a wildcard")
+	}
+	reqOpt.Header.Set("Origin", "http://localhost:3000")
+	wOrigin := httptest.NewRecorder()
+	server.Handler().ServeHTTP(wOrigin, reqOpt)
+	if wOrigin.Header().Get("Access-Control-Allow-Origin") != "http://localhost:3000" || wOrigin.Header().Get("Vary") != "Origin" {
+		t.Fatal("the origin that asked is echoed, not a wildcard")
 	}
 
 	// Missing auth

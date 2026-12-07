@@ -107,7 +107,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | Task     | Title                                                                        | Role     | Status | Issue |
 | -------- | ---------------------------------------------------------------------------- | -------- | ------ | ----- |
 | TASK-707 | Decision D3: authentication model between VA and Nexus                       | owner    | done   | #238  |
-| TASK-708 | Service authentication, TLS guidance and host/origin policy                  | security | todo   | #239  |
+| TASK-708 | Service authentication, TLS guidance and host/origin policy                  | security | done   | #239  |
 | TASK-709 | Scoped access and the multi-tenant claim gate                                | security | todo   | #240  |
 | TASK-710 | Backup, restore and migration of the SQLite stores                           | backend  | todo   | #241  |
 | TASK-711 | Observability: readiness, backlog, errors, routing, cost and correlation IDs | sre      | todo   | #242  |
