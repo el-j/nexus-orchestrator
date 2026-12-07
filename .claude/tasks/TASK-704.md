@@ -4,7 +4,7 @@ title: 'UI capability inventory and classification'
 role: architecture
 planId: PLAN-086
 phase: 5
-status: todo
+status: done
 dependencies: [TASK-703]
 issue: 235
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 5: Operator UI and headless packaging. Part of PLAN-086 and the v0.16.0 ep
 
 ## Acceptance criteria
 
-- [ ] Complete table in `docs/`; every removed flow has a documented replacement.
+- [x] Complete table in `docs/`; every removed flow has a documented replacement.
 
 ## Rules
 

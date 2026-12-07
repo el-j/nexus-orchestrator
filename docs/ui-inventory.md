@@ -1,0 +1,87 @@
+---
+layout: default
+title: UI capability inventory
+nav_order: 19
+---
+
+# UI capability inventory
+
+Every function of the browser UI (`/app/`), the plain dashboard (`/ui`), the desktop app (Wails) and the VS Code extension, classified by who should own it after the agency-infrastructure split ([decision D1](2026-12-04-agency-infrastructure-transition.md)). It is the basis for the small operator UI (TASK-705), the headless image and the explicit surface exemptions (TASK-706).
+
+Per [decision D2](2026-12-04-agency-infrastructure-transition.md) **nothing is removed in v0.16.0**. The "if the UI is ever retired" column names where each flow lives without it, so a later sunset starts from a checked replacement, not from a guess.
+
+## Classes
+
+| Class        | Meaning                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| **VA**       | Agency workflow. Belongs in Virtual Agency's own surface; Nexus keeps the API behind it.               |
+| **Operator** | Diagnosing and running Nexus itself (daemon, router, brain, runner). Belongs in the small operator UI. |
+| **API**      | No UI needed: the CLI, MCP and REST cover it.                                                          |
+
+## Browser UI (`/app/`)
+
+| View or component                                                         | What it does                                                                     | Class    | If the UI is ever retired                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `MissionControlView`                                                      | Counts of agents, queued and running tasks, active providers; the work in flight | Operator | `nexus status`, `nexus queue`, `GET /api/tasks`         |
+| `AgentsView`                                                              | Connected agent sessions, delegation                                             | Operator | `nexus list`, `get_ai_sessions`, `GET /api/ai-sessions` |
+| `AgentActivityTab`, `AgentDetailDrawer`, `AIActivityCard`, `SessionCard`  | One agent's activity and details                                                 | Operator | `get_ai_sessions`, `GET /api/activities`                |
+| `ProvidersView`                                                           | Providers, their models, health, limits                                          | Operator | `nexus providers`, `get_providers`                      |
+| `ProviderConfigForm`                                                      | Add or edit a provider configuration                                             | Operator | `nexus providers`, `add_provider_config`                |
+| `DiscoveredProvidersPanel`, `DiscoveredToolsSection`                      | Discovered providers and tools; promote                                          | Operator | `discover_providers`, `promote_provider`                |
+| `ProviderLimitBadges`, `UsageCard`                                        | Plan limits, token use and cost                                                  | Operator | `nexus usage`, `get_usage`                              |
+| `RoutingPreviewCard`                                                      | The order a role would be routed in                                              | Operator | `nexus routing`, `get_routing`                          |
+| `DefaultLadderCard`, `LadderEditor`, `PolicyCard`                         | Edit ladders, budgets and the project policy                                     | Operator | `nexus policy`, `GET/PUT /api/policy`                   |
+| `SettingsView`                                                            | Queue cap, browser API token, runtime config                                     | Operator | `PUT /api/config`, daemon environment                   |
+| `ProjectsLayout`, `ProjectSelector`                                       | Pick the project the other pages show                                            | Operator | `--project` flags                                       |
+| `ProjectActivityView`, `LiveActivityView`, `LogPanel`, `RefreshIndicator` | Recent events and live output of a project                                       | Operator | `GET /api/activities`, the SSE stream, `nexus status`   |
+| `BrainView`, `ProjectBrainCard`, `AllProjectsBrainOverview`               | Brain status, search, ingest, delete, export                                     | Operator | `nexus brain`, the brain MCP tools                      |
+| `BacklogView`, `BacklogList`                                              | Drafts and the backlog; promote a draft                                          | VA       | `nexus backlog`, `create_draft`, `promote_task`         |
+| `TaskSubmitForm`                                                          | Compose and submit a task                                                        | VA       | `nexus-submit`, `submit_task`, `POST /api/tasks`        |
+| `TaskDetailDrawer`, `TaskStatusBadge`                                     | A task, its logs and status; cancel                                              | VA       | `nexus get`, `nexus cancel`, `get_task`                 |
+| `DiscoveredPlansView`, `ProjectWorkflowPanel`                             | Plans and tasks found in the project; start a plan                               | VA       | `nexus orchestrate`, `get_discovered_plans`             |
+| `AutoModeCard`                                                            | Start and watch a plan run                                                       | VA       | `nexus auto`, `/api/auto`                               |
+| `HistoryView`                                                             | Finished tasks                                                                   | VA       | `nexus list`, `GET /api/tasks/all`                      |
+| `AppSidebar`, `PageHeader`, `AppConfirmDialog`, `ErrorFallback`           | Navigation and shared chrome                                                     | Operator | not needed without the UI                               |
+
+## Dashboard (`/ui`)
+
+One static page with queue counters, a task submit form, the provider list with add and remove, and the queue table. It is the recovery surface when the browser app is not built.
+
+| Function                  | Class    | If the UI is ever retired     |
+| ------------------------- | -------- | ----------------------------- |
+| Counters and queue table  | Operator | `nexus queue`, `nexus status` |
+| Submit a task             | VA       | `nexus-submit`                |
+| Add and remove a provider | Operator | `nexus providers`             |
+
+Keep `/ui`: it needs no build and serves as the CLI-adjacent recovery page.
+
+## Desktop app (Wails)
+
+The desktop app serves the same views through the bound methods below; it adds only a window and the workspace watcher.
+
+| Group     | Methods                                                                                                                                                                                                                                     | Class    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Tasks     | `SubmitTask`, `GetTask`, `GetQueue`, `GetAllTasks`, `CancelTask`, `CreateDraft`, `GetBacklog`, `PromoteTask`, `UpdateTask`, `ClaimTask`, `UpdateTaskStatus`                                                                                 | VA       |
+| Providers | `GetProviders`, `RegisterCloudProvider`, `RemoveProvider`, `GetProviderModels`, `AddProviderConfig`, `ListProviderConfigs`, `UpdateProviderConfig`, `RemoveProviderConfig`, `GetDiscoveredProviders`, `TriggerScan`                         | Operator |
+| Sessions  | `ListAISessions`, `RegisterAISession`, `DeregisterAISession`, `HeartbeatAISession`, `PurgeDisconnectedSessions`                                                                                                                             | Operator |
+| Brain     | `IngestKnowledge`, `IngestContent`, `GetBrainStatus`, `GetProjectContext`, `GetFocusedContext`, `SearchKnowledge`, `InitProject`, `ListKnowledge`, `DeleteKnowledge`, `GetFileMap`, `ExportKnowledge`, `PurgeKnowledge`, `RefreshKnowledge` | Operator |
+| Activity  | `GetRecentActivities`, `GetActivityTimeline`                                                                                                                                                                                                | Operator |
+| Runtime   | `GetCapabilities`, `GetServerAddr`, `GetRuntimeConfig`, `UpdateRuntimeConfig`, `WatchWorkspace`, `UnwatchWorkspace`                                                                                                                         | Operator |
+
+## VS Code extension
+
+| Command                                                                                                                                     | Class    | If the extension is ever retired        |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------- |
+| `nexus.sendCurrentContext`, `nexus.submitTask`, `nexus.delegateToNexus`, `nexus.delegateAllSessions`, `nexus.cancelTask`                    | VA       | `nexus-submit`, `nexus cancel`          |
+| `nexus.viewQueue`, `nexus.showActivityLog`, `nexus.showLiveOutput`, `nexus.statusBarAction`, `nexus.reconnect`                              | Operator | `nexus queue`, `nexus status`           |
+| `nexus.selectProvider`, `nexus.showProviders`, `nexus.showCapabilities`                                                                     | Operator | `nexus providers`, `nexus capabilities` |
+| `nexus.connectAgent`, `nexus.refreshWorkspaceAgents`, `nexus.refreshAISessions`, `nexus.toggleWorkspaceScope`, `nexus.configurePlanFolders` | Operator | `nexus connect`, `nexus list`           |
+| `nexus.brain.ingest`, `nexus.brain.status`, `nexus.brain.init`, `nexus.brain.search`                                                        | Operator | `nexus brain`                           |
+
+## What this means for the operator UI
+
+The small operator UI covers the **Operator** rows: mission control, providers and routing, usage, brain and activity. The **VA** rows (submit, backlog, plans, history, auto mode) stay in the full UI and the extension in v0.16.0 and are the part Virtual Agency replaces with its own surface.
+
+## Not validated
+
+This inventory is from reading the code. It has not been checked against real users of each surface. Before any sunset, ask the people who use `/app/`, the desktop app and the extension which flows they rely on; a flow nobody names here is still a flow.
