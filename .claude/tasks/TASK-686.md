@@ -4,7 +4,7 @@ title: 'Weeding: split oversized files by responsibility'
 role: coder
 planId: PLAN-086
 phase: 0
-status: todo
+status: done
 dependencies: [TASK-684]
 issue: 217
 createdAt: 2026-12-06T00:00:00Z
@@ -37,3 +37,5 @@ Depends on: TASK-684
 Done (PRs #248, #250): no Go source over 400 lines, no Go test over 600; extension and docs sources split.
 Left: eight frontend views over 400 lines and `types/wails.ts`. Held until decision D2 (#234), because
 those views may be retired, and `types/wails.ts` is replaced by the generated contract in TASK-690.
+
+Done (weeding pass 2): complete. See CHANGELOG [Unreleased].

@@ -55,9 +55,9 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | TASK-683 | Weeding: remove dead code, unused parameters and style findings (Go) | coder    | done   | #214  |
 | TASK-684 | Weeding: remove duplicated Go code in adapters (26 duplicate blocks) | coder    | done   | #215  |
 | TASK-685 | Weeding: remove duplicated TypeScript and Vue code                   | frontend | done   | #216  |
-| TASK-686 | Weeding: split oversized files by responsibility                     | coder    | todo   | #217  |
-| TASK-687 | Weeding: finish the complexity list from the 2026-12-06 audit        | coder    | todo   | #218  |
-| TASK-688 | Weeding: make it stick with CI gates                                 | tooling  | todo   | #219  |
+| TASK-686 | Weeding: split oversized files by responsibility                     | coder    | done   | #217  |
+| TASK-687 | Weeding: finish the complexity list from the 2026-12-06 audit        | coder    | done   | #218  |
+| TASK-688 | Weeding: make it stick with CI gates                                 | tooling  | done   | #219  |
 
 ## Phase 1: Service contract
 

@@ -4,7 +4,7 @@ title: 'Weeding: make it stick with CI gates'
 role: tooling
 planId: PLAN-086
 phase: 0
-status: todo
+status: done
 dependencies: [TASK-683, TASK-684, TASK-685, TASK-686, TASK-687]
 issue: 219
 createdAt: 2026-12-06T00:00:00Z
@@ -37,3 +37,5 @@ Depends on: TASK-683, TASK-684, TASK-685, TASK-686, TASK-687
 Done (PRs #248, #250): dupl, revive unused-\*, gocritic httpNoBody/octalLiteral and gocognit 25 are on in
 golangci-lint; gocyclo ratchet is 19.
 Left: TypeScript duplicate check, and the 400/600 file-size cap (needs the frontend splits in TASK-686).
+
+Done (weeding pass 2): complete. See CHANGELOG [Unreleased].

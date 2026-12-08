@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Weeding (PLAN-086 Phase 0, tasks 686 to 688):** no source file is over 400 lines and no test over 600; no Go function is above cyclomatic complexity 15 (the gocyclo ratchet is now 15). Frontend views were split into composables (`useMissionHistory`, `useWorkTasks`, `useTokenManagement`, `useDiscoveredAgents`, `useProviderConfigs`, `usePlanGroups`, `useUploadIngest`, `useLiveRefresh`), the API client into `wailsCore`, `wailsBrain` and `wails`, and the brain types into `types/brain.ts`. Behaviour is unchanged
+- Duplicated code was merged: one task-status icon table in the extension, one live-refresh composable for the backlog and history pages, one example list for the docs site
+
+### Added
+
+- `scripts/check-ts-duplicates.mjs` fails CI when a run of 12 lines is repeated inside a TypeScript or Vue package
+- Every JavaScript and TypeScript test must assert something (`expect.hasAssertions()` in the setup of the frontend, docs site, extension and action); five tests that asserted nothing were fixed
+
 ## [0.16.0] — 2026-12-07
 
 ### Added

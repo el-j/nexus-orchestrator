@@ -4,7 +4,7 @@ title: 'Weeding: finish the complexity list from the 2026-12-06 audit'
 role: coder
 planId: PLAN-086
 phase: 0
-status: todo
+status: done
 dependencies: [TASK-684]
 issue: 218
 createdAt: 2026-12-06T00:00:00Z
@@ -38,3 +38,5 @@ Done (PR #250): no Go function over cognitive complexity 25.
 Left: 11 functions at cyclomatic complexity 16 to 19 (target 15): waitForCompletion, handleCreateTask,
 both ChatStream adapters, classifyAgyFailure, BuildProviderFromConfig, jsonAgent, agentRun.execute,
 FuseRRF, UpdateTask, CheckTestFirst.
+
+Done (weeding pass 2): complete. See CHANGELOG [Unreleased].

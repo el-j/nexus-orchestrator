@@ -89,8 +89,11 @@ jobs:
             exit 1
           fi
 
-      - name: Source files stay under 500 lines
+      - name: Source files stay under 400 lines, tests under 600
         run: scripts/check-file-size.sh
+
+      - name: No run of 12 lines is repeated in the TypeScript and Vue sources
+        run: node scripts/check-ts-duplicates.mjs 12
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
