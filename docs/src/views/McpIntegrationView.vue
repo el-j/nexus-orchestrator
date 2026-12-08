@@ -183,21 +183,7 @@
             <span class="text-violet-400">#</span> Usage Examples
           </h2>
 
-          <div class="space-y-8">
-            <div v-for="example in examples" :key="example.title">
-              <h3 class="text-lg font-bold mb-3 text-slate-200">{{ example.title }}</h3>
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div>
-                  <p class="text-xs text-slate-500 mb-2">Request</p>
-                  <CodeBlock language="json" :code="example.request" />
-                </div>
-                <div v-if="example.response">
-                  <p class="text-xs text-slate-500 mb-2">Response</p>
-                  <CodeBlock language="json" :code="example.response" />
-                </div>
-              </div>
-            </div>
-          </div>
+          <ExampleList :examples="examples" />
         </section>
 
         <!-- Brain Tools Examples -->
@@ -210,21 +196,7 @@
             semantically-relevant context without reading files directly.
           </p>
 
-          <div class="space-y-8">
-            <div v-for="example in brainExamples" :key="example.title">
-              <h3 class="text-lg font-bold mb-3 text-slate-200">{{ example.title }}</h3>
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div>
-                  <p class="text-xs text-slate-500 mb-2">Request</p>
-                  <CodeBlock language="json" :code="example.request" />
-                </div>
-                <div v-if="example.response">
-                  <p class="text-xs text-slate-500 mb-2">Response</p>
-                  <CodeBlock language="json" :code="example.response" />
-                </div>
-              </div>
-            </div>
-          </div>
+          <ExampleList :examples="brainExamples" />
         </section>
 
         <!-- Protocol Details -->
@@ -372,6 +344,7 @@
 import UiIcon from '../ui/UiIcon.vue';
 import UiTabs from '../ui/UiTabs.vue';
 import CodeBlock from '../components/CodeBlock.vue';
+import ExampleList from '../components/ExampleList.vue';
 import DocToc from '../components/DocToc.vue';
 
 import {

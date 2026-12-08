@@ -168,11 +168,11 @@
 
 <script setup lang="ts">
 import UiIcon from '../ui/UiIcon.vue';
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import type { Task, TaskStatus } from '../types/domain';
 import { currentProject } from '../composables/useProjectState';
 import { resolveServerUrl } from '../composables/useServerUrl';
-import { useGlobalSSE } from '../composables/useGlobalSSE';
+import { useLiveRefresh } from '../composables/useLiveRefresh';
 import TaskStatusBadge from '../components/TaskStatusBadge.vue';
 import TaskDetailDrawer from '../components/TaskDetailDrawer.vue';
 import RefreshIndicator from '../components/RefreshIndicator.vue';
@@ -182,34 +182,6 @@ const tasks = ref<Task[]>([]);
 const loading = ref(false);
 const fetchError = ref<string | null>(null);
 const lastRefreshed = ref<Date | null>(null);
-let interval: ReturnType<typeof setInterval> | null = null;
-const { on, off, connected } = useGlobalSSE();
-
-function sseHandler(data: { type: string; [key: string]: unknown }) {
-  // Only task lifecycle events change the history; logs and activity events share the stream.
-  if (data.type.startsWith('task.')) void refresh();
-}
-
-function startPolling() {
-  stopPolling();
-  interval = setInterval(() => {
-    void refresh();
-  }, 2000);
-}
-
-function stopPolling() {
-  if (!interval) return;
-  clearInterval(interval);
-  interval = null;
-}
-
-function syncPolling(isConnected: boolean) {
-  if (isConnected) {
-    stopPolling();
-    return;
-  }
-  startPolling();
-}
 
 type FilterValue = 'ALL' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'TOO_LARGE' | 'NO_PROVIDER';
 
@@ -313,27 +285,10 @@ watch(currentProject, () => {
   void refresh();
 });
 
-watch(connected, (isConnected) => {
-  syncPolling(isConnected);
-  if (!isConnected) {
-    void refresh();
-  }
-});
-
-let disposed = false; // set on unmount so a refresh that finishes late starts nothing
-onMounted(async () => {
+useLiveRefresh(refresh, async () => {
   loading.value = true;
   await refresh();
   loading.value = false;
-  if (disposed) return;
-  on('*', sseHandler);
-  syncPolling(connected.value);
-});
-
-onUnmounted(() => {
-  disposed = true;
-  off('*', sseHandler);
-  stopPolling();
 });
 
 function openDetail(task: Task) {

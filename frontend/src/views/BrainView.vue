@@ -275,6 +275,7 @@
 import { ref, shallowRef, computed, onMounted, watch } from 'vue';
 import { useBrain } from '../composables/useBrain';
 import { useProjectFilter } from '../composables/useProjectFilter';
+import { useUploadIngest } from '../composables/useUploadIngest';
 import { baseName } from '../utils/path';
 import AllProjectsBrainOverview from '../components/AllProjectsBrainOverview.vue';
 
@@ -285,10 +286,6 @@ const activeTab = ref<'search' | 'entries' | 'ingest' | 'filemap'>('search');
 const searchQuery = ref('');
 const searchAllProjects = ref(false);
 const kindFilter = ref('');
-const ingesting = ref(false);
-const ingestProgress = ref('');
-const ingestResult = ref('');
-const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const tabs = [
   { key: 'search' as const, label: 'Search' },
@@ -305,6 +302,11 @@ const brain = shallowRef(useBrain(''));
 
 // Computed proxies — necessary because destructuring brain.value captures refs
 // from the initial instance and won't update when brain.value is reassigned.
+const { ingesting, ingestProgress, ingestResult, fileInputRef, onFilesSelected } = useUploadIngest(
+  (file) => brain.value.ingestUpload(file),
+  projectPath,
+);
+
 const status = computed(() => brain.value.status.value);
 const entries = computed(() => brain.value.entries.value);
 const fileMap = computed(() => brain.value.fileMap.value);
@@ -369,25 +371,6 @@ async function handleDelete(id: string) {
 
 async function handleFetchFileMap() {
   await brain.value.fetchFileMap();
-}
-
-async function onFilesSelected(e: Event) {
-  const files = (e.target as HTMLInputElement).files;
-  if (!files || !projectPath.value) return;
-  ingesting.value = true;
-  ingestProgress.value = '';
-  ingestResult.value = '';
-  let totalSections = 0;
-  for (let i = 0; i < files.length; i++) {
-    ingestProgress.value = `Ingesting ${i + 1}/${files.length}: ${files[i].name}…`;
-    const count = await brain.value.ingestUpload(files[i]);
-    totalSections += count;
-  }
-  ingesting.value = false;
-  ingestProgress.value = '';
-  ingestResult.value = `Ingested ${totalSections} sections from ${files.length} file${files.length !== 1 ? 's' : ''}.`;
-  // Reset input
-  if (fileInputRef.value) fileInputRef.value.value = '';
 }
 
 watch(activeTab, (tab) => {

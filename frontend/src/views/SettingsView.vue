@@ -279,6 +279,7 @@ import type { RuntimeConfig } from '../types/domain';
 import { getRuntimeConfig, updateRuntimeConfig, getApiToken, setApiToken } from '../types/wails';
 import { resolveServerUrl } from '../composables/useServerUrl';
 import AppConfirmDialog from '../components/AppConfirmDialog.vue';
+import { useTokenManagement } from '../composables/useTokenManagement';
 
 // ── Confirm dialog state ──────────────────────────────────────────────────────
 
@@ -331,80 +332,16 @@ function saveBrowserApiToken() {
 
 // ── Security / Token Management ───────────────────────────────────────────────
 
-const newToken = ref<{ kind: 'api' | 'mcp'; value: string } | null>(null);
-const tokenError = ref<string | null>(null);
-const tokenOperation = ref<{ kind: 'api' | 'mcp'; action: 'rotate' | 'disable' } | null>(null);
-
-function isTokenActionBusy(kind: 'api' | 'mcp', action: 'rotate' | 'disable'): boolean {
-  return tokenOperation.value?.kind === kind && tokenOperation.value?.action === action;
-}
-
-async function rotateToken(kind: 'api' | 'mcp') {
-  if (tokenOperation.value) return;
-  newToken.value = null;
-  tokenError.value = null;
-  const update = kind === 'api' ? { rotateApiToken: true } : { rotateMcpToken: true };
-  tokenOperation.value = { kind, action: 'rotate' };
-  try {
-    const cfg = await updateRuntimeConfig(update);
-    const val = kind === 'api' ? cfg.apiToken : cfg.mcpToken;
-    if (val) {
-      newToken.value = { kind, value: val };
-      if (kind === 'api') {
-        setApiToken(val);
-        browserApiToken.value = val;
-      }
-    }
-    await loadConfig();
-  } catch (e) {
-    tokenError.value = e instanceof Error ? e.message : 'Failed to rotate token';
-  } finally {
-    tokenOperation.value = null;
-  }
-}
-
-async function disableToken(kind: 'api' | 'mcp') {
-  showConfirm(
-    `Disable ${kind === 'api' ? 'HTTP API' : 'MCP'} token`,
-    `This will remove token authentication from the ${kind === 'api' ? 'HTTP API' : 'MCP'} endpoint.`,
-    async () => {
-      if (tokenOperation.value) return;
-      const update = kind === 'api' ? { apiToken: '' } : { mcpToken: '' };
-      tokenOperation.value = { kind, action: 'disable' };
-      try {
-        await updateRuntimeConfig(update);
-        if (kind === 'api') {
-          setApiToken('');
-          browserApiToken.value = '';
-        }
-        newToken.value = null;
-        tokenError.value = null;
-        await loadConfig();
-      } catch (e) {
-        tokenError.value = e instanceof Error ? e.message : 'Failed to disable token';
-      } finally {
-        tokenOperation.value = null;
-      }
-    },
-  );
-}
-
-const tokenCopied = ref(false);
-let tokenCopyTimer: ReturnType<typeof setTimeout> | null = null;
-async function copyToken() {
-  // The Copy button only exists while a freshly generated token is shown.
-  const token = newToken.value!.value;
-  try {
-    await navigator.clipboard.writeText(token);
-    tokenCopied.value = true;
-    if (tokenCopyTimer) clearTimeout(tokenCopyTimer);
-    tokenCopyTimer = setTimeout(() => {
-      tokenCopied.value = false;
-    }, 2000);
-  } catch {
-    /* clipboard unavailable */
-  }
-}
+const {
+  newToken,
+  tokenError,
+  tokenOperation,
+  isTokenActionBusy,
+  rotateToken,
+  disableToken,
+  tokenCopied,
+  copyToken,
+} = useTokenManagement({ loadConfig, browserApiToken, confirm: showConfirm });
 
 // ── Server Addresses ──────────────────────────────────────────────────────────
 

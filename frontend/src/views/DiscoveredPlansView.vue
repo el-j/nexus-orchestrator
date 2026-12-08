@@ -244,12 +244,12 @@ import { computed, ref, watch } from 'vue';
 import { useToast } from '../composables/useToast';
 import ProjectBrainCard from '../components/ProjectBrainCard.vue';
 import { useDiscoveredPlans } from '../composables/useDiscoveredPlans';
+import { usePlanGroups, projectStats } from '../composables/usePlanGroups';
 import { currentProject } from '../composables/useProjectState';
 import { createDraft } from '../types/wails';
-import type { PlanFileKind, DiscoveredPlanFile } from '../types/domain';
+import type { DiscoveredPlanFile } from '../types/domain';
 import {
   kindLabel,
-  extractParentPlan,
   basename,
   truncate,
   formatDate,
@@ -285,110 +285,9 @@ const allCollapsed = computed(() => {
   return keys.length > 0 && keys.every((k) => collapsedProjects.value.has(k));
 });
 
-function projectStats(data: {
-  nexus?: DiscoveredPlanFile;
-  planGroups: [string, DiscoveredPlanFile[]][];
-  others: DiscoveredPlanFile[];
-}) {
-  const planCount = data.planGroups.length;
-  const taskCount = data.planGroups.reduce((sum, [, files]) => sum + files.length, 0);
-  const otherCount = data.others.length;
-  const hasActive =
-    data.nexus?.isActive ||
-    data.planGroups.some(([, files]) => files.some((f) => f.isActive)) ||
-    data.others.some((f) => f.isActive);
-  return { planCount, taskCount, otherCount, hasActive };
-}
-
-// --- Kind filtering ---
-const activeFilters = ref<Set<PlanFileKind>>(new Set());
-
-function toggleFilter(kind: PlanFileKind) {
-  if (activeFilters.value.has(kind)) {
-    activeFilters.value.delete(kind);
-  } else {
-    activeFilters.value.add(kind);
-  }
-  // Trigger Vue reactivity on Set change
-  activeFilters.value = new Set(activeFilters.value);
-}
-
-const availableKinds = computed<PlanFileKind[]>(() => {
-  const kinds = new Set<PlanFileKind>();
-  for (const plan of plans.value) kinds.add(plan.kind);
-  return [
-    ...[...kinds].filter((k) => k === 'nexus'),
-    ...[...kinds].filter((k) => k === 'claude-task'),
-    ...[...kinds].filter((k) => k === 'claude'),
-    ...[...kinds].filter((k) => k === 'cursor'),
-    ...[...kinds].filter((k) => k === 'mcp-config'),
-    ...[...kinds].filter((k) => k === 'crewai'),
-    ...[...kinds].filter((k) => k === 'markdown'),
-  ];
-});
-
-const projectGroups = computed(() => {
-  const map: Record<
-    string,
-    {
-      nexus?: DiscoveredPlanFile;
-      planGroups: [string, DiscoveredPlanFile[]][];
-      others: DiscoveredPlanFile[];
-    }
-  > = {};
-  const allProjectPaths = [...new Set(plans.value.map((p) => p.projectPath || '(unknown)'))];
-  for (const proj of allProjectPaths) {
-    const projectPlans = plans.value.filter((p) => p.projectPath === proj);
-    const nexus = projectPlans.find((p) => p.kind === 'nexus');
-    const taskFiles = projectPlans.filter((p) => p.kind === 'claude-task');
-    const others = projectPlans.filter((p) => p.kind !== 'nexus' && p.kind !== 'claude-task');
-
-    const groups: Record<string, DiscoveredPlanFile[]> = {};
-    for (const f of taskFiles) {
-      const planId = extractParentPlan(f) ?? 'ungrouped';
-      if (!groups[planId]) groups[planId] = [];
-      groups[planId].push(f);
-    }
-    for (const key of Object.keys(groups)) {
-      groups[key].sort((a, b) => {
-        const numA = parseInt(a.path.match(/TASK-(\d+)/)?.[1] ?? '0');
-        const numB = parseInt(b.path.match(/TASK-(\d+)/)?.[1] ?? '0');
-        return numB - numA;
-      });
-    }
-    const sortedGroups = Object.entries(groups).sort(([a], [b]) => {
-      if (a === 'ungrouped') return 1;
-      if (b === 'ungrouped') return -1;
-      // Group keys are "PLAN-<n>" (see extractParentPlan) or "ungrouped", handled above.
-      return Number(b.slice('PLAN-'.length)) - Number(a.slice('PLAN-'.length));
-    });
-    map[proj] = { nexus, planGroups: sortedGroups, others };
-  }
-  return map;
-});
-
-// Apply active filters to projectGroups
-const filteredProjectGroups = computed(() => {
-  if (activeFilters.value.size === 0) return projectGroups.value;
-  const filtered: typeof projectGroups.value = {};
-  for (const [proj, group] of Object.entries(projectGroups.value)) {
-    const nexus = group.nexus && activeFilters.value.has('nexus') ? group.nexus : undefined;
-    const planGroups = group.planGroups
-      .map(
-        ([planId, files]) =>
-          [planId, files.filter(() => activeFilters.value.has('claude-task'))] as [
-            string,
-            DiscoveredPlanFile[],
-          ],
-      )
-      .filter(([_, files]) => files.length > 0);
-    const others = group.others.filter((f) => activeFilters.value.has(f.kind));
-    if (nexus || planGroups.length > 0 || others.length > 0) {
-      filtered[proj] = { nexus, planGroups, others };
-    }
-  }
-  return filtered;
-});
+// --- Kind filtering and grouping by project ---
+const { activeFilters, toggleFilter, availableKinds, projectGroups, filteredProjectGroups } =
+  usePlanGroups(plans);
 
 // Promote plan task to nexus queue
 const promoting = ref<string | null>(null);

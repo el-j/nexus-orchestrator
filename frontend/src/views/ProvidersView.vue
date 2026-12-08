@@ -250,9 +250,9 @@
 import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { ref, computed, onMounted, reactive } from 'vue';
-import { useRoute } from 'vue-router';
 import { useProviders } from '../composables/useProviders';
 import { useDiscovery } from '../composables/useDiscovery';
+import { useProviderConfigs } from '../composables/useProviderConfigs';
 import ProviderLimitBadges from '../components/ProviderLimitBadges.vue';
 import RoutingPreviewCard from '../components/RoutingPreviewCard.vue';
 import DefaultLadderCard from '../components/DefaultLadderCard.vue';
@@ -262,14 +262,8 @@ import ProviderConfigForm from '../components/ProviderConfigForm.vue';
 import DiscoveredToolsSection from '../components/DiscoveredToolsSection.vue';
 import AppConfirmDialog from '../components/AppConfirmDialog.vue';
 import RefreshIndicator from '../components/RefreshIndicator.vue';
-import type { DiscoveredProvider } from '../types/discovery';
 import type { ProviderConfig } from '../types/domain';
-import {
-  listProviderConfigs,
-  addProviderConfig,
-  updateProviderConfig,
-  removeProviderConfig,
-} from '../types/wails';
+import { removeProviderConfig } from '../types/wails';
 
 const { providers, refresh: originalRefresh } = useProviders();
 const {
@@ -328,10 +322,18 @@ onMounted(() => {
 
 // ── Provider Configuration CRUD ──────────────────────────────────────────────
 
-const configs = ref<ProviderConfig[]>([]);
-const showForm = ref(false);
-const editingConfig = ref<ProviderConfig | null>(null);
-const configExpanded = ref(false);
+const {
+  configs,
+  showForm,
+  editingConfig,
+  configExpanded,
+  loadConfigs,
+  openAdd,
+  openEdit,
+  closeForm,
+  handleSave,
+  handlePromote,
+} = useProviderConfigs();
 
 const confirmDialog = reactive({
   open: false,
@@ -346,64 +348,6 @@ function showConfirm(title: string, message: string, onConfirm: () => void) {
   confirmDialog.open = true;
 }
 
-const route = useRoute();
-
-async function loadConfigs() {
-  try {
-    configs.value = (await listProviderConfigs()) ?? [];
-  } catch {
-    /* silent fail */
-  }
-}
-onMounted(async () => {
-  await loadConfigs();
-  if (route?.query?.action === 'add' || route?.query?.name) {
-    editingConfig.value = {
-      id: '',
-      name: (route.query.name as string) || '',
-      kind: (route.query.kind as string as ProviderConfig['kind']) || 'openaicompat',
-      baseUrl: (route.query.baseURL as string) || (route.query.baseUrl as string) || '',
-      apiKey: '',
-      model: (route.query.model as string) || '',
-      enabled: true,
-      createdAt: '',
-      updatedAt: '',
-    };
-    configExpanded.value = true;
-    showForm.value = true;
-  }
-});
-
-function openAdd() {
-  editingConfig.value = null;
-  showForm.value = true;
-}
-
-function openEdit(cfg: ProviderConfig) {
-  editingConfig.value = cfg;
-  showForm.value = true;
-}
-
-function closeForm() {
-  showForm.value = false;
-  editingConfig.value = null;
-}
-
-async function handleSave(cfg: Partial<ProviderConfig>) {
-  // A pre-filled form for a not-yet-saved provider (promote / deep link) has id ''
-  // and must be created, not updated.
-  if (editingConfig.value?.id) {
-    await updateProviderConfig({ ...editingConfig.value, ...cfg } as ProviderConfig);
-  } else {
-    // The pre-filled form carries an empty id and empty timestamps; the daemon assigns all three, and
-    // cannot parse "" as a time.
-    const { id: _id, createdAt: _created, updatedAt: _updated, ...fresh } = cfg;
-    await addProviderConfig(fresh);
-  }
-  closeForm();
-  await loadConfigs();
-}
-
 function handleDeleteConfig(cfg: ProviderConfig) {
   showConfirm(
     `Remove provider "${cfg.name}"?`,
@@ -413,35 +357,5 @@ function handleDeleteConfig(cfg: ProviderConfig) {
       await loadConfigs();
     },
   );
-}
-
-function defaultCliCommand(cliPath: string): string {
-  const base = cliPath
-    .replace(/^.*[\\/]/, '')
-    .toLowerCase()
-    .replace(/\.exe$/, '');
-  if (base === 'claude') return `${cliPath} -p --output-format stream-json`;
-  if (base === 'copilot') return `${cliPath} -s --no-ask-user`;
-  if (base === 'agy') return cliPath; // the prompt goes on stdin; agy's -p wants the text as a value
-  return `${cliPath} -p`;
-}
-
-function handlePromote(provider: DiscoveredProvider) {
-  // Pre-fill the configured provider form with discovered data
-  const baseUrl =
-    provider.baseUrl ||
-    (provider.kind === 'cli' && provider.cliPath ? defaultCliCommand(provider.cliPath) : '');
-  editingConfig.value = {
-    id: '',
-    name: provider.name,
-    kind: (provider.kind as ProviderConfig['kind']) || 'openaicompat',
-    baseUrl,
-    apiKey: '',
-    model: '',
-    enabled: true,
-    createdAt: '',
-    updatedAt: '',
-  };
-  showForm.value = true;
 }
 </script>
