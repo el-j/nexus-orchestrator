@@ -68,23 +68,7 @@ func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, t
 	policy, _, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	// Case 1: Explicit ProviderName specified
 	if task.ProviderName != "" {
-		client, ok := o.discovery.GetClientByName(task.ProviderName)
-		if !ok {
-			return nil, fmt.Errorf("provider %q not found or not active", task.ProviderName)
-		}
-		if policy.LocalOnly && !isLocalProvider(client) {
-			return nil, fmt.Errorf("provider %q is not local and the project policy sets localOnly", task.ProviderName)
-		}
-		chain := []ports.LLMClient{client}
-		if policy.PinStrict {
-			return chain, nil
-		}
-		for _, c := range o.discovery.GetAllClients() {
-			if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) && (!policy.LocalOnly || isLocalProvider(c)) {
-				chain = append(chain, c)
-			}
-		}
-		return chain, nil
+		return o.pinnedChain(ctx, task.ProviderName, policy)
 	}
 
 	all := o.discovery.GetAllClients()
@@ -117,6 +101,28 @@ func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, t
 	}
 
 	return dedupeCandidates(preferred, orderByRole(alive, task.Role)), nil // never empty: alive is not, and each of its members is either preferred or the first of its key
+}
+
+// pinnedChain is the chain for a task that names its provider: that provider first, then, unless the
+// policy pins it strictly, every other provider that answers (only local ones under localOnly).
+func (o *OrchestratorService) pinnedChain(ctx context.Context, name string, policy domain.ProjectPolicy) ([]ports.LLMClient, error) {
+	client, ok := o.discovery.GetClientByName(name)
+	if !ok {
+		return nil, fmt.Errorf("provider %q not found or not active", name)
+	}
+	if policy.LocalOnly && !isLocalProvider(client) {
+		return nil, fmt.Errorf("provider %q is not local and the project policy sets localOnly", name)
+	}
+	chain := []ports.LLMClient{client}
+	if policy.PinStrict {
+		return chain, nil
+	}
+	for _, c := range o.discovery.GetAllClients() {
+		if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) && (!policy.LocalOnly || isLocalProvider(c)) {
+			chain = append(chain, c)
+		}
+	}
+	return chain, nil
 }
 
 // aliveFor keeps the providers that answer a ping and, when the task names a model, offer it.

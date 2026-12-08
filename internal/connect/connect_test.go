@@ -135,6 +135,19 @@ func TestConnect_NeverTouchesAFileItCannotRead(t *testing.T) {
 	}
 }
 
+func TestConnect_ALiteralNullIsNotASettingsObjectAndIsLeftAlone(t *testing.T) {
+	e := newEnv(t)
+	e.opts.Write = true
+	p := filepath.Join(e.home, ".gemini", "config", "mcp_config.json")
+	write(t, p, "null")
+	if err := connect.Run(e.opts); err == nil || !strings.Contains(err.Error(), "not valid JSON") {
+		t.Errorf("want a not-valid-JSON error, got %v", err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "null" {
+		t.Errorf("a file that is not a settings object must be left alone: %q", b)
+	}
+}
+
 func TestConnect_CursorUsesTheHTTPEndpointAndAnAbsentAgentIsSkipped(t *testing.T) {
 	e := newEnv(t)
 	e.opts.Write = true

@@ -24,19 +24,9 @@ func takeForAgent(ctx context.Context, repo ports.TaskRepository, taskID string)
 	return false, nil
 }
 
-// ClaimTask assigns a QUEUED task to the given AI session, transitioning it to PROCESSING. A session that
-// already holds the claim gets it back unchanged, so repeating the call is safe.
-// Returns domain.ErrNotFound if the task or session does not exist.
-func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sessionID string) (domain.Task, error) {
-	o.mu.Lock()
-	repo := o.repo
-	sessionRepo := o.aiSessionRepo
-	o.mu.Unlock()
-
-	if sessionRepo == nil {
-		return domain.Task{}, fmt.Errorf("orchestrator: claim task: no session repo configured")
-	}
-
+// claimable loads the task and checks that the session may claim it: the session is live, the task is in
+// its workspace and project, and the task does not need captured output (which an agent cannot provide).
+func (o *OrchestratorService) claimable(ctx context.Context, repo ports.TaskRepository, sessionRepo ports.AISessionRepository, taskID, sessionID string) (domain.Task, error) {
 	// Verify session exists and is active.
 	sess, err := sessionRepo.GetAISessionByID(ctx, sessionID)
 	if err != nil {
@@ -64,6 +54,26 @@ func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sess
 	}
 	if task.CaptureOutput {
 		return domain.Task{}, fmt.Errorf("orchestrator: claim task: %w", domain.ErrTaskOutputUnsupported)
+	}
+	return task, nil
+}
+
+// ClaimTask assigns a QUEUED task to the given AI session, transitioning it to PROCESSING. A session that
+// already holds the claim gets it back unchanged, so repeating the call is safe.
+// Returns domain.ErrNotFound if the task or session does not exist.
+func (o *OrchestratorService) ClaimTask(ctx context.Context, taskID string, sessionID string) (domain.Task, error) {
+	o.mu.Lock()
+	repo := o.repo
+	sessionRepo := o.aiSessionRepo
+	o.mu.Unlock()
+
+	if sessionRepo == nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: claim task: no session repo configured")
+	}
+
+	task, err := o.claimable(ctx, repo, sessionRepo, taskID, sessionID)
+	if err != nil {
+		return domain.Task{}, err
 	}
 	// The session that already holds the claim repeats it after a lost response: it gets the claim back,
 	// and nothing is announced or recorded a second time.

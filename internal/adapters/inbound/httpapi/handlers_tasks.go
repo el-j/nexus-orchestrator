@@ -46,40 +46,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		taskID, err = s.orch.SubmitTask(req.Task)
 	}
 	if err != nil {
-		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
-			return
-		}
-		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
-			writeJSONError(w, domain.ErrInvalidIdempotencyKey.Error(), http.StatusBadRequest)
-			return
-		}
-		if errors.Is(err, domain.ErrIdempotencyConflict) {
-			writeJSONError(w, domain.ErrIdempotencyConflict.Error(), http.StatusConflict)
-			return
-		}
-		if errors.Is(err, domain.ErrIdempotencyUnsupported) {
-			writeJSONError(w, "task idempotency is unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if errors.Is(err, domain.ErrTaskOutputUnsupported) {
-			writeJSONError(w, domain.ErrTaskOutputUnsupported.Error(), http.StatusBadRequest)
-			return
-		}
-		if errors.Is(err, domain.ErrTaskOutputStorage) {
-			writeJSONError(w, "durable task output storage is unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if errors.Is(err, domain.ErrNoPlan) {
-			writeJSONError(w, "planning required before execution; submit a 'plan' task first", http.StatusUnprocessableEntity)
-			return
-		}
-		if errors.Is(err, domain.ErrQueueFull) {
-			writeQueueFull(w)
-			return
-		}
-		log.Printf("httpapi: create task: %v", err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
+		writeSubmitError(w, err)
 		return
 	}
 	status := http.StatusCreated
@@ -90,6 +57,37 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		"task_id": taskID,
 		"status":  string(domain.StatusQueued),
 	})
+}
+
+// submitErrors maps what a task submission can return to the status and message the caller gets.
+var submitErrors = []struct {
+	err    error
+	status int
+	msg    string
+}{
+	{domain.ErrPathNotAllowed, http.StatusForbidden, "workspace path not allowed"},
+	{domain.ErrInvalidIdempotencyKey, http.StatusBadRequest, domain.ErrInvalidIdempotencyKey.Error()},
+	{domain.ErrIdempotencyConflict, http.StatusConflict, domain.ErrIdempotencyConflict.Error()},
+	{domain.ErrIdempotencyUnsupported, http.StatusServiceUnavailable, "task idempotency is unavailable"},
+	{domain.ErrTaskOutputUnsupported, http.StatusBadRequest, domain.ErrTaskOutputUnsupported.Error()},
+	{domain.ErrTaskOutputStorage, http.StatusServiceUnavailable, "durable task output storage is unavailable"},
+	{domain.ErrNoPlan, http.StatusUnprocessableEntity, "planning required before execution; submit a 'plan' task first"},
+}
+
+// writeSubmitError answers a failed task submission: a known failure with its own status, a full queue, or 500.
+func writeSubmitError(w http.ResponseWriter, err error) {
+	for _, e := range submitErrors {
+		if errors.Is(err, e.err) {
+			writeJSONError(w, e.msg, e.status)
+			return
+		}
+	}
+	if errors.Is(err, domain.ErrQueueFull) {
+		writeQueueFull(w)
+		return
+	}
+	log.Printf("httpapi: create task: %v", err)
+	writeJSONError(w, "internal server error", http.StatusInternalServerError)
 }
 
 // computeTaskDurations sets the DurationMs field on each task in the slice.
