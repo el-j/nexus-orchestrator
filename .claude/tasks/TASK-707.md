@@ -4,7 +4,7 @@ title: 'Decision D3: authentication model between VA and Nexus'
 role: owner
 planId: PLAN-086
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-689]
 issue: 238
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 6: Deployment, security and operations. Part of PLAN-086 and the v0.16.0 e
 
 ## Acceptance criteria
 
-- [ ] Written decision. Blocks 708 and 709.
+- [x] Written decision. Blocks 708 and 709.
 
 ## Rules
 

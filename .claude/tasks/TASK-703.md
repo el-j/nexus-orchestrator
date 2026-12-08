@@ -4,7 +4,7 @@ title: 'Decision D2: UI sunset policy'
 role: owner
 planId: PLAN-086
 phase: 5
-status: todo
+status: done
 dependencies: [TASK-689]
 issue: 234
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 5: Operator UI and headless packaging. Part of PLAN-086 and the v0.16.0 ep
 
 ## Acceptance criteria
 
-- [ ] Written decision. Nothing is removed before this and 704 to 706 are done.
+- [x] Written decision. Nothing is removed before this and 704 to 706 are done.
 
 ## Rules
 
