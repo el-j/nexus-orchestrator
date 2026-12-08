@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-07
+
 ### Added
 
 - **Task lifecycle and retry-safety specification** (`docs/task-lifecycle.md`): states and transitions, which calls write files or run the check, which are safe to repeat after a lost answer, event numbering, replay and delivery, and the known limits. Every numbered guarantee is asserted by a test, and a docscheck test fails when a guarantee has no test or a test names a guarantee that is not on the page.

@@ -1,0 +1,41 @@
+---
+layout: default
+title: v0.16.0 verification record
+nav_order: 27
+---
+
+# v0.16.0 verification record
+
+What was run before `v0.16.0`, on the stacked branches up to `feature/phase7-release` (base commit `4c339ec`), 2026-12-07, on macOS arm64.
+
+| Check                                   | Command                                   | Result                                           |
+| --------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Lint                                    | `golangci-lint run ./...`                 | 0 issues                                         |
+| Go tests                                | `go test ./...`                           | pass                                             |
+| Race detector                           | `go test -race ./...`                     | pass                                             |
+| Go coverage                             | `MIN_COVERAGE=100 scripts/go-coverage.sh` | 100.0% merged                                    |
+| End-to-end (real daemon binaries)       | `go test -tags e2e ./internal/e2e/`       | pass                                             |
+| Contract and consumer fixtures          | `make contract`, then the contract tests  | up to date, pass                                 |
+| Docs checks (matrix, guarantees, drift) | `go test ./internal/docscheck/`           | pass                                             |
+| File size                               | `scripts/check-file-size.sh`              | within 500 and 800 lines                         |
+| Frontend unit tests and coverage        | `npx vitest run --coverage` in `frontend` | 860 tests, 100%                                  |
+| Docs site tests                         | `npx vitest run` in `docs`                | 147 tests                                        |
+| VS Code extension tests                 | `npm test` in `vscode-extension`          | 481 tests                                        |
+| GitHub Action tests                     | `npm test` in `github-action`             | 130 tests                                        |
+| Bundle budgets                          | `scripts/check-bundle-budget.mjs`         | frontend 111.7 KiB of 115, docs 129.7 KiB of 135 |
+| Playwright, mocked API                  | `npx playwright test --project=chromium`  | 23 pass                                          |
+| Wails desktop smoke                     | `wails build -clean -s`                   | builds and signs                                 |
+
+## Not run here
+
+- **Playwright against a real daemon** (`NEXUS_REAL_DAEMON=1`). It starts its own daemon on ports 63987 and 63988, which were in use by a running development daemon, and that was left alone. The Playwright job in `e2e.yml` runs it on every pull request.
+- **Mutation testing** is local only and not part of a release gate.
+- **The published assets.** The Publish workflow attaches the builds after release-please tags the release; check them on the release page ([releasing](releasing.md)).
+
+## Decisions taken for this release
+
+- The frontend bundle budget in `ci.yml` went from 110 to 115 KiB gzipped, because the operator page added 2.7 KiB; decided by the owner on 2026-12-07.
+
+## Releasing
+
+Follow [releasing](releasing.md): the stack of pull requests into `develop`, `develop` into `main` with a merge commit, then the release-please pull request. After the tag exists, Virtual Agency bumps `NEXUS_REF` to the tag and commit ([agency integration proof](va-integration-proof.md)). These steps are the owner's; nothing here publishes.
