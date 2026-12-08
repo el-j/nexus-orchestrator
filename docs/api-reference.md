@@ -590,6 +590,23 @@ Public, like the health check: a client can ask before it authenticates. It answ
 - Capabilities the daemon does not offer are listed with `"supported": false` and the reason. Names today: `idempotent-submit`, `event-replay`, `captured-output`, `task-claims`, `project-brain`, `workspaces`, `per-client-identity`, `artifact-handoff`.
 - The same report is the MCP tool `get_capabilities`, `nexus capabilities` on the CLI, and `GetCapabilities` in the desktop app.
 
+### Operations
+
+`GET /api/ops[?projectPath=…]` (scope `read`) is the operator's view of the daemon. It always answers `200`: read `ready` and `services` in the body, because "the store is down" is a result, not a failure of the request. `nexus ops` exits non-zero when `ready` is false.
+
+| Field                 | Meaning                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`, `services[]` | `store`, `providers` (at least one can take work), `ledger`, and with `projectPath` `brain`; each `{name, ready, detail}`               |
+| `backlog`             | Task count per status                                                                                                                   |
+| `errors`              | `failed` count and the last five failures: task ID, project, time, and the last log line with secrets removed and cut to 160 characters |
+| `routing`             | Providers, how many can take work, how many are rate limited, and the names that cannot                                                 |
+| `cost`                | Calls, tokens and cost of the last 24 hours from the usage ledger                                                                       |
+| `ingestion`           | With `projectPath`: the project's brain status                                                                                          |
+
+It carries no prompts, file contents or secrets. The same report is the MCP tool `get_operations` and `nexus ops`.
+
+**Correlation IDs.** Every response has an `X-Request-ID` header. Send your own (letters, digits, `.`, `_`, `-`, up to 64 characters) to tie the daemon's log line to yours; anything else is replaced by a generated ID. The access log writes the method, **path only** (never the query string), status and that ID.
+
 ### Ingest Project Knowledge
 
 ```
@@ -1160,7 +1177,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports | `projectPath`, `dryRun`                                 |
 | `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks     | `projectPath`, `maxTokens?`                             |
 
-#### Discovery & System (9)
+#### Discovery & System (10)
 
 | Tool                    | Description                                                                              | Parameters             |
 | ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
@@ -1171,6 +1188,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models                   | —                      |
 | `health`                | Check daemon reachable and operational                                                   | —                      |
 | `get_capabilities`      | Daemon build, API version, auth mode and supported capabilities; checks a client version | `clientContract?`      |
+| `get_operations`        | Readiness, backlog, failures, routing, 24h cost; ingestion with `projectPath`            | `projectPath?`         |
 | `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota         | `projectPath`, `role?` |
 | `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                       | `since?`               |
 

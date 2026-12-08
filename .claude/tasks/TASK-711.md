@@ -4,7 +4,7 @@ title: 'Observability: readiness, backlog, errors, routing, cost and correlation
 role: sre
 planId: PLAN-086
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-691]
 issue: 242
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 6: Deployment, security and operations. Part of PLAN-086 and the v0.16.0 e
 
 ## Acceptance criteria
 
-- [ ] Exposed on REST/MCP/CLI; log-redaction test.
+- [x] Exposed on REST/MCP/CLI; log-redaction test.
 
 ## Rules
 

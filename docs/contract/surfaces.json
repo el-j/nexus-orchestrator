@@ -373,6 +373,15 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "ops",
+      "summary": "Show readiness, backlog, failures, routing and cost of the daemon",
+      "flags": [
+        "json",
+        "project"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
       "command": "orchestrate",
       "summary": "Execute an end-to-end unified orchestration pipeline",
       "flags": [

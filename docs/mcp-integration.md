@@ -145,15 +145,16 @@ Reload the VS Code window after saving the configuration.
 
 ### Discovery & System (6)
 
-| Tool                    | Description                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)    |
-| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                              |
-| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                     |
-| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints |
-| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models            |
-| `health`                | Check if the orchestrator daemon is running and responsive                        |
-| `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon |
+| Tool                    | Description                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)          |
+| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                                    |
+| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                           |
+| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints       |
+| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models                  |
+| `health`                | Check if the orchestrator daemon is running and responsive                              |
+| `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon       |
+| `get_operations`        | Readiness, backlog, recent failures, routing and 24h cost; ingestion with `projectPath` |
 
 ## Usage Examples
 

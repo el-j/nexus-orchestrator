@@ -52,6 +52,7 @@ var toolHandlers = map[string]toolHandler{
 	"get_providers":               argsOnly((*Server).toolGetProviders),
 	"health":                      noArgs((*Server).toolHealth),
 	"get_capabilities":            ctxArgs((*Server).toolGetCapabilities),
+	"get_operations":              ctxArgs((*Server).toolGetOperations),
 	"discover_providers":          ctxOnly((*Server).toolDiscoverProviders),
 	"promote_provider":            ctxArgs((*Server).toolPromoteProvider),
 	"list_provider_configs":       ctxOnly((*Server).toolListProviderConfigs),

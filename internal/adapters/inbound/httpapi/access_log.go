@@ -29,7 +29,9 @@ func accessLog(next http.Handler) http.Handler {
 		if !worthLogging(r, status, took) {
 			return
 		}
-		log.Printf("%s %s -> %d %dB in %s from %s", r.Method, r.URL.RequestURI(), status, ww.BytesWritten(), took.Round(time.Microsecond), r.RemoteAddr)
+		// Only the path is logged: a query string can carry a key or part of a prompt, and the request ID
+		// is what ties this line to the caller's own logs.
+		log.Printf("%s %s -> %d %dB in %s from %s id=%s", r.Method, r.URL.Path, status, ww.BytesWritten(), took.Round(time.Microsecond), r.RemoteAddr, RequestIDFrom(r.Context()))
 	})
 }
 

@@ -874,6 +874,20 @@
       "brainServer": false
     },
     {
+      "name": "get_operations",
+      "description": "Operator report: readiness per service, backlog by status, recent failures, routing (providers that can take work), model cost of the last 24 hours and, with projectPath, the project brain's ingestion state. Carries no prompts or secrets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectPath": {
+            "type": "string",
+            "description": "Optional project path; adds the ingestion state of that project's brain."
+          }
+        }
+      },
+      "brainServer": false
+    },
+    {
       "name": "get_onboarding_context",
       "description": "Get a token-budgeted (\u003c 800 tokens) Tier 0/1 onboarding summary of the project for agent bootstrap (stack, invariants, test commands, active plan/tasks).",
       "inputSchema": {

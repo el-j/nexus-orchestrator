@@ -30,6 +30,7 @@ type Server struct {
 	brain         ports.BrainService
 	workspaces    ports.WorkspacePolicy
 	capabilities  ports.CapabilityReporter // answers GET /api/capabilities
+	operations    ports.OperationsReporter // answers GET /api/ops
 	guard         *httpguard.Policy
 	serviceTokens serviceTokens // scoped consumer tokens from NEXUS_SERVICE_TOKENS
 	gateway       http.Handler  // OpenAI-compatible routes served under /v1; nil serves none
@@ -47,9 +48,17 @@ func (s *Server) WithWorkspaces(policy ports.WorkspacePolicy) *Server {
 func NewServer(orch ports.Orchestrator, brain ports.BrainService, hub *Hub) *Server {
 	s := &Server{orch: orch, brain: brain, hub: hub}
 	s.capabilities = services.NewCapabilityService(domain.BuildInfo{Version: "dev"}, orch, nil, brain != nil)
+	usage, _ := orch.(ports.UsageQuerier)
+	s.operations = services.NewOperationsService(orch, orch, usage, brain)
 	if source, ok := orch.(ports.TaskEventReplaySource); ok {
 		s.eventReplay = source
 	}
+	return s
+}
+
+// WithOperations sets the reporter behind GET /api/ops; the default reads the orchestrator in process.
+func (s *Server) WithOperations(reporter ports.OperationsReporter) *Server {
+	s.operations = reporter
 	return s
 }
 
@@ -202,6 +211,7 @@ func (s *Server) tokenAuthMiddleware(next http.Handler) http.Handler {
 // Handler returns the server's root http.Handler, with every middleware applied.
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
+	r.Use(requestID)
 	r.Use(accessLog)
 	r.Use(middleware.Recoverer)
 	guard := s.guard
