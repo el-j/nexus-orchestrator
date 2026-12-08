@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
+	"slices"
 	"strings"
 )
 
@@ -63,15 +64,23 @@ func isLocalProvider(p ports.LLMClient) bool {
 // resolveProviderWithFallback returns an ordered chain of available LLM providers
 // based on task requirements, role-driven routing hints, and health status.
 func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, task domain.Task) ([]ports.LLMClient, error) {
+	// A broken policy file is reported when the rules are applied; here it only means no constraints.
+	policy, _, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	// Case 1: Explicit ProviderName specified
 	if task.ProviderName != "" {
 		client, ok := o.discovery.GetClientByName(task.ProviderName)
 		if !ok {
 			return nil, fmt.Errorf("provider %q not found or not active", task.ProviderName)
 		}
+		if policy.LocalOnly && !isLocalProvider(client) {
+			return nil, fmt.Errorf("provider %q is not local and the project policy sets localOnly", task.ProviderName)
+		}
 		chain := []ports.LLMClient{client}
+		if policy.PinStrict {
+			return chain, nil
+		}
 		for _, c := range o.discovery.GetAllClients() {
-			if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) {
+			if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) && (!policy.LocalOnly || isLocalProvider(c)) {
 				chain = append(chain, c)
 			}
 		}
@@ -79,6 +88,12 @@ func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, t
 	}
 
 	all := o.discovery.GetAllClients()
+	if policy.LocalOnly {
+		all = slices.DeleteFunc(all, func(c ports.LLMClient) bool { return !isLocalProvider(c) })
+		if len(all) == 0 {
+			return nil, errors.New("discovery: no local provider available and the project policy sets localOnly")
+		}
+	}
 	if len(all) == 0 {
 		return nil, errors.New("discovery: no active provider available")
 	}

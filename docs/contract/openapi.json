@@ -743,8 +743,14 @@
             },
             "type": "object"
           },
+          "localOnly": {
+            "type": "boolean"
+          },
           "maxFileLines": {
             "type": "integer"
+          },
+          "pinStrict": {
+            "type": "boolean"
           },
           "planFiles": {
             "$ref": "#/components/schemas/PlanFilesPolicy"
