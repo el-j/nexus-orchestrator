@@ -306,6 +306,32 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "db",
+      "summary": "Back up, verify and restore the daemon's database",
+      "flags": [
+        "db"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "db backup",
+      "summary": "Write a verified, private snapshot of the database (the daemon may be running)"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "db restore",
+      "summary": "Replace the database with a backup (stop the daemon first)",
+      "flags": [
+        "yes"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "db verify",
+      "summary": "Check that a file is an intact Nexus database"
+    },
+    {
+      "binary": "nexus-cli",
       "command": "draft",
       "summary": "Create a draft task without queuing it",
       "flags": [
