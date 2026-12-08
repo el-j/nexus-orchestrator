@@ -4,7 +4,7 @@ title: 'Rollout safety: keep old artifacts and safe rollback'
 role: sre
 planId: PLAN-086
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-710]
 issue: 243
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 6: Deployment, security and operations. Part of PLAN-086 and the v0.16.0 e
 
 ## Acceptance criteria
 
-- [ ] Rollback drill documented and exercised in a test.
+- [x] Rollback drill documented and exercised in a test.
 
 ## Rules
 

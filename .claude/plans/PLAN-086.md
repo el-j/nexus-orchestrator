@@ -111,7 +111,7 @@ Implements `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus stays us
 | TASK-709 | Scoped access and the multi-tenant claim gate                                | security | done   | #240  |
 | TASK-710 | Backup, restore and migration of the SQLite stores                           | backend  | done   | #241  |
 | TASK-711 | Observability: readiness, backlog, errors, routing, cost and correlation IDs | sre      | done   | #242  |
-| TASK-712 | Rollout safety: keep old artifacts and safe rollback                         | sre      | todo   | #243  |
+| TASK-712 | Rollout safety: keep old artifacts and safe rollback                         | sre      | done   | #243  |
 
 ## Phase 7: Proof and release
 
