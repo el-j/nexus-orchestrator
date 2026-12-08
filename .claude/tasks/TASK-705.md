@@ -4,7 +4,7 @@ title: 'Small operator UI: daemon, router, brain, runner'
 role: frontend
 planId: PLAN-086
 phase: 5
-status: todo
+status: done
 dependencies: [TASK-704, TASK-691]
 issue: 236
 createdAt: 2026-12-06T00:00:00Z
@@ -21,7 +21,7 @@ Phase 5: Operator UI and headless packaging. Part of PLAN-086 and the v0.16.0 ep
 
 ## Acceptance criteria
 
-- [ ] Operator diagnosis works with VA offline; UI tests at 100% coverage.
+- [x] Operator diagnosis works with VA offline; UI tests at 100% coverage.
 
 ## Rules
 

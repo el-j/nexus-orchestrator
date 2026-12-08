@@ -73,6 +73,15 @@ const routes: AppRoute[] = [
     component: () => import('../views/SettingsView.vue'),
   },
   {
+    // The small operator page: daemon, router, brain and runner state, from the daemon's own API only.
+    icon: 'server',
+    name: 'operator',
+    path: '/operator',
+    label: 'Operator',
+    nav: true,
+    component: () => import('../views/OperatorView.vue'),
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/',
   },
