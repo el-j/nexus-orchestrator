@@ -10,6 +10,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/mattn/go-sqlite3 v1.14.52
 	github.com/spf13/cobra v1.10.2
+	github.com/spf13/pflag v1.0.10
 	github.com/townsendmerino/goinfer v0.26.0
 	github.com/townsendmerino/goinfer/backend/metal v0.26.0
 	github.com/wailsapp/wails/v2 v2.16.0
@@ -36,7 +37,6 @@ require (
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/samber/lo v1.53.0 // indirect
-	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/tkrajina/go-reflector v0.5.8 // indirect
 	github.com/townsendmerino/aikit v1.82.0 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect

@@ -6,6 +6,7 @@ export default defineConfig({
     testTimeout: 20000,
     environment: 'node',
     globals: true,
+    setupFiles: ['./src/test/setup.ts'],
     // host-test runs inside a real VS Code host (npm run test:host), not under vitest.
     exclude: [...configDefaults.exclude, 'host-test/**', '.vscode-test/**'],
     coverage: {

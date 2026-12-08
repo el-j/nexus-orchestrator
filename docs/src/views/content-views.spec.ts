@@ -11,10 +11,29 @@ const scrollToId = vi.hoisted(() => vi.fn());
 vi.mock('../utils/scroll', () => ({ scrollToId }));
 
 const pages = [
-  { name: 'HomeView', view: HomeView, h1: /./ },
-  { name: 'ArchitectureView', view: ArchitectureView, h1: /Architecture/ },
-  { name: 'GettingStartedView', view: GettingStartedView, h1: /Getting Started/ },
-  { name: 'McpIntegrationView', view: McpIntegrationView, h1: /MCP Integration/ },
+  // internal / external: how many in-site and new-tab links the page has today. A change must be deliberate.
+  { name: 'HomeView', view: HomeView, h1: /./, internal: 5, external: 2 },
+  {
+    name: 'ArchitectureView',
+    view: ArchitectureView,
+    h1: /Architecture/,
+    internal: 0,
+    external: 0,
+  },
+  {
+    name: 'GettingStartedView',
+    view: GettingStartedView,
+    h1: /Getting Started/,
+    internal: 4,
+    external: 2,
+  },
+  {
+    name: 'McpIntegrationView',
+    view: McpIntegrationView,
+    h1: /MCP Integration/,
+    internal: 0,
+    external: 3,
+  },
 ];
 
 async function mountPage(view: object): Promise<VueWrapper> {
@@ -25,7 +44,7 @@ async function mountPage(view: object): Promise<VueWrapper> {
 
 beforeEach(() => scrollToId.mockReset());
 
-describe.each(pages)('$name', ({ view, h1 }) => {
+describe.each(pages)('$name', ({ view, h1, internal, external }) => {
   it('renders a heading and substantial content', async () => {
     const w = await mountPage(view);
     expect(w.get('h1').text()).toMatch(h1);
@@ -35,17 +54,21 @@ describe.each(pages)('$name', ({ view, h1 }) => {
   it('only links to pages that exist', async () => {
     const w = await mountPage(view);
     const known = new Set(routes.map((r) => r.path));
-    for (const a of w.findAll('a')) {
-      const href = a.attributes('href') ?? '';
-      if (href === '' || href.startsWith('#')) continue;
-      if (/^https?:/.test(href)) continue;
+    const hrefs = w
+      .findAll('a')
+      .map((a) => a.attributes('href') ?? '')
+      .filter((href) => href !== '' && !href.startsWith('#') && !/^https?:/.test(href));
+    expect(hrefs).toHaveLength(internal);
+    for (const href of hrefs) {
       expect(known.has(href), `${href} is not a route`).toBe(true);
     }
   });
 
   it('opens external links safely, in a new tab', async () => {
     const w = await mountPage(view);
-    for (const a of w.findAll('a[target="_blank"]')) {
+    const links = w.findAll('a[target="_blank"]');
+    expect(links).toHaveLength(external);
+    for (const a of links) {
       expect(a.attributes('rel'), a.attributes('href')).toContain('noopener');
     }
   });

@@ -62,7 +62,11 @@ func TestWriteHelpers_LogAndSurviveAResponseThatCannotBeWritten(t *testing.T) {
 
 func TestDashboard_SurvivesAClientThatCannotReceiveIt(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
-	realHandler(&mockOrchestrator{}, nil).ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
+	bw := &brokenWriter{}
+	realHandler(&mockOrchestrator{}, nil).ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
+	if csp := bw.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "nonce-") {
+		t.Errorf("Content-Security-Policy = %q, want the nonce policy set before the page is written", csp)
+	}
 }
 
 func TestEvents_RefuseAWriterThatCannotStream(t *testing.T) {
