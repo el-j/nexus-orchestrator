@@ -12,7 +12,7 @@ By default the daemon trusts local callers. Three layers protect it:
 
 - **Bearer token (optional).** Set `NEXUS_API_TOKEN` (or rotate one via `PUT /api/config`) and every `/api/*`
   request except `/api/health`, `/api/howto`, `/api/capabilities` and `/.well-known/nexus.json` must send
-  `Authorization: Bearer <token>`. The MCP server uses `NEXUS_MCP_TOKEN` the same way.
+  `Authorization: Bearer <token>`. The MCP server uses `NEXUS_MCP_TOKEN` the same way. `NEXUS_SERVICE_TOKENS` adds consumer tokens with `read`, `submit` or `admin` scopes ([scoped access](scoped-access.md)).
 - **Browser origin check (always on).** A request carrying an `Origin` header that is not a local origin
   (`localhost`, `127.0.0.1`, `[::1]`, `wails://wails.localhost`) is rejected with `403`. This stops a web page
   you happen to visit from driving the daemon with a cross-site request. CLI tools, the MCP stdio proxy and

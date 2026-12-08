@@ -64,6 +64,13 @@ func TestCapabilityService_AuthModeFollowsTheTokens(t *testing.T) {
 			t.Errorf("%s: modes = %v", c.name, got.Auth.Modes)
 		}
 	}
+	// Service tokens alone turn authentication on, so the report must not say "none".
+	t.Setenv("NEXUS_API_TOKEN", "")
+	t.Setenv("NEXUS_SERVICE_TOKENS", `[{"name":"va","token":"tok-va-123456","scopes":["read"]}]`)
+	if got := report(t, NewCapabilityService(domain.BuildInfo{}, fakeRuntimeConfig{}, nil, false), ""); got.Auth.Active != "bearer" {
+		t.Errorf("service tokens only: %q, want bearer", got.Auth.Active)
+	}
+	t.Setenv("NEXUS_SERVICE_TOKENS", "")
 	// Without any settings source only the environment counts.
 	t.Setenv("NEXUS_API_TOKEN", "")
 	if got := report(t, NewCapabilityService(domain.BuildInfo{}, nil, nil, false), ""); got.Auth.Active != "none" {
