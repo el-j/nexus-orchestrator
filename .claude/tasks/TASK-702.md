@@ -4,7 +4,7 @@ title: 'Secure provider migration, rotation and admin protection'
 role: security
 planId: PLAN-086
 phase: 4
-status: todo
+status: done
 dependencies: [TASK-700]
 issue: 233
 createdAt: 2026-12-06T00:00:00Z
@@ -20,7 +20,7 @@ Phase 4: Routing and provider management. Part of PLAN-086 and the v0.16.0 epic;
 
 ## Acceptance criteria
 
-- [ ] No secret appears in logs, exports or errors (tested).
+- [x] No secret appears in logs, exports or errors (tested).
 
 ## Rules
 

@@ -121,12 +121,22 @@ func (s *Server) handleListProviderConfigs(w http.ResponseWriter, r *http.Reques
 // handleUpdateProviderConfig changes a stored configuration; an omitted key keeps the stored one.
 func (s *Server) handleUpdateProviderConfig(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var cfg domain.ProviderConfig
-	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+	// A body that leaves apiKey out keeps the stored key; an explicit empty string clears it. The service
+	// cannot tell the two apart, so an omitted key is sent as the masked placeholder, which means "unchanged".
+	var body struct {
+		domain.ProviderConfig
+		APIKey *string `json:"apiKey"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSONError(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	cfg := body.ProviderConfig
 	cfg.ID = id
+	cfg.APIKey = domain.MaskedSecretPrefix
+	if body.APIKey != nil {
+		cfg.APIKey = *body.APIKey
+	}
 	updated, err := s.orch.UpdateProviderConfig(r.Context(), cfg)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
