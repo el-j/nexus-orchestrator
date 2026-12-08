@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/gateway"
+	"nexus-orchestrator/internal/adapters/inbound/httpguard"
 	"nexus-orchestrator/internal/core/ports"
 	"nexus-orchestrator/internal/core/services"
 
@@ -68,8 +69,9 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 				engine = gateway.NewGateway(cfg, discovery)
 			}
 
-			server := gateway.NewServer(cfg, engine)
 			addr := fmt.Sprintf("%s:%d", host, port)
+			// The same Host and Origin policy as the daemon: a web page in the browser cannot use the proxy.
+			server := gateway.NewServer(cfg, engine).WithGuard(httpguard.New(addr).Middleware)
 			ln, err := netListen("tcp", addr)
 			if err != nil {
 				return fmt.Errorf("router: listen on %s: %w", addr, err)
@@ -82,6 +84,9 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "nexus-router listening on http://%s/v1 (OpenAI-compatible)\n", addr)
+			if w := exposureWarning(host, apiKey != ""); w != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), w)
+			}
 			fmt.Fprintln(out, "Routes available: /v1/chat/completions, /v1/models, /v1/health")
 
 			errCh := make(chan error, 1)
@@ -113,6 +118,15 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 	cmd.Flags().StringVar(&role, "role", "coder", "Default routing role")
 
 	return cmd
+}
+
+// exposureWarning says so when the proxy listens beyond this machine without an API key, which lets anyone who
+// can reach the port spend the configured providers. It is empty for a loopback host or when a key is set.
+func exposureWarning(host string, hasKey bool) string {
+	if hasKey || httpguard.IsLoopbackAddr(host) {
+		return ""
+	}
+	return "WARNING: nexus-router listens on " + host + ", not only on this machine, and has no --api-key: anyone who can reach the port can use your providers. Set --api-key and terminate TLS in front of it."
 }
 
 // newRouterPromptCmd returns the `prompt` command for sending prompts directly.

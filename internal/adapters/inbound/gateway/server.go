@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,9 +14,17 @@ import (
 
 // Server is the HTTP server providing an OpenAI-compatible API reverse proxy.
 type Server struct {
-	cfg Config
-	gw  *Gateway
-	mux *http.ServeMux
+	cfg   Config
+	gw    *Gateway
+	mux   *http.ServeMux
+	guard func(http.Handler) http.Handler
+}
+
+// WithGuard puts a request guard in front of the server, for instance the daemon's Host and Origin policy
+// (httpguard), so a web page in the user's browser cannot use the proxy on its own. It returns the server.
+func (s *Server) WithGuard(guard func(http.Handler) http.Handler) *Server {
+	s.guard = guard
+	return s
 }
 
 // NewServer creates a new OpenAI-compatible HTTP server handler.
@@ -41,31 +50,44 @@ func (s *Server) projectFor(r *http.Request) string {
 	return s.cfg.ProjectPath
 }
 
-// Handler returns the underlying http.Handler with middleware applied.
+// Handler returns the underlying http.Handler with middleware applied: the guard, when there is one, then
+// CORS for the one origin that asked (never "*"), then the API key when one is configured.
 func (s *Server) Handler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// CORS headers
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+	h := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A browser page sends its Origin; the guard has already refused the ones that are not allowed.
+		if origin := r.Header.Get("Origin"); origin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		}
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 
-		// API Key authentication if configured
-		if s.cfg.APIKey != "" {
-			authHeader := r.Header.Get("Authorization")
-			token := strings.TrimPrefix(authHeader, "Bearer ")
-			if strings.TrimSpace(token) != s.cfg.APIKey {
-				s.writeError(w, http.StatusUnauthorized, "Invalid API key", "invalid_request_error")
-				return
-			}
+		if s.cfg.APIKey != "" && !s.keyMatches(r.Header.Get("Authorization")) {
+			s.writeError(w, http.StatusUnauthorized, "Invalid API key", "invalid_request_error")
+			return
 		}
 
 		s.mux.ServeHTTP(w, r)
-	})
+	}))
+	if s.guard != nil {
+		h = s.guard(h)
+	}
+	return h
+}
+
+// keyMatches reports whether the Authorization header carries the configured key as a Bearer token. The
+// comparison takes the same time whatever the guess, and a bare key without the scheme is not accepted.
+func (s *Server) keyMatches(header string) bool {
+	scheme, token, ok := strings.Cut(header, " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(token)), []byte(s.cfg.APIKey)) == 1
 }
 
 // registerRoutes sets up the supported OpenAI-compatible routes.

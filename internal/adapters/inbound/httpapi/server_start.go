@@ -25,11 +25,29 @@ func StartServer(ctx context.Context, orch ports.Orchestrator, brain ports.Brain
 	if bs, ok := orch.(broadcasterSetter); ok {
 		bs.SetBroadcaster(hub)
 	}
+	warnIfExposed(ctx, orch, addr)
 	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/"))
 	if len(logHub) > 0 && logHub[0] != nil {
 		s.WithLogHub(logHub[0])
 	}
 	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
+}
+
+// exposureWarning is the text logged when the API listens beyond this machine with no API token, or empty
+// when the address is loopback or a token is configured.
+func exposureWarning(tokenSet bool, addr string) string {
+	if tokenSet || httpguard.IsLoopbackAddr(addr) {
+		return ""
+	}
+	return "WARNING: the API listens on " + addr + ", not only on this machine, and no API token is set: anyone who can reach the port can use it. Set NEXUS_API_TOKEN, restrict the network and terminate TLS in front (docs/deployment-security.md)."
+}
+
+// warnIfExposed logs exposureWarning for the daemon's effective configuration.
+func warnIfExposed(ctx context.Context, orch ports.Orchestrator, addr string) {
+	cfg, err := orch.GetRuntimeConfig(ctx)
+	if w := exposureWarning(err == nil && cfg.APIToken != "", addr); w != "" {
+		log.Print(w)
+	}
 }
 
 // runHTTP serves handler on addr until ctx is cancelled, then gives in-flight requests grace to
