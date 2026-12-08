@@ -232,6 +232,7 @@ type daemon struct {
 	exited  chan error
 	logBuf  *bytes.Buffer
 	logLock sync.Mutex
+	bearer  string // when set, d.do sends it as the Authorization bearer token
 }
 
 type daemonOpts struct {
@@ -364,6 +365,9 @@ func (d *daemon) do(method, path string, body any, out any) int {
 		d.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if d.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+d.bearer)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		d.t.Fatalf("%s %s: %v\n%s", method, path, err, d.logs())

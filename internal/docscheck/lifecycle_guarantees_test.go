@@ -14,7 +14,7 @@ import (
 // every such marker names a guarantee that is on the page. A guarantee cannot be written down without a
 // test, and a test cannot claim a guarantee the page does not make.
 func TestEveryLifecycleGuaranteeHasATestAndEveryMarkerAGuarantee(t *testing.T) {
-	page := read(t, "docs/task-lifecycle.md") + read(t, "docs/execution-policy.md") + read(t, "docs/project-identity.md") + read(t, "docs/knowledge-lifecycle.md") + read(t, "docs/artifact-handoff.md") + read(t, "docs/provider-routing.md") + read(t, "docs/router-vs-daemon.md") + read(t, "docs/provider-security.md") + read(t, "docs/headless-image.md") + read(t, "docs/deployment-security.md") + read(t, "docs/scoped-access.md") + read(t, "docs/backup-restore.md") + read(t, "docs/observability.md") + read(t, "docs/rollout-safety.md")
+	page := read(t, "docs/task-lifecycle.md") + read(t, "docs/execution-policy.md") + read(t, "docs/project-identity.md") + read(t, "docs/knowledge-lifecycle.md") + read(t, "docs/artifact-handoff.md") + read(t, "docs/provider-routing.md") + read(t, "docs/router-vs-daemon.md") + read(t, "docs/provider-security.md") + read(t, "docs/headless-image.md") + read(t, "docs/deployment-security.md") + read(t, "docs/scoped-access.md") + read(t, "docs/backup-restore.md") + read(t, "docs/observability.md") + read(t, "docs/rollout-safety.md") + read(t, "docs/va-integration-proof.md")
 
 	documented := map[string]bool{}
 	for _, m := range regexp.MustCompile(`(?m)^\| \*\*([A-Z]+\d+)\*\*\s*\|`).FindAllStringSubmatch(page, -1) {
