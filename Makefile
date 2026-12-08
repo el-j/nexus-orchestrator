@@ -82,7 +82,7 @@ endif
         build-windows-amd64 \
         mutation build-frontend build-vscode build-dev dev dev-daemon check-air \
         version version-sync release-alpha release-beta release-rc release \
-        docker-build docker-push docker-run \
+        docker-build docker-build-headless docker-push docker-run \
         nice nice-go nice-frontend
 
 # ---------------------------------------------------------------------------
@@ -589,6 +589,16 @@ docker-build:
 		.
 	@echo "Built → $(IMAGE):$(VSIX_VERSION)"
 
+# Headless image: HTTP API, MCP and CLI without the web frontend (no Node build stage).
+docker-build-headless:
+	docker build --build-arg UI=none \
+		--build-arg VERSION=$(VSIX_VERSION) \
+		--build-arg COMMIT=$(GIT_COMMIT) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		-t $(IMAGE):$(VSIX_VERSION)-headless \
+		.
+	@echo "Built → $(IMAGE):$(VSIX_VERSION)-headless"
+
 docker-push:
 	docker push $(IMAGE):$(VSIX_VERSION)
 	docker push $(IMAGE):latest
@@ -654,6 +664,7 @@ help:
 	@echo ""
 	@echo "Docker (ghcr.io/el-j/nexus-orchestrator):"
 	@echo "  make docker-build           Build image locally (nexus-daemon)"
+	@echo "  make docker-build-headless  Build the image without the web frontend (HTTP, MCP, CLI)"
 	@echo "  make docker-push            Push to ghcr.io"
 	@echo "  make docker-run             Run locally on :63987/:63988 with ~/.nexus as /data"
 	@echo "  (CI: .github/workflows/docker.yml auto-builds on every vX.Y.Z tag)"

@@ -162,6 +162,30 @@ func TestEverySurfaceCoversEveryCapabilityOrSaysWhy(t *testing.T) {
 	}
 }
 
+// An exemption is a decision, not a blank: it names the surface and says in a sentence why the capability is
+// not there. A placeholder such as "n/a" or "todo" fails, and so does a reason too short to explain anything,
+// so the desktop and frontend columns cannot be silently emptied.
+func TestEveryExemptionStatesARealReason(t *testing.T) {
+	const minReason = 25
+	placeholder := regexp.MustCompile(`(?i)^\s*(n/?a|none|todo|tbd|later|skip|not needed|unsupported)\W*$`)
+	exempt := 0
+	for _, r := range matrix {
+		cols := map[string]cell{"rest": r.rest, "mcp": r.mcp, "cli": r.cli, "wails": r.wails, "frontend": r.frontend, "extension": r.extension}
+		for name, c := range cols {
+			if c.reason == "" {
+				continue
+			}
+			exempt++
+			if len(c.reason) < minReason || placeholder.MatchString(c.reason) {
+				t.Errorf("%s: the exemption for %s is not a reason: %q", r.capability, name, c.reason)
+			}
+		}
+	}
+	if exempt == 0 {
+		t.Fatal("the matrix lists no exemptions; the check would pass on an empty table")
+	}
+}
+
 // Every MCP tool and every REST route must appear in the matrix or in the
 // exemptions below, so a new endpoint cannot ship without a decision about the
 // other surfaces.
