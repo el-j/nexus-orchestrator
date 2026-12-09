@@ -145,8 +145,6 @@ KEY TOOLS:
   get_brain_status    — get project knowledge base status
   ingest_knowledge    — ingest a markdown file into project brain
   search_knowledge    — full-text search the project knowledge base
-  register_model_capabilities — store your context window size
-  get_model_capabilities      — look up known model profiles
 
 VS CODE SETUP:
   mcp.json → { "type": "http", "url": "http://127.0.0.1:63988/mcp" }
@@ -155,7 +153,6 @@ VS CODE SETUP:
 SMALL-CONTEXT TIPS:
   Use get_project_context first, then get_focused_context for ONE task at a time.
   Do NOT call get_all_tasks (response too large). Use get_queue instead.
-  Register: register_model_capabilities {"model_id": "...", "context_window": 32768}
   Tool responses show [~N tokens] budget estimate where applicable.
 `
 	return textResult(guide), nil

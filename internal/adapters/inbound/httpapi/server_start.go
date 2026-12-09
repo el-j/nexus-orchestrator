@@ -17,22 +17,6 @@ import (
 // the remaining connections are closed.
 const shutdownGrace = 2 * time.Second
 
-// StartServer starts the HTTP API on addr and blocks until ctx is cancelled.
-// An optional *LogHub may be passed as the final argument to capture log output via SSE.
-func StartServer(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, logHub ...*LogHub) error {
-	hub := NewHub()
-	// Wire broadcaster if orch exposes SetBroadcaster (avoids importing services).
-	if bs, ok := orch.(broadcasterSetter); ok {
-		bs.SetBroadcaster(hub)
-	}
-	warnIfExposed(ctx, orch, addr)
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/"))
-	if len(logHub) > 0 && logHub[0] != nil {
-		s.WithLogHub(logHub[0])
-	}
-	return runHTTP(ctx, addr, s.Handler(), shutdownGrace)
-}
-
 // exposureWarning is the text logged when the API listens beyond this machine with no API token, or empty
 // when the address is loopback or a token is configured.
 func exposureWarning(tokenSet bool, addr string) string {
@@ -92,16 +76,6 @@ type activityBroadcasterSetter interface {
 	SetBroadcaster(ports.ActivityBroadcaster)
 }
 
-// StartServerFull is like StartServer but also wires an activity service for
-// the activity observatory endpoints and SSE broadcasting of activity events.
-func StartServerFull(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, actSvc activityQuerier, logHub ...*LogHub) error {
-	extras := Extras{Activity: actSvc}
-	if len(logHub) > 0 {
-		extras.LogHub = logHub[0]
-	}
-	return StartServerWith(ctx, orch, brain, addr, extras)
-}
-
 // Extras are the optional collaborators of StartServerWith.
 type Extras struct {
 	Activity     activityQuerier          // activity timeline service; nil disables /api/activities
@@ -116,6 +90,7 @@ type Extras struct {
 // Extras. It blocks until ctx is cancelled.
 func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.BrainService, addr string, extras Extras) error {
 	actSvc, logHub := extras.Activity, extras.LogHub
+	warnIfExposed(ctx, orch, addr)
 	hub := NewHub()
 	if bs, ok := orch.(broadcasterSetter); ok {
 		bs.SetBroadcaster(hub)

@@ -232,24 +232,14 @@
       :on-save="handleSave"
     />
 
-    <AppConfirmDialog
-      :open="confirmDialog.open"
-      :title="confirmDialog.title"
-      :message="confirmDialog.message"
-      :danger="true"
-      @confirm="
-        confirmDialog.onConfirm!();
-        confirmDialog.open = false;
-      "
-      @cancel="confirmDialog.open = false"
-    />
+    <AppConfirmDialog v-bind="confirmProps" v-on="confirmListeners" />
   </div>
 </template>
 
 <script setup lang="ts">
 import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
-import { ref, computed, onMounted, reactive } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useProviders } from '../composables/useProviders';
 import { useDiscovery } from '../composables/useDiscovery';
 import { useProviderConfigs } from '../composables/useProviderConfigs';
@@ -261,6 +251,7 @@ import DiscoveredProvidersPanel from '../components/DiscoveredProvidersPanel.vue
 import ProviderConfigForm from '../components/ProviderConfigForm.vue';
 import DiscoveredToolsSection from '../components/DiscoveredToolsSection.vue';
 import AppConfirmDialog from '../components/AppConfirmDialog.vue';
+import { useConfirmDialog } from '../composables/useConfirmDialog';
 import RefreshIndicator from '../components/RefreshIndicator.vue';
 import type { ProviderConfig } from '../types/domain';
 import { removeProviderConfig } from '../types/wails';
@@ -335,18 +326,7 @@ const {
   handlePromote,
 } = useProviderConfigs();
 
-const confirmDialog = reactive({
-  open: false,
-  title: '',
-  message: '',
-  onConfirm: null as (() => void) | null, // set by showConfirm before the dialog opens
-});
-function showConfirm(title: string, message: string, onConfirm: () => void) {
-  confirmDialog.title = title;
-  confirmDialog.message = message;
-  confirmDialog.onConfirm = onConfirm;
-  confirmDialog.open = true;
-}
+const { showConfirm, confirmProps, confirmListeners } = useConfirmDialog();
 
 function handleDeleteConfig(cfg: ProviderConfig) {
   showConfirm(

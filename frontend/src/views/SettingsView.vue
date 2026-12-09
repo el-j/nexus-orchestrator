@@ -258,44 +258,23 @@
     </div>
 
     <!-- Confirm dialog -->
-    <AppConfirmDialog
-      :open="confirmDialog.open"
-      :title="confirmDialog.title"
-      :message="confirmDialog.message"
-      :danger="true"
-      @confirm="
-        confirmDialog.onConfirm();
-        confirmDialog.open = false;
-      "
-      @cancel="confirmDialog.open = false"
-    />
+    <AppConfirmDialog v-bind="confirmProps" v-on="confirmListeners" />
   </div>
 </template>
 
 <script setup lang="ts">
 import PageHeader from '../components/PageHeader.vue';
-import { ref, onMounted, computed, reactive } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import type { RuntimeConfig } from '../types/domain';
 import { getRuntimeConfig, updateRuntimeConfig, getApiToken, setApiToken } from '../types/wails';
 import { resolveServerUrl } from '../composables/useServerUrl';
 import AppConfirmDialog from '../components/AppConfirmDialog.vue';
+import { useConfirmDialog } from '../composables/useConfirmDialog';
 import { useTokenManagement } from '../composables/useTokenManagement';
 
 // ── Confirm dialog state ──────────────────────────────────────────────────────
 
-const confirmDialog = reactive({
-  open: false,
-  title: '',
-  message: '',
-  onConfirm: () => {},
-});
-
-function showConfirm(title: string, message: string, onConfirm: () => void) {
-  confirmDialog.title = title;
-  confirmDialog.message = message;
-  confirmDialog.onConfirm = onConfirm;
-  confirmDialog.open = true;
-}
+const { showConfirm, confirmProps, confirmListeners } = useConfirmDialog();
 
 // ── Runtime Config ────────────────────────────────────────────────────────────
 

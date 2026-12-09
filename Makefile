@@ -511,6 +511,8 @@ nice-frontend: check-node
 	@cd frontend && npm run --silent check:docs
 	@echo "── Frontend: duplicated blocks ──"
 	@node scripts/check-ts-duplicates.mjs 12
+	@echo "── Frontend: unused exports ──"
+	@node scripts/check-ts-unused-exports.mjs
 	@echo "── Docs site: type-check ──"
 	@cd docs && npm run --silent type-check
 	@echo "── Prettier ──"

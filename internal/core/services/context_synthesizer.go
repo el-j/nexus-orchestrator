@@ -15,11 +15,6 @@ type ContextSynthesizer struct {
 	workspaces ports.WorkspacePolicy
 }
 
-// NewContextSynthesizer creates a new ContextSynthesizer backed by the given repository.
-func NewContextSynthesizer(repo ports.ProjectKnowledgeRepository) *ContextSynthesizer {
-	return &ContextSynthesizer{repo: repo}
-}
-
 // currentFrontierFamilies are the families of today's large cloud models that the older keyword list
 // does not know; the names are matched as substrings of the lower-case model id.
 var currentFrontierFamilies = []string{"fable", "gpt-5", "gpt-6", "codex", "grok", "kimi-k", "gemini-3", "gemini-4"}
@@ -80,11 +75,6 @@ func ResolveModelTier(modelID string, requestedTier domain.ModelTier) domain.Mod
 	}
 
 	return domain.ModelTierStandard
-}
-
-// CalculateTokenBudget computes the dynamic context budget based on model tier, context window, and project policy.
-func CalculateTokenBudget(modelID string, requestedBudget int, projectPath string) int {
-	return calculateTokenBudget(modelID, requestedBudget, projectPath, nil)
 }
 
 // calculateTokenBudget optionally reads the policy through a confined workspace.

@@ -13,6 +13,7 @@ check() { # check LIMIT FILE...: print every file over LIMIT lines
   local limit="$1" f n
   shift
   for f in "$@"; do
+    [ -f "$f" ] || continue # listed by git but deleted in the working tree
     n=$(wc -l <"$f")
     if [ "$n" -gt "$limit" ]; then
       echo "$f: $n lines (limit $limit)"

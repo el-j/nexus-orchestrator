@@ -104,22 +104,22 @@ type brokerOrch struct {
 
 func (b *brokerOrch) SetBroadcaster(e ports.EventBroadcaster) { b.got = e }
 
-func TestStartServer_GivesTheOrchestratorTheEventHubAndStopsWithItsContext(t *testing.T) {
+func TestStartServerWith_GivesTheOrchestratorTheEventHubAndStopsWithItsContext(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	addr := freeAddr(t)
 	orch := &brokerOrch{mockOrchestrator: &mockOrchestrator{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
-	go func() { errCh <- httpapi.StartServer(ctx, orch, nil, addr) }()
+	go func() { errCh <- httpapi.StartServerWith(ctx, orch, nil, addr, httpapi.Extras{}) }()
 	waitHTTP(t, "http://"+addr+"/api/health")
 	cancel()
 	select {
 	case err := <-errCh:
 		if err != nil {
-			t.Errorf("StartServer = %v", err)
+			t.Errorf("StartServerWith = %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("StartServer did not stop")
+		t.Fatal("StartServerWith did not stop")
 	}
 	if orch.got == nil {
 		t.Error("the orchestrator never received the broadcaster")

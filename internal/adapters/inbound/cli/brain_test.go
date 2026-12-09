@@ -298,7 +298,7 @@ func TestBrainCLI_Standalone_Search_OK(t *testing.T) {
 
 func TestBrainCLI_Search_EmptyQuery_Fails(t *testing.T) {
 	brain := &mockBrainService{}
-	cmd := cli.NewBrainCmd(brain)
+	cmd := cli.NewBrainStandaloneCmd(brain)
 	cmd.SetArgs([]string{"search"})
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
@@ -310,7 +310,7 @@ func TestBrainCLI_Search_EmptyQuery_Fails(t *testing.T) {
 
 func TestBrainCLI_MCP_Stdio_OK(t *testing.T) {
 	brain := &mockBrainService{}
-	cmd := cli.NewBrainCmd(brain)
+	cmd := cli.NewBrainStandaloneCmd(brain)
 	cmd.SetArgs([]string{"mcp", "--stdio"})
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
@@ -331,7 +331,7 @@ func TestBrainCLI_MCP_Stdio_OK(t *testing.T) {
 
 func TestBrainCLI_MCP_HTTP_Cancelled_OK(t *testing.T) {
 	brain := &mockBrainService{}
-	cmd := cli.NewBrainCmd(brain)
+	cmd := cli.NewBrainStandaloneCmd(brain)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // pre-cancel context
 	cmd.SetContext(ctx)

@@ -9,13 +9,6 @@ export interface BrainStatus {
   lastUpdated?: string;
 }
 
-/** Parameters of a project context request. */
-export interface ContextQuery {
-  projectPath: string;
-  question?: string;
-  maxTokens?: number;
-}
-
 /** One ranked section of project knowledge. */
 export interface ContextSection {
   title?: string;
@@ -41,9 +34,6 @@ export interface ContextResponse {
   tokenBudget: number;
   truncated: boolean;
 }
-
-/** One hit of a knowledge search. */
-export type KnowledgeResult = ProjectKnowledge;
 
 /** A stored knowledge entry. */
 export interface ProjectKnowledge {

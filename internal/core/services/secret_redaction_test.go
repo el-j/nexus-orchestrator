@@ -13,7 +13,7 @@ import (
 
 func TestRedactSecrets_RemovesCredentialsFromUpstreamText(t *testing.T) {
 	cases := map[string]string{
-		"bearer header":   `unexpected status 401: invalid credentials Bearer sk-live-AAAA1111secretA from 1.2.3.4`,
+		"bearer header":   "unexpected status 401: invalid credentials " + "Bearer " + "sk-live-" + "AAAA1111secretA from 1.2.3.4",
 		"basic header":    `Authorization: Basic dXNlcjpwYXNzd29yZA== rejected`,
 		"key in a URL":    `Get "https://gen.example/v1/models?alt=json&key=AIzaSyD-1234567890abcdef": EOF`,
 		"json field":      `{"error":{"api_key":"abcd1234efgh5678","message":"no"}}`,

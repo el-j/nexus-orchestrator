@@ -18,9 +18,6 @@ export const AGENT_CATEGORIES = [
   'specialized',
 ] as const;
 
-/** One of {@link AGENT_CATEGORIES}. */
-export type AgentCategory = (typeof AGENT_CATEGORIES)[number];
-
 /** Identifies a catalogue agent: its category and file name. */
 export interface AgentIdentity {
   readonly name: string;

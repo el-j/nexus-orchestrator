@@ -95,6 +95,9 @@ jobs:
       - name: No run of 12 lines is repeated in the TypeScript and Vue sources
         run: node scripts/check-ts-duplicates.mjs 12
 
+      - name: Every TypeScript export is used somewhere
+        run: node scripts/check-ts-unused-exports.mjs
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
@@ -102,6 +105,12 @@ jobs:
 
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      # Code that no binary and no test reaches. Test-only helpers are fine; unreachable code is not.
+      - name: deadcode
+        run: |
+          out="$(go run golang.org/x/tools/cmd/deadcode@latest -test . ./cmd/... ./internal/... ./pkg/...)"
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
 
   test:
     name: Test

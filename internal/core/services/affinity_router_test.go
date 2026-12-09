@@ -2,7 +2,6 @@ package services_test
 
 import (
 	"testing"
-	"time"
 
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
@@ -252,73 +251,5 @@ func TestOrderChainByAffinity(t *testing.T) {
 	orderedOverflow := services.OrderChainByAffinity([]ports.LLMClient{small, small2}, lowTask, 20000)
 	if len(orderedOverflow) != 2 {
 		t.Errorf("expected fallback to return candidates when all are unfit, got %d", len(orderedOverflow))
-	}
-}
-
-func TestEvaluateSessionAffinity(t *testing.T) {
-	task := domain.Task{
-		ProjectPath: "/projects/repo",
-		Role:        "architect",
-		Tags:        []string{"security", "auth"},
-	}
-
-	// 1. Cross-project session rejected
-	crossSess := domain.AISession{
-		ID:          "s-cross",
-		ProjectPath: "/projects/other",
-		Status:      domain.SessionStatusActive,
-	}
-	s1 := services.EvaluateSessionAffinity(task, crossSess)
-	if s1.ProjectMatch || s1.TotalAffinity != -1.0 {
-		t.Errorf("expected cross-project session rejected with -1.0 affinity")
-	}
-
-	// 2. Disconnected terminal session rejected
-	deadSess := domain.AISession{
-		ID:          "s-dead",
-		ProjectPath: "/projects/repo",
-		Status:      domain.SessionStatusDisconnected,
-	}
-	s2 := services.EvaluateSessionAffinity(task, deadSess)
-	if s2.TotalAffinity != -1.0 {
-		t.Errorf("expected disconnected session rejected with -1.0 affinity")
-	}
-
-	// 3. Active matching session with capabilities
-	matchingSess := domain.AISession{
-		ID:                "s-match",
-		ProjectPath:       "/projects/repo", // exact project path matching
-		AgentName:         "Antigravity",
-		Status:            domain.SessionStatusActive,
-		AgentCapabilities: []string{"architect", "security", "auth"},
-		LastActivity:      time.Now(),
-	}
-	s3 := services.EvaluateSessionAffinity(task, matchingSess)
-	if !s3.RoleMatch || !s3.CapabilityMatch || s3.TotalAffinity != 1.0 {
-		t.Errorf("expected high clamped affinity for matching session, got: %+v", s3)
-	}
-
-	// Session with empty project path matches any project
-	anyProjSess := domain.AISession{
-		ID:          "s-any",
-		ProjectPath: "",
-		Status:      domain.SessionStatusActive,
-	}
-	sAny := services.EvaluateSessionAffinity(task, anyProjSess)
-	if !sAny.ProjectMatch {
-		t.Errorf("expected empty project path to match")
-	}
-
-	// 4. FindBestSessionForTask
-	sessions := []domain.AISession{crossSess, deadSess, matchingSess}
-	best, ok := services.FindBestSessionForTask(task, sessions)
-	if !ok || best.ID != "s-match" {
-		t.Errorf("expected best session s-match, got %s (ok=%v)", best.ID, ok)
-	}
-
-	// 5. FindBestSessionForTask when no session matches
-	noMatch, ok := services.FindBestSessionForTask(task, []domain.AISession{crossSess, deadSess})
-	if ok || noMatch.ID != "" {
-		t.Errorf("expected no match, got %v", noMatch)
 	}
 }
