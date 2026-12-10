@@ -59,19 +59,10 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="loading && plans.length === 0" class="flex items-center justify-center py-16">
-        <div
-          class="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"
-        ></div>
-      </div>
+      <UiSpinner v-if="loading && plans.length === 0" padding="py-16" />
 
       <!-- Error -->
-      <div
-        v-else-if="error"
-        class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-4"
-      >
-        {{ error }}
-      </div>
+      <UiErrorNotice v-else-if="error">{{ error }}</UiErrorNotice>
 
       <!-- Empty state -->
       <div
@@ -238,6 +229,8 @@
 </template>
 
 <script setup lang="ts">
+import UiSpinner from '../ui/UiSpinner.vue';
+import UiErrorNotice from '../ui/UiErrorNotice.vue';
 import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { computed, ref, watch } from 'vue';

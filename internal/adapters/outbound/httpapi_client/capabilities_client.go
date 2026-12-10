@@ -13,9 +13,7 @@ func getReport[T any](ctx context.Context, r *Client, op, path, name, value stri
 	if value != "" {
 		path += "?" + url.Values{name: {value}}.Encode()
 	}
-	var out T
-	err := r.send(ctx, call{op: op, method: http.MethodGet, path: path}, &out)
-	return out, err
+	return fetch[T](ctx, r, call{op: op, method: http.MethodGet, path: path})
 }
 
 // GetCapabilities asks a running daemon what it is and can do (GET /api/capabilities). It implements

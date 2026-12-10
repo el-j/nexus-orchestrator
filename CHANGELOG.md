@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The daemon now logs the "API listens beyond this machine with no token" warning that `docs/deployment-security.md` promises. Only a start function that the daemon never called had logged it (found by the `deadcode` scan)
 - The MCP `howto` text no longer advertises `register_model_capabilities` and `get_model_capabilities`, two tools that never existed
 
+### Changed
+
+- Wails (desktop shell) 2.16.0 → 2.17.2, in `go.mod`, the CI desktop job and the release workflow
+- The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
+
 ### Removed
 
 - Code that no binary reached: `StartServer` and `StartServerFull` (the daemon starts through `StartServerWith`), the unconfined `gateway.ApplyPolicyBudget` (the gateway uses its confined twin), session affinity (`EvaluateSessionAffinity`, `FindBestSessionForTask`; it was documented in `unified-orchestration.md` but never wired), the unused model-capability table and repository, `NewBrainCmd`, `NewContextSynthesizer`, and four unused TypeScript types and one schema

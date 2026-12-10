@@ -510,7 +510,7 @@ nice-frontend: check-node
 	@echo "── Frontend: TSDoc ──"
 	@cd frontend && npm run --silent check:docs
 	@echo "── Frontend: duplicated blocks ──"
-	@node scripts/check-ts-duplicates.mjs 12
+	@node scripts/check-ts-duplicates.mjs 10
 	@echo "── Frontend: unused exports ──"
 	@node scripts/check-ts-unused-exports.mjs
 	@echo "── Docs site: type-check ──"

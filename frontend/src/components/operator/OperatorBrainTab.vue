@@ -24,18 +24,12 @@
       <dt class="text-slate-500">Last updated</dt>
       <dd data-testid="operator-brain-updated">{{ status.lastUpdated ?? 'never' }}</dd>
     </dl>
-    <button
-      type="button"
-      class="text-xs text-violet-300"
-      data-testid="operator-refresh"
-      @click="load"
-    >
-      Refresh
-    </button>
+    <OperatorRefreshButton @refresh="load" />
   </section>
 </template>
 
 <script setup lang="ts">
+import OperatorRefreshButton from './OperatorRefreshButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { getBrainStatus } from '../../types/wails';
 import { currentProject } from '../../composables/useProjectState';

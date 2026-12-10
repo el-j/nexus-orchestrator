@@ -16,16 +16,12 @@ type sessionIDRequest struct {
 
 // RegisterAISession registers (or refreshes) an external agent session.
 func (r *Client) RegisterAISession(ctx context.Context, s domain.AISession) (domain.AISession, error) {
-	var out domain.AISession
-	err := r.send(ctx, call{op: "register ai session", method: http.MethodPost, path: "/api/ai-sessions", body: s, ok: statusCreated}, &out)
-	return out, err
+	return fetch[domain.AISession](ctx, r, call{op: "register ai session", method: http.MethodPost, path: "/api/ai-sessions", body: s, ok: statusCreated})
 }
 
 // ListAISessions returns all persisted AI sessions.
 func (r *Client) ListAISessions(ctx context.Context) ([]domain.AISession, error) {
-	var out []domain.AISession
-	err := r.send(ctx, call{op: "list ai sessions", method: http.MethodGet, path: "/api/ai-sessions"}, &out)
-	return out, err
+	return fetch[[]domain.AISession](ctx, r, call{op: "list ai sessions", method: http.MethodGet, path: "/api/ai-sessions"})
 }
 
 // DeregisterAISession marks a session disconnected.
@@ -54,9 +50,7 @@ func (r *Client) PurgeDisconnectedSessions(ctx context.Context) (int, error) {
 
 // GetDiscoveredAgents returns AI agent processes found on the machine.
 func (r *Client) GetDiscoveredAgents(ctx context.Context) ([]domain.DiscoveredAgent, error) {
-	var out []domain.DiscoveredAgent
-	err := r.send(ctx, call{op: "get discovered agents", method: http.MethodGet, path: "/api/ai-sessions/discovered"}, &out)
-	return out, err
+	return fetch[[]domain.DiscoveredAgent](ctx, r, call{op: "get discovered agents", method: http.MethodGet, path: "/api/ai-sessions/discovered"})
 }
 
 // DelegateToNexus marks a session as delegated and returns the agent instruction text.
@@ -70,7 +64,5 @@ func (r *Client) DelegateToNexus(ctx context.Context, sessionID string) (string,
 
 // GetDiscoveredPlanFiles returns plan/task files found near projectPath.
 func (r *Client) GetDiscoveredPlanFiles(ctx context.Context, projectPath string) ([]domain.DiscoveredPlanFile, error) {
-	var out []domain.DiscoveredPlanFile
-	err := r.send(ctx, call{op: "get discovered plan files", method: http.MethodGet, path: "/api/plans/discovered" + query("projectPath", projectPath)}, &out)
-	return out, err
+	return fetch[[]domain.DiscoveredPlanFile](ctx, r, call{op: "get discovered plan files", method: http.MethodGet, path: "/api/plans/discovered" + query("projectPath", projectPath)})
 }

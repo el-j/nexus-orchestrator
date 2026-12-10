@@ -29,18 +29,12 @@
         Cancel task
       </button>
     </div>
-    <button
-      type="button"
-      class="text-xs text-violet-300"
-      data-testid="operator-refresh"
-      @click="load"
-    >
-      Refresh
-    </button>
+    <OperatorRefreshButton @refresh="load" />
   </section>
 </template>
 
 <script setup lang="ts">
+import OperatorRefreshButton from './OperatorRefreshButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { cancelTask, getAllTasks } from '../../types/wails';
 import type { Task } from '../../types/domain';

@@ -131,7 +131,7 @@
           :loading="discoveryLoading"
           :scanning="scanning"
           @scan="scanNow"
-          @promote="handlePromote"
+          @promote="providerConfigs.handlePromote"
         />
       </section>
 
@@ -149,11 +149,11 @@
       <!-- Configuration (merged from Settings) -->
       <section class="mt-8">
         <button
-          @click="configExpanded = !configExpanded"
+          @click="providerConfigs.configExpanded = !providerConfigs.configExpanded"
           class="flex items-center gap-2 mb-3 group"
         >
           <UiIcon
-            :name="configExpanded ? 'chevron-down' : 'chevron-right'"
+            :name="providerConfigs.configExpanded ? 'chevron-down' : 'chevron-right'"
             class="text-xs text-slate-500"
           />
           <h2
@@ -161,20 +161,22 @@
           >
             Configuration
           </h2>
-          <span class="text-[10px] text-slate-600">({{ configs.length }} saved)</span>
+          <span class="text-[10px] text-slate-600"
+            >({{ providerConfigs.configs.length }} saved)</span
+          >
         </button>
-        <div v-show="configExpanded">
+        <div v-show="providerConfigs.configExpanded">
           <div class="flex items-center justify-end mb-3">
             <button
               class="text-[10px] text-violet-400 hover:text-violet-300 transition-colors px-2 py-1 rounded-lg border border-violet-500/20 hover:border-violet-500/40 hover:bg-violet-500/5"
-              @click="openAdd"
+              @click="providerConfigs.openAdd"
             >
               ＋ Add Provider
             </button>
           </div>
 
           <div
-            v-if="configs.length === 0"
+            v-if="providerConfigs.configs.length === 0"
             class="text-sm text-slate-600 py-8 text-center rounded-xl border border-white/5 bg-white/[0.02]"
           >
             No provider configurations saved yet
@@ -182,7 +184,7 @@
 
           <div v-else class="space-y-2">
             <div
-              v-for="cfg in configs"
+              v-for="cfg in providerConfigs.configs"
               :key="cfg.id"
               class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
             >
@@ -207,7 +209,7 @@
               >
                 <button
                   class="text-slate-400 hover:text-violet-400 transition-colors text-xs px-2 py-1 rounded hover:bg-white/5"
-                  @click="openEdit(cfg)"
+                  @click="providerConfigs.openEdit(cfg)"
                 >
                   Edit
                 </button>
@@ -226,10 +228,10 @@
 
     <!-- ProviderConfigForm modal -->
     <ProviderConfigForm
-      v-if="showForm"
-      :model-value="editingConfig"
-      :on-close="closeForm"
-      :on-save="handleSave"
+      v-if="providerConfigs.showForm"
+      :model-value="providerConfigs.editingConfig"
+      :on-close="providerConfigs.closeForm"
+      :on-save="providerConfigs.handleSave"
     />
 
     <AppConfirmDialog v-bind="confirmProps" v-on="confirmListeners" />
@@ -239,7 +241,7 @@
 <script setup lang="ts">
 import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, reactive } from 'vue';
 import { useProviders } from '../composables/useProviders';
 import { useDiscovery } from '../composables/useDiscovery';
 import { useProviderConfigs } from '../composables/useProviderConfigs';
@@ -313,18 +315,8 @@ onMounted(() => {
 
 // ── Provider Configuration CRUD ──────────────────────────────────────────────
 
-const {
-  configs,
-  showForm,
-  editingConfig,
-  configExpanded,
-  loadConfigs,
-  openAdd,
-  openEdit,
-  closeForm,
-  handleSave,
-  handlePromote,
-} = useProviderConfigs();
+// reactive() unwraps the refs, so the template reads providerConfigs.configs directly.
+const providerConfigs = reactive(useProviderConfigs());
 
 const { showConfirm, confirmProps, confirmListeners } = useConfirmDialog();
 
@@ -334,7 +326,7 @@ function handleDeleteConfig(cfg: ProviderConfig) {
     'This will permanently delete this provider configuration.',
     async () => {
       await removeProviderConfig(cfg.id);
-      await loadConfigs();
+      await providerConfigs.loadConfigs();
     },
   );
 }

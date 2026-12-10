@@ -29,18 +29,12 @@
       Last 24 h: {{ usage.totals.calls }} calls,
       {{ usage.totals.inputTokens + usage.totals.outputTokens }} tokens
     </p>
-    <button
-      type="button"
-      class="text-xs text-violet-300"
-      data-testid="operator-refresh"
-      @click="load"
-    >
-      Refresh
-    </button>
+    <OperatorRefreshButton @refresh="load" />
   </section>
 </template>
 
 <script setup lang="ts">
+import OperatorRefreshButton from './OperatorRefreshButton.vue';
 import { onMounted, ref } from 'vue';
 import { getProviders, getRouting, getUsage } from '../../types/wails';
 import { currentProject } from '../../composables/useProjectState';

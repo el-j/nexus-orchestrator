@@ -86,15 +86,7 @@ func (p *ProviderConfigRepo) GetProviderConfig(ctx context.Context, id string) (
 // DeleteProviderConfig removes the provider config with the given ID.
 // Returns domain.ErrNotFound when no row with that ID exists.
 func (p *ProviderConfigRepo) DeleteProviderConfig(ctx context.Context, id string) error {
-	res, err := p.db.ExecContext(ctx, `DELETE FROM provider_configs WHERE id = ?`, id)
-	if err != nil {
-		return fmt.Errorf("sqlite: delete provider config: %w", err)
-	}
-	n := affected(res)
-	if n == 0 {
-		return fmt.Errorf("sqlite: delete provider config: %w", domain.ErrNotFound)
-	}
-	return nil
+	return deleteByID(ctx, p.db, `DELETE FROM provider_configs WHERE id = ?`, id, "sqlite: delete provider config")
 }
 
 // scanProviderConfig reads one provider configuration row.

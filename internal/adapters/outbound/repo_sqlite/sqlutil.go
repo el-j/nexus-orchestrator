@@ -1,8 +1,12 @@
 package repo_sqlite
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
+
+	"nexus-orchestrator/internal/core/domain"
 )
 
 // affected returns the number of rows a statement changed. The SQLite driver
@@ -26,4 +30,17 @@ func marshalTags(tags []string) []byte {
 		return []byte("[]")
 	}
 	return marshal(tags)
+}
+
+// deleteByID runs a one-row DELETE ... WHERE id = ? statement and returns domain.ErrNotFound when no row
+// matched. what names the operation in the error, such as "knowledge_repo: delete".
+func deleteByID(ctx context.Context, db *sql.DB, query, id, what string) error {
+	res, err := db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if affected(res) == 0 {
+		return fmt.Errorf("%s: %w", what, domain.ErrNotFound)
+	}
+	return nil
 }

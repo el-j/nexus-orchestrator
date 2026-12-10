@@ -16,26 +16,12 @@
         >
           {{ projectLabel }}
         </span>
-        <div
-          class="flex items-center rounded-lg bg-black/40 p-0.5 border border-white/5 text-[10px]"
-          data-testid="usage-timeframe-selector"
-        >
-          <button
-            v-for="tf in timeframes"
-            :key="tf.value"
-            type="button"
-            :class="[
-              'px-2 py-0.5 rounded transition font-medium',
-              timeframe === tf.value
-                ? 'bg-purple-600/70 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200',
-            ]"
-            :data-testid="`usage-timeframe-${tf.value}`"
-            @click="timeframe = tf.value"
-          >
-            {{ tf.label }}
-          </button>
-        </div>
+        <TimeframeSelector
+          :model-value="timeframe"
+          :options="timeframes"
+          test-id-prefix="usage-timeframe"
+          @update:model-value="timeframe = $event"
+        />
       </div>
       <span
         v-if="report && report.totals"
@@ -83,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import TimeframeSelector from './TimeframeSelector.vue';
 import { ref, computed } from 'vue';
 import { useUsage } from '../composables/useUsage';
 import { currentProject } from '../composables/useProjectState';

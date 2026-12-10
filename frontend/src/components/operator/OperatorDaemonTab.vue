@@ -29,18 +29,12 @@
         </li>
       </ul>
     </div>
-    <button
-      type="button"
-      class="text-xs text-violet-300"
-      data-testid="operator-refresh"
-      @click="load"
-    >
-      Refresh
-    </button>
+    <OperatorRefreshButton @refresh="load" />
   </section>
 </template>
 
 <script setup lang="ts">
+import OperatorRefreshButton from './OperatorRefreshButton.vue';
 import { onMounted, ref } from 'vue';
 import { getAllTasks, getCapabilities, request } from '../../types/wails';
 import type { DaemonCapabilities, Task } from '../../types/domain';
