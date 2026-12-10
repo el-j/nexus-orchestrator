@@ -6,7 +6,7 @@
 # The frontend must already be built into build/frontend (cd frontend && npm run build).
 #   darwin  -> <out>/nexusOrchestrator.app   (bundle with Info.plist and icon)
 #   windows -> <out>/nexusOrchestrator.exe   (needs the wails3 CLI once, for the icon and manifest resource)
-#   linux   -> <out>/nexusOrchestrator       (needs libgtk-3 and libwebkit2gtk-4.1 headers; pass EXTRA_TAGS=webkit2_41)
+#   linux   -> <out>/nexusOrchestrator       (needs libgtk-4-dev and libwebkitgtk-6.0-dev; pass EXTRA_TAGS=gtk3 for GTK 3)
 set -euo pipefail
 
 goos="${1:?usage: build-desktop.sh <darwin|windows|linux> <amd64|arm64> <output dir> [version]}"
