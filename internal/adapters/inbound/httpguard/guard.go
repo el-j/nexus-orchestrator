@@ -101,8 +101,8 @@ func (p *Policy) OriginAllowed(origin string) bool {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
-	// The desktop WebView of Wails v2 has the origin wails://wails (macOS, Linux) or
-	// http://wails.localhost (Windows).
+	// The desktop WebView has the origin wails://localhost (macOS, Linux) or http://wails.localhost
+	// (Windows); Wails 2 used wails://wails.
 	if host == "wails" {
 		return u.Scheme == "wails"
 	}

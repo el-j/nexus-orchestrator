@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Wails (desktop shell) 2.16.0 → 2.17.2, in `go.mod`, the CI desktop job and the release workflow
+- The desktop app runs on Wails 3.1.0 (was Wails 2.16.0). The Go shell uses the v3 application API and binds `App` as the service `main.App`; the frontend reaches it through `types/wailsBridge.ts` (`@wailsio/runtime`, loaded only inside the app) instead of `window.go`. The WebView origin is now `wails://localhost` on macOS and Linux: the daemon's CORS and host check accept it (and still `wails://wails`). Linux builds need GTK 4 and WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev`)
+- Desktop builds go through `scripts/build-desktop.sh` (no Wails CLI; Windows uses the `wails3` CLI once for the icon and manifest). `wails.json` and the generated `frontend/src/wailsjs` are gone
 - The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
 
 ### Removed

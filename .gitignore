@@ -45,7 +45,6 @@ package-lock.json
 # Frontend build cache
 frontend/node_modules/
 frontend/.vite/
-frontend/src/wailsjs/
 coverage.out
 
 # Docs / Action / VSCode extension intermediate build artifacts

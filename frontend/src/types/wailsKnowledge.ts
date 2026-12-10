@@ -5,16 +5,17 @@ import type {
   KnowledgeRefresh,
 } from './domain';
 import { isWails, q, request } from './wailsCore';
+import { app } from './wailsBridge';
 
 /** Exports every knowledge entry of a project with its source and a content hash. */
 export async function exportKnowledge(projectPath: string): Promise<KnowledgeExport> {
-  if (isWails()) return window.go!.main!.App!.ExportKnowledge(projectPath);
+  if (isWails()) return app.ExportKnowledge(projectPath);
   return request<KnowledgeExport>('GET', `/api/brain/export?projectPath=${q(projectPath)}`);
 }
 
 /** Deletes the knowledge entries a filter selects (or all of a project with `all`). */
 export async function purgeKnowledge(purge: KnowledgePurge): Promise<KnowledgePurgeResult> {
-  if (isWails()) return window.go!.main!.App!.PurgeKnowledge(purge);
+  if (isWails()) return app.PurgeKnowledge(purge);
   return request<KnowledgePurgeResult>('POST', '/api/brain/knowledge/purge', purge);
 }
 
@@ -23,6 +24,6 @@ export async function refreshKnowledge(
   projectPath: string,
   dryRun = false,
 ): Promise<KnowledgeRefresh> {
-  if (isWails()) return window.go!.main!.App!.RefreshKnowledge(projectPath, dryRun);
+  if (isWails()) return app.RefreshKnowledge(projectPath, dryRun);
   return request<KnowledgeRefresh>('POST', '/api/brain/refresh', { projectPath, dryRun });
 }

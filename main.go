@@ -14,9 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpapi"
 	"nexus-orchestrator/internal/adapters/outbound/httpapi_client"
@@ -57,7 +56,26 @@ func run() error {
 	log.Printf("nexusOrchestrator %s started — closing the window hides it to the dock/taskbar", version)
 	fmt.Print(bootstrap.FormatBanner("— ready (GUI)", cfg.ListenAddr, cfg.MCPAddr))
 
-	if err := wails.Run(windowOptions(app, assets)); err != nil {
+	frontend, err := fs.Sub(assets, "build/frontend")
+	if err != nil {
+		return fmt.Errorf("embedded frontend: %w", err)
+	}
+	return runDesktop(app, frontend)
+}
+
+// runDesktop opens the window and blocks until the application quits. Closing the window hides it; the
+// dock icon (macOS) reopens it, and Cmd+Q / the OS quit mechanism exits the app.
+func runDesktop(app *App, frontend fs.FS) error {
+	desktop := application.New(appOptions(app, frontend))
+	window := desktop.Window.NewWithOptions(windowOptions())
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		window.Hide()
+		e.Cancel()
+	})
+	desktop.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) {
+		window.Show()
+	})
+	if err := desktop.Run(); err != nil {
 		return fmt.Errorf("wails: %w", err)
 	}
 	return nil
@@ -122,16 +140,25 @@ func newApp(rt *bootstrap.Runtime) *App {
 		withFsWatcher(rt.Watcher)
 }
 
-// windowOptions describes the desktop window. Closing the window hides it; the
-// dock icon (macOS) or taskbar (Windows) reopens it, and Cmd+Q / the OS quit
-// mechanism exits the app.
-func windowOptions(app *App, frontend fs.FS) *options.App {
-	return &options.App{
-		Title:             "nexusOrchestrator",
-		Width:             1024,
-		Height:            768,
-		AssetServer:       &assetserver.Options{Assets: frontend},
-		HideWindowOnClose: true,
-		Bind:              []interface{}{app},
+// appOptions describes the desktop application: the App is bound to the frontend as the service
+// "main.App", and the frontend files are served from the embedded filesystem. The app keeps running after
+// its last window is hidden.
+func appOptions(app *App, frontend fs.FS) application.Options {
+	return application.Options{
+		Name:        "nexusOrchestrator",
+		Description: "A local AI orchestrator that routes code-generation tasks to your LLM providers.",
+		Services:    []application.Service{application.NewService(app)},
+		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(frontend)},
+		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
+	}
+}
+
+// windowOptions describes the main window.
+func windowOptions() application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Title:  "nexusOrchestrator",
+		Width:  1024,
+		Height: 768,
+		URL:    "/",
 	}
 }

@@ -244,8 +244,8 @@ func TestCORSHeadersAndPreflight(t *testing.T) {
 	if rec.Code != http.StatusNoContent || rec.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Errorf("preflight from a local app: %d %v", rec.Code, rec.Header())
 	}
-	// The desktop WebView: wails://wails on macOS and Linux, http://wails.localhost on Windows.
-	for _, o := range []string{"wails://wails", "http://wails.localhost"} {
+	// The desktop WebView: wails://localhost on macOS and Linux (wails://wails before Wails 3), http://wails.localhost on Windows.
+	for _, o := range []string{"wails://localhost", "wails://wails", "http://wails.localhost"} {
 		rec = send(h, http.MethodGet, "/api/health", "", "Origin", o)
 		if rec.Code != http.StatusOK || rec.Header().Get("Access-Control-Allow-Origin") != o {
 			t.Errorf("desktop origin %s: %d %v", o, rec.Code, rec.Header())

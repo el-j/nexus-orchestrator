@@ -1,4 +1,7 @@
 import { vi, beforeEach, expect } from 'vitest';
+// The desktop runtime only exists inside the app's WebView; specs program its Call.ByName through wails().
+vi.mock('@wailsio/runtime', () => import('./runtimeMock'));
+
 beforeEach(() => {
   expect.hasAssertions();
 });

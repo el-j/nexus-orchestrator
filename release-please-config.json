@@ -11,8 +11,7 @@
         { "type": "json", "path": "frontend/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "vscode-extension/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "github-action/package.json", "jsonpath": "$.version" },
-        { "type": "json", "path": "docs/package.json", "jsonpath": "$.version" },
-        { "type": "json", "path": "wails.json", "jsonpath": "$.info.productVersion" }
+        { "type": "json", "path": "docs/package.json", "jsonpath": "$.version" }
       ]
     }
   }
