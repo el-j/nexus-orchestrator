@@ -2,7 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import * as api from './wails';
 import { CONTRACT_VERSION } from './domain';
 
-import { fetchMock, lastCall, reply, useWailsHarness, wails } from '../test/wailsHarness';
+import {
+  fetchMock,
+  lastCall,
+  reply,
+  useWailsHarness,
+  wails,
+  wailsFailing,
+} from '../test/wailsHarness';
 import type { Json } from '../test/wailsHarness';
 
 useWailsHarness();
@@ -375,9 +382,7 @@ describe('heartbeatAISession', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     fetchMock.mockRejectedValue(new Error('down'));
     await expect(api.heartbeatAISession('s1')).resolves.toBeUndefined();
-    (window as { go?: unknown }).go = {
-      main: { App: { HeartbeatAISession: vi.fn().mockRejectedValue(new Error('gone')) } },
-    };
+    wailsFailing('HeartbeatAISession', new Error('gone'));
     await expect(api.heartbeatAISession('s1')).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(2);
   });
@@ -402,9 +407,7 @@ describe('getServerAddr', () => {
   });
 
   it('falls back to the default address when an older binary lacks the binding', async () => {
-    (window as { go?: unknown }).go = {
-      main: { App: { GetServerAddr: vi.fn().mockRejectedValue(new Error('no')) } },
-    };
+    wailsFailing('GetServerAddr', new Error('no'));
     expect(await api.getServerAddr()).toBe('http://127.0.0.1:63987');
   });
 

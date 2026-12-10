@@ -166,7 +166,9 @@ func StartMCPServerWithCapabilities(ctx context.Context, orch ports.Orchestrator
 		// killed after an idle period. Individual RPC handlers impose their own
 		// context deadlines where needed.
 		ReadTimeout: 0,
-		IdleTimeout: 120 * time.Second,
+		// The header read is bounded (Slowloris); the body and SSE stream are not.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 	errCh := make(chan error, 1)
 	go func() {

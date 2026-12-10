@@ -317,12 +317,16 @@ func TestNewAppAndWindowOptions(t *testing.T) {
 	}
 
 	frontend := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<html></html>")}}
-	opts := windowOptions(app, frontend)
-	if opts.Title != "nexusOrchestrator" || opts.Width != 1024 || opts.Height != 768 || !opts.HideWindowOnClose {
-		t.Errorf("window options: %+v", opts)
+	win := windowOptions()
+	if win.Title != "nexusOrchestrator" || win.Width != 1024 || win.Height != 768 || win.URL != "/" {
+		t.Errorf("window options: %+v", win)
 	}
-	if len(opts.Bind) != 1 || opts.Bind[0] != app || opts.AssetServer == nil {
+	opts := appOptions(app, frontend)
+	if len(opts.Services) != 1 || opts.Services[0].Instance() != app || opts.Assets.Handler == nil {
 		t.Errorf("binding/asset server: %+v", opts)
+	}
+	if opts.Mac.ApplicationShouldTerminateAfterLastWindowClosed {
+		t.Error("closing the window must hide the app, not quit it")
 	}
 	_ = io.Discard
 }

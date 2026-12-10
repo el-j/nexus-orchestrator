@@ -1,92 +1,8 @@
-import type {
-  Task,
-  TaskInput,
-  ProviderInfo,
-  DaemonCapabilities,
-  ProviderConfig,
-  AISession,
-  TaskStatus,
-  RuntimeConfig,
-  RuntimeConfigUpdate,
-  BrainStatus,
-  ContextResponse,
-  ContextSection,
-  ProjectKnowledge,
-  KnowledgeExport,
-  KnowledgePurge,
-  KnowledgePurgeResult,
-  KnowledgeRefresh,
-} from './domain';
-import type { DiscoveredProvider } from './domain';
 import { authHeaders } from './apiAuth';
-
-// Wails Go bindings are injected at runtime via window.go
-declare global {
-  interface Window {
-    go?: {
-      main?: {
-        App?: {
-          SubmitTask(task: TaskInput): Promise<string>;
-          GetTask(id: string): Promise<Task>;
-          GetQueue(): Promise<Task[]>;
-          GetAllTasks(): Promise<Task[]>;
-          GetProviders(): Promise<ProviderInfo[]>;
-          GetCapabilities(clientContract: string): Promise<DaemonCapabilities>;
-          CancelTask(id: string): Promise<void>;
-          AddProviderConfig(cfg: Partial<ProviderConfig>): Promise<ProviderConfig>;
-          ListProviderConfigs(): Promise<ProviderConfig[]>;
-          UpdateProviderConfig(cfg: ProviderConfig): Promise<ProviderConfig>;
-          RemoveProviderConfig(id: string): Promise<void>;
-          GetDiscoveredProviders(): Promise<DiscoveredProvider[]>;
-          TriggerScan(): Promise<void>;
-          CreateDraft(task: Partial<Task>): Promise<string>;
-          GetBacklog(projectPath: string): Promise<Task[]>;
-          PromoteTask(id: string): Promise<PromoteResult>;
-          UpdateTask(id: string, updates: Partial<Task>): Promise<Task>;
-          ListAISessions(): Promise<AISession[]>;
-          RegisterAISession(session: AISession): Promise<AISession>;
-          DeregisterAISession(id: string): Promise<void>;
-          PurgeDisconnectedSessions(): Promise<number>;
-          GetServerAddr(): Promise<string>;
-          HeartbeatAISession(id: string): Promise<void>;
-          ClaimTask(taskID: string, sessionID: string): Promise<Task>;
-          UpdateTaskStatus(
-            taskID: string,
-            sessionID: string,
-            status: TaskStatus,
-            logs: string,
-          ): Promise<Task>;
-          GetRuntimeConfig(): Promise<RuntimeConfig>;
-          UpdateRuntimeConfig(update: RuntimeConfigUpdate): Promise<RuntimeConfig>;
-          IngestKnowledge(projectPath: string, filePath: string): Promise<number>;
-          IngestContent(projectPath: string, name: string, content: string): Promise<number>;
-          GetBrainStatus(projectPath: string): Promise<BrainStatus>;
-          GetProjectContext(projectPath: string, maxTokens: number): Promise<ContextResponse>;
-          GetFocusedContext(
-            projectPath: string,
-            question: string,
-            maxTokens: number,
-          ): Promise<ContextResponse>;
-          SearchKnowledge(
-            projectPath: string,
-            query: string,
-            limit: number,
-          ): Promise<ContextSection[]>;
-          InitProject(projectPath: string, claudeMDPath: string): Promise<BrainStatus>;
-          ListKnowledge(projectPath: string, kind: string): Promise<ProjectKnowledge[]>;
-          DeleteKnowledge(id: string): Promise<void>;
-          GetFileMap(projectPath: string, focusArea: string): Promise<string[]>;
-          ExportKnowledge(projectPath: string): Promise<KnowledgeExport>;
-          PurgeKnowledge(purge: KnowledgePurge): Promise<KnowledgePurgeResult>;
-          RefreshKnowledge(projectPath: string, dryRun: boolean): Promise<KnowledgeRefresh>;
-        };
-      };
-    };
-  }
-}
+import { app, isWails } from './wailsBridge';
 
 // Safe wrappers that fall back gracefully when not in Wails (browser dev mode)
-export const isWails = (): boolean => !!window.go?.main?.App;
+export { isWails };
 
 /**
  * Calls the daemon's REST API (browser dev mode) and returns the parsed JSON body.
@@ -131,7 +47,7 @@ export interface PromoteResult {
 export async function getServerAddr(): Promise<string> {
   if (isWails()) {
     try {
-      return await window.go!.main!.App!.GetServerAddr();
+      return await app.GetServerAddr();
     } catch {
       // Older binary or binding not yet available — fall back to the default embedded address.
       return 'http://127.0.0.1:63987';

@@ -12,7 +12,6 @@ export default tseslint.config(
       'coverage/**',
       'reports/**',
       'playwright-report/**',
-      'src/wailsjs/**',
       'node_modules/**',
     ],
   },

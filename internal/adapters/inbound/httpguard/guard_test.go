@@ -13,7 +13,8 @@ func TestOriginAllowed(t *testing.T) {
 		"", "http://localhost", "http://localhost:5173", "https://localhost:8443",
 		"http://127.0.0.1:63987", "http://[::1]:3000", "wails://wails.localhost",
 		"http://wails.localhost", "HTTP://LOCALHOST:1",
-		"wails://wails", // the macOS and Linux desktop WebView
+		"wails://localhost", // the macOS and Linux desktop WebView
+		"wails://wails",     // the same before Wails 3
 	}
 	for _, o := range allowed {
 		if !p.OriginAllowed(o) {

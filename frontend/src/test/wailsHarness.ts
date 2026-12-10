@@ -1,5 +1,6 @@
 /** Shared fakes for the specs of the API client: a fetch mock, fake Wails bindings and a request reader. */
-import { vi, beforeEach, afterEach } from 'vitest';
+import { vi, beforeEach, afterEach, type Mock } from 'vitest';
+import { Call } from '@wailsio/runtime';
 
 export type Json = unknown;
 export const reply = (status: number, body?: Json) =>
@@ -17,7 +18,8 @@ export function useWailsHarness(): void {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    delete (window as { go?: unknown }).go;
+    delete (window as { webkit?: unknown }).webkit;
+    vi.mocked(Call.ByName).mockReset();
     localStorage.clear();
   });
   afterEach(() => {
@@ -26,11 +28,29 @@ export function useWailsHarness(): void {
   });
 }
 
-/** Installs fake Wails bindings that resolve to `value`, returning the spy for the named method. */
+/**
+ * Makes the specs run inside the desktop app: the WebView channel exists and `Call.ByName` answers the
+ * named `main.App` method with `behaviour`. Returns the spy that receives the method's arguments.
+ */
+function bind(method: string, behaviour: Mock<(...args: unknown[]) => Promise<unknown>>) {
+  (window as { webkit?: unknown }).webkit = {
+    messageHandlers: { external: { postMessage: vi.fn() } },
+  };
+  vi.mocked(Call.ByName).mockImplementation(((name: string, ...args: unknown[]) =>
+    name === `main.App.${method}`
+      ? behaviour(...args)
+      : Promise.reject(new Error(`unbound ${name}`))) as typeof Call.ByName);
+  return behaviour;
+}
+
+/** Installs a fake desktop binding that resolves to `value`, returning the spy for the named method. */
 export function wails(method: string, value: Json = undefined) {
-  const spy = vi.fn().mockResolvedValue(value);
-  (window as { go?: unknown }).go = { main: { App: { [method]: spy } } };
-  return spy;
+  return bind(method, vi.fn().mockResolvedValue(value));
+}
+
+/** Installs a fake desktop binding that rejects with `error`. */
+export function wailsFailing(method: string, error: Error) {
+  return bind(method, vi.fn().mockRejectedValue(error));
 }
 export const lastCall = () => {
   const calls = fetchMock.mock.calls;

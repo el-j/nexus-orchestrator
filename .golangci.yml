@@ -157,7 +157,6 @@ linters:
       - "build/.*"
       - "vendor/.*"
       - ".*\\.pb\\.go"
-      - "wailsjs/.*"
     rules:
       # MCP tool handlers share one dispatcher signature (result, error) even
       # when a particular tool cannot fail.

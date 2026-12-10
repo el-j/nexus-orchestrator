@@ -1,30 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { fetchMock, reply, useWailsHarness, wails } from '../test/wailsHarness';
 import { exportKnowledge, purgeKnowledge, refreshKnowledge } from './wailsKnowledge';
 
-const fetchMock = vi.fn();
-const ok = (body: unknown) =>
-  Promise.resolve(
-    new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  );
-
-beforeEach(() => {
-  fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
-  delete (window as { go?: unknown }).go;
-  localStorage.clear();
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-function wails(method: string, value: unknown) {
-  const spy = vi.fn().mockResolvedValue(value);
-  (window as { go?: unknown }).go = { main: { App: { [method]: spy } } };
-  return spy;
-}
+useWailsHarness();
+const ok = (body: unknown) => reply(200, body);
 
 describe('knowledge lifecycle', () => {
   it('exports over REST and through the desktop binding', async () => {

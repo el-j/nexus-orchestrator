@@ -58,15 +58,4 @@ node -e "
 "
 echo "  ✓ docs/package.json"
 
-# --- wails.json ---
-node -e "
-  const fs = require('fs');
-  const p = 'wails.json';
-  const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
-  cfg.info = cfg.info || {};
-  cfg.info.productVersion = '${VERSION}';
-  fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n');
-"
-echo "  ✓ wails.json"
-
 echo "→ Done. All manifests now at ${VERSION}"

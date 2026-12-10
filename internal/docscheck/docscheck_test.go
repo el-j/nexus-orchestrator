@@ -211,7 +211,7 @@ func TestReleaseWorkflowEmbedsFullUIInCLIDaemonAndEnforcesCoverageGate(t *testin
 	}
 
 	ci := read(t, ".github/workflows/ci.yml")
-	for _, want := range []string{"http://wails.localhost", "wails://wails", `cd "$HOME"`, `CGO_ENABLED=1 CGO_CFLAGS="-DSQLITE_ENABLE_FTS5" CGO_LDFLAGS="-lm" go build ./cmd/nexus-daemon/...`} {
+	for _, want := range []string{"http://wails.localhost", "wails://localhost", `cd "$HOME"`, `CGO_ENABLED=1 CGO_CFLAGS="-DSQLITE_ENABLE_FTS5" CGO_LDFLAGS="-lm" go build ./cmd/nexus-daemon/...`} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml must verify %s", want)
 		}
@@ -230,14 +230,14 @@ func TestDockerfileAndReleaseConfigInvariants(t *testing.T) {
 	if strings.Contains(rpCfg, `"release-as"`) {
 		t.Error("release-please-config.json must not pin release-as")
 	}
-	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json", "wails.json"} {
+	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json"} {
 		if !strings.Contains(rpCfg, want) {
 			t.Errorf("release-please-config.json must include %s in extra-files", want)
 		}
 	}
 
 	vsync := read(t, "scripts/version-sync.sh")
-	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json", "wails.json"} {
+	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json"} {
 		if !strings.Contains(vsync, want) {
 			t.Errorf("scripts/version-sync.sh must stamp %s", want)
 		}
@@ -252,7 +252,7 @@ func TestDockerfileAndReleaseConfigInvariants(t *testing.T) {
 	}
 	desktopJob := wf[desktopIdx:vscodeIdx]
 	if !strings.Contains(desktopJob, "scripts/version-sync.sh") {
-		t.Error("publish.yml build-desktop must run scripts/version-sync.sh before wails build")
+		t.Error("publish.yml build-desktop must run scripts/version-sync.sh before the desktop build")
 	}
 	vscodeJob := wf[vscodeIdx:smokeIdx]
 	syncPos := strings.Index(vscodeJob, "scripts/version-sync.sh")

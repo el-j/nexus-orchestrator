@@ -1,0 +1,14 @@
+{
+  "fixed": { "file_version": "@VERSION@", "product_version": "@VERSION@" },
+  "info": {
+    "0409": {
+      "FileVersion": "@VERSION@",
+      "ProductVersion": "@VERSION@",
+      "CompanyName": "nexusOrchestrator Contributors",
+      "FileDescription": "nexusOrchestrator desktop app",
+      "LegalCopyright": "Copyright © nexusOrchestrator Contributors",
+      "ProductName": "nexusOrchestrator",
+      "Comments": "A local AI orchestrator that routes code-generation tasks to your LLM providers."
+    }
+  }
+}
