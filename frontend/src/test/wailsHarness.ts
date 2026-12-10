@@ -1,5 +1,5 @@
 /** Shared fakes for the specs of the API client: a fetch mock, fake Wails bindings and a request reader. */
-import { vi, beforeEach, afterEach } from 'vitest';
+import { vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { Call } from '@wailsio/runtime';
 
 export type Json = unknown;
@@ -32,7 +32,7 @@ export function useWailsHarness(): void {
  * Makes the specs run inside the desktop app: the WebView channel exists and `Call.ByName` answers the
  * named `main.App` method with `behaviour`. Returns the spy that receives the method's arguments.
  */
-function bind(method: string, behaviour: ReturnType<typeof vi.fn>) {
+function bind(method: string, behaviour: Mock<(...args: unknown[]) => Promise<unknown>>) {
   (window as { webkit?: unknown }).webkit = {
     messageHandlers: { external: { postMessage: vi.fn() } },
   };

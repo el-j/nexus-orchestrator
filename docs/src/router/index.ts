@@ -45,9 +45,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Guides — nexus-orchestrator' },
   },
   // One page per guide (a markdown file of docs/), so the static site has a real page for each.
-  ...guides.map((g): RouteRecordRaw => ({
-    path: `/guides/${g.slug}`,
-    component: () => import('../views/GuideView.vue'),
-    meta: { title: `${g.title} — nexus-orchestrator`, slug: g.slug },
-  })),
+  ...guides.map(
+    (g): RouteRecordRaw => ({
+      path: `/guides/${g.slug}`,
+      component: () => import('../views/GuideView.vue'),
+      meta: { title: `${g.title} — nexus-orchestrator`, slug: g.slug },
+    }),
+  ),
 ];
