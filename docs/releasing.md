@@ -27,6 +27,7 @@ Every stable release has a clean `vX.Y.Z` tag, never `v0.10.0-48`. Stable releas
 4. The Publish workflow is called with that tag, builds the CLI, desktop app and VS Code extension and
    attaches them to the release.
 5. A `main` → `develop` pull request is opened; squash-merge it (`develop` requires linear history, so merge commits are blocked there) so betas continue from the new version.
+   **Do not tick "Delete branch" (or pass `--delete-branch`) when merging it: the head of that pull request is `main`, and deleting it removes the release branch. This happened after the v0.14.0 and v0.15.0 syncs (2026-12-04 and 2026-12-06); `main` was restored from the commit it was deleted at. If it happens again, `git push origin <last main sha>:refs/heads/main` brings it back (the sha is in the repository activity log).**
 
 `CHANGELOG.md` is written by hand (Keep a Changelog); add the section for the version in the release
 pull request branch before merging. Configuration: `release-please-config.json` and
