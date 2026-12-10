@@ -1,0 +1,11 @@
+name: Desktop build headers
+description: >
+  Installs the GTK 4 and WebKitGTK 6 development packages. The desktop shell in the repository root
+  (Wails 3) links them with cgo, so go vet, golangci-lint and go test of ./... need them on Linux.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
