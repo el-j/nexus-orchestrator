@@ -9,7 +9,7 @@ import (
 )
 
 // Wails turns every exported method on App into a JavaScript function, and the
-// frontend describes those functions by hand in src/types/wails.ts. This guard
+// frontend describes those functions by hand in src/types/wailsCore.ts. This guard
 // fails when the two disagree: a method the frontend calls that Go does not
 // have, a changed parameter count, or a changed result shape.
 
@@ -33,14 +33,14 @@ type tsMethod struct {
 
 func tsAppMethods(t *testing.T) map[string]tsMethod {
 	t.Helper()
-	raw, err := os.ReadFile("frontend/src/types/wails.ts")
+	raw, err := os.ReadFile("frontend/src/types/wailsCore.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := string(raw)
 	start := strings.Index(src, "App?: {")
 	if start < 0 {
-		t.Fatal("no App declaration in wails.ts")
+		t.Fatal("no App declaration in wailsCore.ts")
 	}
 	body, _, _ := strings.Cut(src[start:], "\n        };")
 
@@ -55,7 +55,7 @@ func tsAppMethods(t *testing.T) map[string]tsMethod {
 		out[m[1]] = tsMethod{name: m[1], params: params, result: m[3]}
 	}
 	if len(out) < 30 {
-		t.Fatalf("parsed only %d bindings from wails.ts; the declaration format changed", len(out))
+		t.Fatalf("parsed only %d bindings from wailsCore.ts; the declaration format changed", len(out))
 	}
 	return out
 }

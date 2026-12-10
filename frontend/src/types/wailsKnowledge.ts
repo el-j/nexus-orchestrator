@@ -4,7 +4,7 @@ import type {
   KnowledgePurgeResult,
   KnowledgeRefresh,
 } from './domain';
-import { isWails, q, request } from './wails';
+import { isWails, q, request } from './wailsCore';
 
 /** Exports every knowledge entry of a project with its source and a content hash. */
 export async function exportKnowledge(projectPath: string): Promise<KnowledgeExport> {

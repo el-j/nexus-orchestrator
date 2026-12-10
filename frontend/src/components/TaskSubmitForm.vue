@@ -328,19 +328,7 @@ async function handleSubmit() {
 
   submitting.value = true;
   try {
-    const p = buildTaskPayload();
-    const id = await submitTask({
-      projectPath: p.projectPath,
-      targetFile: p.targetFile,
-      instruction: p.instruction,
-      command: p.command,
-      providerHint: p.providerHint,
-      modelId: p.modelId,
-      contextFiles: [],
-      priority: p.priority,
-      tags: p.tags,
-      agentic: p.agentic,
-    });
+    const id = await submitTask(buildTaskPayload());
     toast.add({ severity: 'success', summary: 'Task submitted', detail: `ID: ${id}`, life: 3000 });
     emit('submitted', id);
     resetForm();
@@ -356,14 +344,15 @@ async function handleSubmit() {
   }
 }
 
-async function handleSaveDraft() {
+/** Parks the task as a draft or backlog item instead of queueing it. */
+async function saveParked(status: 'DRAFT' | 'BACKLOG', summary: string) {
   splitOpen.value = false;
   submitted.value = true;
   if (!form.Instruction?.trim()) return;
 
   try {
-    const id = await createDraft({ ...buildTaskPayload(), status: 'DRAFT' });
-    toast.add({ severity: 'info', summary: 'Draft saved', detail: `ID: ${id}`, life: 3000 });
+    const id = await createDraft({ ...buildTaskPayload(), status });
+    toast.add({ severity: 'info', summary, detail: `ID: ${id}`, life: 3000 });
     emit('submitted', id);
     resetForm();
   } catch (e) {
@@ -376,25 +365,8 @@ async function handleSaveDraft() {
   }
 }
 
-async function handleSaveBacklog() {
-  splitOpen.value = false;
-  submitted.value = true;
-  if (!form.Instruction?.trim()) return;
-
-  try {
-    const id = await createDraft({ ...buildTaskPayload(), status: 'BACKLOG' });
-    toast.add({ severity: 'info', summary: 'Added to backlog', detail: `ID: ${id}`, life: 3000 });
-    emit('submitted', id);
-    resetForm();
-  } catch (e) {
-    toast.add({
-      severity: 'error',
-      summary: 'Save failed',
-      detail: e instanceof Error ? e.message : String(e),
-      life: 5000,
-    });
-  }
-}
+const handleSaveDraft = () => saveParked('DRAFT', 'Draft saved');
+const handleSaveBacklog = () => saveParked('BACKLOG', 'Added to backlog');
 
 // --- Close split dropdown on outside click ---
 

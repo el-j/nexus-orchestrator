@@ -32,9 +32,7 @@ func (r *Client) GetRecentActivities(ctx context.Context, f domain.ActivityFilte
 	if enc := q.Encode(); enc != "" {
 		path += "?" + enc
 	}
-	var out []domain.AIActivity
-	err := r.send(ctx, call{op: "get recent activities", method: http.MethodGet, path: path}, &out)
-	return out, err
+	return fetch[[]domain.AIActivity](ctx, r, call{op: "get recent activities", method: http.MethodGet, path: path})
 }
 
 // GetTimeline queries the daemon's chronological activity timeline (GET /api/activities/timeline).
@@ -50,7 +48,5 @@ func (r *Client) GetTimeline(ctx context.Context, since time.Time, limit int) ([
 	if enc := q.Encode(); enc != "" {
 		path += "?" + enc
 	}
-	var out []domain.AIActivity
-	err := r.send(ctx, call{op: "get activity timeline", method: http.MethodGet, path: path}, &out)
-	return out, err
+	return fetch[[]domain.AIActivity](ctx, r, call{op: "get activity timeline", method: http.MethodGet, path: path})
 }

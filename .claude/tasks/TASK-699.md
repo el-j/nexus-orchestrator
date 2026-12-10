@@ -4,7 +4,7 @@ title: 'Isolation test: no context leaks between projects'
 role: tester
 planId: PLAN-086
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-697, TASK-698]
 issue: 230
 createdAt: 2026-12-06T00:00:00Z

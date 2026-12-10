@@ -32,12 +32,22 @@ func capabilityToolDefs() []toolDef {
 
 // toolGetCapabilities answers get_capabilities.
 func (s *Server) toolGetCapabilities(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var in struct {
-		ClientContract string `json:"clientContract"`
-	}
+	return optionalStringReport(ctx, "get_capabilities", "clientContract", args, s.capabilities.GetCapabilities)
+}
+
+// optionalStringReport decodes one optional string argument, passes it to get and returns the report as
+// the tool result. It serves the read-only report tools that take a single optional filter.
+func optionalStringReport[T any](ctx context.Context, tool, key string, args json.RawMessage, get func(context.Context, string) (T, error)) (callToolResult, error) {
+	var in map[string]json.RawMessage
 	if err := decodeOptionalArgs(args, &in); err != nil {
 		return callToolResult{}, err
 	}
-	report, err := s.capabilities.GetCapabilities(ctx, in.ClientContract)
-	return reportResult("get_capabilities", report, err)
+	var value string
+	if raw, ok := in[key]; ok {
+		if err := decodeOptionalArgs(raw, &value); err != nil {
+			return callToolResult{}, err
+		}
+	}
+	report, err := get(ctx, value)
+	return reportResult(tool, report, err)
 }

@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref } from 'vue';
 import type { AISession } from '../types/domain';
 import {
   listAISessions,
@@ -7,22 +7,12 @@ import {
   delegateToNexus,
   terminateAISession,
 } from '../types/wails';
-import { useGlobalSSE } from './useGlobalSSE';
+import { usePolledLoad } from './usePolledLoad';
 
 /** Reactive list of AI sessions with register/deregister/purge actions, refreshed on SSE events. */
 export function useAISessions() {
   const sessions = ref<AISession[]>([]);
-  const loading = ref(false);
   const error = ref<string | null>(null);
-  let interval: ReturnType<typeof setInterval> | null = null;
-  let disposed = false; // set on unmount so a fetch that finishes late starts nothing
-
-  const { on, off } = useGlobalSSE();
-
-  function sseHandler() {
-    refresh();
-  }
-
   async function refresh() {
     try {
       sessions.value = (await listAISessions()) ?? [];
@@ -55,20 +45,7 @@ export function useAISessions() {
     await refresh();
   }
 
-  onMounted(async () => {
-    loading.value = true;
-    await refresh();
-    loading.value = false;
-    if (disposed) return;
-    on('ai_session_changed', sseHandler);
-    interval = setInterval(refresh, 15_000);
-  });
-
-  onUnmounted(() => {
-    disposed = true;
-    off('ai_session_changed', sseHandler);
-    if (interval) clearInterval(interval);
-  });
+  const { loading } = usePolledLoad(refresh, 'ai_session_changed');
 
   return { sessions, loading, error, refresh, deregister, delegate, terminate, purgeDisconnected };
 }

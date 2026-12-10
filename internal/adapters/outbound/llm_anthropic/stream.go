@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"nexus-orchestrator/internal/adapters/outbound/httperr"
 	"strings"
@@ -52,25 +53,34 @@ func (a *Adapter) ChatStream(ctx context.Context, messages []domain.Message, onC
 		return reply, err
 	}
 
+	return a.readStream(resp.Body, onChunk)
+}
+
+// streamEvent is one decoded event of a Messages API stream.
+type streamEvent struct {
+	Type    string `json:"type"`
+	Message struct {
+		Model string     `json:"model"`
+		Usage tokenUsage `json:"usage"`
+	} `json:"message"`
+	Usage tokenUsage `json:"usage"`
+	Delta struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"delta"`
+	Error struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// readStream reads the event stream to message_stop, passing each text piece to onChunk. The usage
+// is recorded even when the stream fails, and a stream that stops early is an error.
+func (a *Adapter) readStream(body io.Reader, onChunk func(string)) (string, error) {
 	var reply strings.Builder
 	finished := false
 	usage := domain.Usage{Model: a.model}
-	err = sse.Read(resp.Body, maxEventBytes, func(ev sse.Event) error {
-		var e struct {
-			Type    string `json:"type"`
-			Message struct {
-				Model string     `json:"model"`
-				Usage tokenUsage `json:"usage"`
-			} `json:"message"`
-			Usage tokenUsage `json:"usage"`
-			Delta struct {
-				Type string `json:"type"`
-				Text string `json:"text"`
-			} `json:"delta"`
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
-		}
+	err := sse.Read(body, maxEventBytes, func(ev sse.Event) error {
+		var e streamEvent
 		if err := json.Unmarshal([]byte(ev.Data), &e); err != nil {
 			return fmt.Errorf("anthropic: decode stream event: %w", err)
 		}

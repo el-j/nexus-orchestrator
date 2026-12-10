@@ -89,8 +89,14 @@ jobs:
             exit 1
           fi
 
-      - name: Source files stay under 500 lines
+      - name: Source files stay under 400 lines, tests under 600
         run: scripts/check-file-size.sh
+
+      - name: No run of 10 lines is repeated in the TypeScript and Vue sources
+        run: node scripts/check-ts-duplicates.mjs 10
+
+      - name: Every TypeScript export is used somewhere
+        run: node scripts/check-ts-unused-exports.mjs
 
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
@@ -99,6 +105,12 @@ jobs:
 
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      # Code that no binary and no test reaches. Test-only helpers are fine; unreachable code is not.
+      - name: deadcode
+        run: |
+          out="$(go run golang.org/x/tools/cmd/deadcode@latest -test . ./cmd/... ./internal/... ./pkg/...)"
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
 
   test:
     name: Test
@@ -328,7 +340,7 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev pkg-config xvfb
 
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
 
       - name: Build the desktop app
         env:

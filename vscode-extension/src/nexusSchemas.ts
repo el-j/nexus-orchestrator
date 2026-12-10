@@ -88,18 +88,6 @@ export const ProviderSchema = z
   })
   .passthrough();
 
-/** Runtime shape of a persisted provider configuration. */
-export const ProviderConfigSchema = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    kind: z.string(),
-    baseURL: z.string().optional(),
-    model: z.string().optional(),
-    enabled: z.boolean(),
-  })
-  .passthrough();
-
 /** Runtime shape of the usage report (`GET /api/usage`); a shape other than this is an error. */
 export const UsageReportSchema = z
   .object({

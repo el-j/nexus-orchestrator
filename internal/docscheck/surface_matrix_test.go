@@ -33,9 +33,19 @@ func surfaceSources(t *testing.T) map[string]string {
 		"mcp":       read(t, "docs/src/data/mcpTools.ts"),
 		"cli":       cli + read(t, "cmd/nexus-submit/main.go"),
 		"wails":     readGlob(t, "app*.go"),
-		"frontend":  read(t, "frontend/src/types/wails.ts"),
+		"frontend":  frontendClient(t),
 		"extension": read(t, "vscode-extension/src/nexusClient.ts") + read(t, "vscode-extension/package.json"),
 	}
+}
+
+// frontendClient is the text of the frontend API client: its modules, never their specs.
+func frontendClient(t *testing.T) string {
+	t.Helper()
+	var sb strings.Builder
+	for _, name := range []string{"wails", "wailsCore", "wailsBrain", "wailsKnowledge"} {
+		sb.WriteString(read(t, "frontend/src/types/"+name+".ts"))
+	}
+	return sb.String()
 }
 
 type row struct {

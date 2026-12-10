@@ -83,28 +83,20 @@ func BuildProviders() []ports.LLMClient {
 func BuildProviderFromConfig(cfg domain.ProviderConfig) (ports.LLMClient, error) {
 	switch cfg.Kind {
 	case domain.ProviderKindLMStudio:
-		if cfg.BaseURL == "" {
-			cfg.BaseURL = llm_lmstudio.DefaultBaseURL
-		}
-		return llm_lmstudio.NewLMStudioAdapter(cfg.BaseURL), nil
+		return llm_lmstudio.NewLMStudioAdapter(orDefault(cfg.BaseURL, llm_lmstudio.DefaultBaseURL)), nil
 	case domain.ProviderKindOllama:
-		if cfg.BaseURL == "" {
-			cfg.BaseURL = llm_ollama.DefaultBaseURL
-		}
-		return llm_ollama.NewOllamaAdapter(cfg.BaseURL, cfg.Model), nil
+		return llm_ollama.NewOllamaAdapter(orDefault(cfg.BaseURL, llm_ollama.DefaultBaseURL), cfg.Model), nil
 	case domain.ProviderKindOpenAICompat:
-		if strings.TrimSpace(cfg.BaseURL) == "" {
-			cfg.BaseURL = defaultOpenAIBaseURL // an unset endpoint means OpenAI itself
-		}
-		return llm_openaicompat.NewAdapter(cfg.Name, cfg.BaseURL, cfg.APIKey, cfg.Model), nil
+		// An unset endpoint means OpenAI itself.
+		return llm_openaicompat.NewAdapter(cfg.Name, orDefault(strings.TrimSpace(cfg.BaseURL), defaultOpenAIBaseURL), cfg.APIKey, cfg.Model), nil
 	case domain.ProviderKindAnthropic:
-		if strings.TrimSpace(cfg.APIKey) == "" {
-			return nil, fmt.Errorf("provider %q (anthropic): apiKey is required", cfg.Name)
+		if err := requireKey(cfg, "anthropic"); err != nil {
+			return nil, err
 		}
 		return llm_anthropic.NewAdapter(cfg.APIKey, cfg.Model), nil
 	case domain.ProviderKindGemini:
-		if strings.TrimSpace(cfg.APIKey) == "" {
-			return nil, fmt.Errorf("provider %q (gemini): apiKey is required", cfg.Name)
+		if err := requireKey(cfg, "gemini"); err != nil {
+			return nil, err
 		}
 		return llm_gemini.NewAdapter(cfg.APIKey, cfg.Model, cfg.BaseURL), nil
 	case domain.ProviderKindCLI:
@@ -115,14 +107,35 @@ func BuildProviderFromConfig(cfg domain.ProviderConfig) (ports.LLMClient, error)
 		}
 		return a, nil
 	case domain.ProviderKindDesktopApp, domain.ProviderKindLocalAI, domain.ProviderKindVLLM, domain.ProviderKindTextGenUI:
-		baseURL := cfg.BaseURL
-		if baseURL == "" {
-			baseURL = "http://127.0.0.1:4315/v1"
-		} else if !strings.HasSuffix(baseURL, "/v1") {
-			baseURL = strings.TrimRight(baseURL, "/") + "/v1"
-		}
-		return llm_openaicompat.NewAdapter(cfg.Name, baseURL, cfg.APIKey, cfg.Model), nil
+		return llm_openaicompat.NewAdapter(cfg.Name, v1BaseURL(cfg.BaseURL), cfg.APIKey, cfg.Model), nil
 	default:
 		return nil, fmt.Errorf("unknown provider kind: %q", cfg.Kind)
 	}
+}
+
+// orDefault returns v, or def when v is empty.
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
+}
+
+// requireKey fails for a hosted provider that has no API key.
+func requireKey(cfg domain.ProviderConfig, kind string) error {
+	if strings.TrimSpace(cfg.APIKey) == "" {
+		return fmt.Errorf("provider %q (%s): apiKey is required", cfg.Name, kind)
+	}
+	return nil
+}
+
+// v1BaseURL is the OpenAI-style endpoint of a local server: the default when unset, else the URL ending in /v1.
+func v1BaseURL(raw string) string {
+	switch {
+	case raw == "":
+		return "http://127.0.0.1:4315/v1"
+	case strings.HasSuffix(raw, "/v1"):
+		return raw
+	}
+	return strings.TrimRight(raw, "/") + "/v1"
 }

@@ -14,44 +14,20 @@
         <p class="text-xs text-slate-500">AI activity grouped by project</p>
       </div>
 
-      <div
-        class="flex items-center rounded-lg bg-black/40 p-0.5 border border-white/5 text-[10px]"
-        data-testid="activity-timeframe-selector"
-      >
-        <button
-          v-for="tf in timeframes"
-          :key="tf.value"
-          type="button"
-          :class="[
-            'px-2 py-0.5 rounded transition font-medium',
-            timeframe === tf.value
-              ? 'bg-purple-600/70 text-white shadow-sm'
-              : 'text-slate-400 hover:text-slate-200',
-          ]"
-          :data-testid="`activity-timeframe-${tf.value}`"
-          @click="selectTimeframe(tf.value)"
-        >
-          {{ tf.label }}
-        </button>
-      </div>
+      <TimeframeSelector
+        :model-value="timeframe"
+        :options="timeframes"
+        test-id-prefix="activity-timeframe"
+        @update:model-value="selectTimeframe"
+      />
     </header>
 
     <div class="flex-1 overflow-auto p-5">
       <!-- Loading state -->
-      <div v-if="loading" class="flex items-center justify-center py-16">
-        <div
-          class="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"
-        ></div>
-      </div>
+      <UiSpinner v-if="loading" padding="py-16" />
 
       <!-- Error state -->
-      <div
-        v-else-if="error"
-        class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-4"
-        data-testid="activity-error"
-      >
-        {{ error }}
-      </div>
+      <UiErrorNotice v-else-if="error" data-testid="activity-error">{{ error }}</UiErrorNotice>
 
       <!-- Empty state -->
       <div
@@ -159,6 +135,9 @@
 </template>
 
 <script setup lang="ts">
+import TimeframeSelector from '../components/TimeframeSelector.vue';
+import UiSpinner from '../ui/UiSpinner.vue';
+import UiErrorNotice from '../ui/UiErrorNotice.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import type { AIActivity, AISession } from '../types/domain';

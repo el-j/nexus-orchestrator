@@ -182,67 +182,7 @@ import {
 import { currentProject } from '../composables/useProjectState';
 import { useProviders } from '../composables/useProviders';
 import { baseName } from '../utils/path';
-
-interface TierDef {
-  id: 'planner' | 'scout' | 'builder' | 'advisor';
-  label: string;
-  badge: string;
-  desc: string;
-  primaryRole: string;
-  roles: string[];
-}
-
-const tiers: TierDef[] = [
-  {
-    id: 'planner',
-    label: 'Planner',
-    badge: 'architect',
-    desc: 'Locks plan & task DAG',
-    primaryRole: 'architect',
-    roles: ['architect'],
-  },
-  {
-    id: 'scout',
-    label: 'Scout & Auditor',
-    badge: 'scout/auditor',
-    desc: 'Repo map, grep & diff audit',
-    primaryRole: 'scout',
-    roles: ['scout', 'auditor'],
-  },
-  {
-    id: 'builder',
-    label: 'Builder',
-    badge: 'coder',
-    desc: 'Writes code, tests & fixes',
-    primaryRole: 'coder',
-    roles: ['coder'],
-  },
-  {
-    id: 'advisor',
-    label: 'Advisor & Review',
-    badge: 'advisor/review',
-    desc: 'Error ×2 & final sign-off',
-    primaryRole: 'advisor',
-    roles: ['advisor', 'reviewer'],
-  },
-];
-
-const pipelineSteps = [
-  { id: 'syncing', label: '1. Brain Sync' },
-  { id: 'planning', label: '2. Plan' },
-  { id: 'executing', label: '3. Scout & Build' },
-  { id: 'verifying', label: '4. Verify' },
-  { id: 'repairing', label: '5. Repair' },
-  { id: 'reviewing', label: '6. Audit & Sign-Off' },
-  { id: 'learning', label: '7. Learn' },
-];
-
-const quickLinks = [
-  { id: 'plans', label: 'Plans', to: '/projects/plans' },
-  { id: 'backlog', label: 'Backlog', to: '/projects/backlog' },
-  { id: 'brain', label: 'Brain', to: '/projects/brain' },
-  { id: 'history', label: 'History', to: '/projects/history' },
-];
+import { pipelineSteps, quickLinks, tiers } from '../utils/workflowTiers';
 
 const router = useRouter();
 const { providers } = useProviders();

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Fails when a hand-written file grows past a limit, so files keep a single
-# responsibility (#45): MAX_LINES (default 500) for source, MAX_TEST_LINES
-# (default 800) for tests. Generated bindings, vendored and built output are exempt.
+# responsibility (#45): MAX_LINES (default 400) for source, MAX_TEST_LINES
+# (default 600) for tests. Generated bindings, vendored and built output are exempt.
 set -euo pipefail
 
-max="${MAX_LINES:-500}"
-max_test="${MAX_TEST_LINES:-800}"
+max="${MAX_LINES:-400}"
+max_test="${MAX_TEST_LINES:-600}"
 cd "$(git rev-parse --show-toplevel)"
 
 status=0
@@ -13,6 +13,7 @@ check() { # check LIMIT FILE...: print every file over LIMIT lines
   local limit="$1" f n
   shift
   for f in "$@"; do
+    [ -f "$f" ] || continue # listed by git but deleted in the working tree
     n=$(wc -l <"$f")
     if [ "$n" -gt "$limit" ]; then
       echo "$f: $n lines (limit $limit)"

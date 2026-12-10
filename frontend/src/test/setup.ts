@@ -1,4 +1,7 @@
-import { vi } from 'vitest';
+import { vi, beforeEach, expect } from 'vitest';
+beforeEach(() => {
+  expect.hasAssertions();
+});
 
 class MockEventSource {
   url: string;

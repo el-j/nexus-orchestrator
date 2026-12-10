@@ -43,11 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import type { Task } from '../types/domain';
 import { getBacklog } from '../types/wails';
 import { currentProject } from '../composables/useProjectState';
-import { useGlobalSSE } from '../composables/useGlobalSSE';
+import { useLiveRefresh } from '../composables/useLiveRefresh';
 import BacklogList from '../components/BacklogList.vue';
 import RefreshIndicator from '../components/RefreshIndicator.vue';
 
@@ -55,35 +55,6 @@ const backlogTasks = ref<Task[]>([]);
 const loading = ref(false);
 const lastRefreshed = ref<Date | null>(null);
 const error = ref<string | null>(null);
-
-let interval: ReturnType<typeof setInterval> | null = null;
-const { on, off, connected } = useGlobalSSE();
-
-function sseHandler(data: { type: string; [key: string]: unknown }) {
-  // Only task lifecycle events change the backlog; logs and activity share the stream.
-  if (data.type.startsWith('task.')) void refresh();
-}
-
-function startPolling() {
-  stopPolling();
-  interval = setInterval(() => {
-    void refresh();
-  }, 2000);
-}
-
-function stopPolling() {
-  if (!interval) return;
-  clearInterval(interval);
-  interval = null;
-}
-
-function syncPolling(isConnected: boolean) {
-  if (isConnected) {
-    stopPolling();
-    return;
-  }
-  startPolling();
-}
 
 async function refresh() {
   if (loading.value) return;
@@ -103,24 +74,5 @@ watch(currentProject, () => {
   void refresh();
 });
 
-watch(connected, (isConnected) => {
-  syncPolling(isConnected);
-  if (!isConnected) {
-    void refresh();
-  }
-});
-
-let disposed = false; // set on unmount so a refresh that finishes late starts nothing
-onMounted(async () => {
-  await refresh();
-  if (disposed) return;
-  on('*', sseHandler);
-  syncPolling(connected.value);
-});
-
-onUnmounted(() => {
-  disposed = true;
-  off('*', sseHandler);
-  stopPolling();
-});
+useLiveRefresh(refresh);
 </script>

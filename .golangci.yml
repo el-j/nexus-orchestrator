@@ -5,7 +5,7 @@
 version: "2"
 
 run:
-  timeout: 5m
+  timeout: 10m
 
 linters:
   # Disable all linters by default, then enable explicitly
@@ -89,8 +89,8 @@ linters:
       ignore-comments: true
 
     gocyclo:
-      # Ratchet: 11 functions sit at 16-19 (target 15, tracked in #218); lower this as they are split, never raise it.
-      min-complexity: 19
+      # Ratchet: no function is above 15 (#218); never raise it.
+      min-complexity: 15
 
     gocognit:
       min-complexity: 25

@@ -173,13 +173,6 @@ export interface BrainStatus {
   lastUpdated?: string;
 }
 
-/** Parameters for a project context request. */
-export interface ContextQuery {
-  projectPath: string;
-  question?: string;
-  maxTokens?: number;
-}
-
 /** One ranked section of project knowledge in a context response. */
 export interface ContextSection {
   title?: string;
@@ -214,20 +207,6 @@ export interface ContextResponse {
   /** The budget the sections were assembled within. */
   tokenBudget: number;
   truncated: boolean;
-}
-
-/** One hit of a knowledge search. */
-export interface KnowledgeResult {
-  id: string;
-  projectPath: string;
-  kind: string;
-  topic: string;
-  content: string;
-  source: string;
-  tokens: number;
-  relevance: number;
-  createdAt: string;
-  updatedAt: string;
 }
 
 // ---- Internal response shape from POST /api/tasks ----

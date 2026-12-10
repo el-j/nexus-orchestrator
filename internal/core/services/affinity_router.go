@@ -1,7 +1,6 @@
 package services
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -40,16 +39,6 @@ type ProviderAffinityScore struct {
 	CapabilityScore float64
 	TotalAffinity   float64
 	RejectionReason string
-}
-
-// SessionAffinityScore represents affinity between a task and a registered external AI session.
-type SessionAffinityScore struct {
-	SessionID       string
-	AgentName       string
-	RoleMatch       bool
-	CapabilityMatch bool
-	ProjectMatch    bool
-	TotalAffinity   float64
 }
 
 // highComplexityKeywords identify tasks demanding frontier model reasoning.
@@ -302,77 +291,4 @@ func OrderChainByAffinity(chain []ports.LLMClient, task domain.Task, promptToken
 		out[i] = entry.client
 	}
 	return out
-}
-
-// EvaluateSessionAffinity evaluates the matching score between an incoming task and an external AI session.
-func EvaluateSessionAffinity(task domain.Task, session domain.AISession) SessionAffinityScore {
-	cleanTaskProj := filepath.Clean(task.ProjectPath)
-	cleanSessProj := filepath.Clean(session.ProjectPath)
-	projectMatch := session.ProjectPath == "" || cleanTaskProj == cleanSessProj
-
-	if !projectMatch || session.Status.IsTerminal() {
-		return SessionAffinityScore{
-			SessionID:     session.ID,
-			AgentName:     session.AgentName,
-			ProjectMatch:  projectMatch,
-			TotalAffinity: -1.0,
-		}
-	}
-
-	roleLower := strings.ToLower(task.Role)
-	roleMatch := false
-	capMatch := false
-
-	for _, cap := range session.AgentCapabilities {
-		capLower := strings.ToLower(cap)
-		if roleLower != "" && strings.Contains(capLower, roleLower) {
-			roleMatch = true
-		}
-		for _, tag := range task.Tags {
-			if strings.Contains(capLower, strings.ToLower(tag)) {
-				capMatch = true
-			}
-		}
-	}
-
-	affinity := 0.5
-	if session.Status == domain.SessionStatusActive {
-		affinity += 0.2
-	}
-	if roleMatch {
-		affinity += 0.2
-	}
-	if capMatch {
-		affinity += 0.1
-	}
-	if affinity > 1.0 || affinity >= 0.99 {
-		affinity = 1.0
-	}
-
-	return SessionAffinityScore{
-		SessionID:       session.ID,
-		AgentName:       session.AgentName,
-		RoleMatch:       roleMatch,
-		CapabilityMatch: capMatch,
-		ProjectMatch:    true,
-		TotalAffinity:   affinity,
-	}
-}
-
-// FindBestSessionForTask returns the registered AI session with the highest affinity for task.
-func FindBestSessionForTask(task domain.Task, sessions []domain.AISession) (domain.AISession, bool) {
-	var best domain.AISession
-	bestScore := -1.0
-
-	for _, s := range sessions {
-		score := EvaluateSessionAffinity(task, s)
-		if score.TotalAffinity > bestScore && score.TotalAffinity >= 0.5 {
-			bestScore = score.TotalAffinity
-			best = s
-		}
-	}
-	if bestScore >= 0.5 {
-		return best, true
-	}
-	return domain.AISession{}, false
 }

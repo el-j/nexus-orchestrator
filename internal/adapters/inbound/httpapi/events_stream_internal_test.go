@@ -201,11 +201,19 @@ func TestHandleEventsStopsWhenTheInitialReplayCannotBeWritten(t *testing.T) {
 	source := failingReplay{events: ports.TaskEventReplay{Events: []ports.TaskEvent{statusEvent(1)}}}
 	s := NewServer(nil, nil, NewHub()).WithEventReplaySource(source)
 	done := make(chan struct{})
+	sink := newSink(2)
 	go func() {
-		s.handleEvents(newSink(2), httptest.NewRequest(http.MethodGet, "/api/events?since=0", http.NoBody))
+		s.handleEvents(sink, httptest.NewRequest(http.MethodGet, "/api/events?since=0", http.NoBody))
 		close(done)
 	}()
-	<-done
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream kept running after the client stopped receiving")
+	}
+	if sink.writes < 2 {
+		t.Errorf("writes = %d, want the failing write to have been attempted", sink.writes)
+	}
 }
 
 func TestHandleEventsEndsWhenThePeriodicCatchUpFails(t *testing.T) {

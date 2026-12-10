@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Weeding (PLAN-086 Phase 0, tasks 686 to 688):** no source file is over 400 lines and no test over 600; no Go function is above cyclomatic complexity 15 (the gocyclo ratchet is now 15). Frontend views were split into composables (`useMissionHistory`, `useWorkTasks`, `useTokenManagement`, `useDiscoveredAgents`, `useProviderConfigs`, `usePlanGroups`, `useUploadIngest`, `useLiveRefresh`), the API client into `wailsCore`, `wailsBrain` and `wails`, and the brain types into `types/brain.ts`. Behaviour is unchanged
+- Duplicated code was merged: one task-status icon table in the extension, one live-refresh composable for the backlog and history pages, one example list for the docs site
+
+### Fixed
+
+- The daemon now logs the "API listens beyond this machine with no token" warning that `docs/deployment-security.md` promises. Only a start function that the daemon never called had logged it (found by the `deadcode` scan)
+- The MCP `howto` text no longer advertises `register_model_capabilities` and `get_model_capabilities`, two tools that never existed
+
+### Changed
+
+- Wails (desktop shell) 2.16.0 → 2.17.2, in `go.mod`, the CI desktop job and the release workflow
+- The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
+
+### Removed
+
+- Code that no binary reached: `StartServer` and `StartServerFull` (the daemon starts through `StartServerWith`), the unconfined `gateway.ApplyPolicyBudget` (the gateway uses its confined twin), session affinity (`EvaluateSessionAffinity`, `FindBestSessionForTask`; it was documented in `unified-orchestration.md` but never wired), the unused model-capability table and repository, `NewBrainCmd`, `NewContextSynthesizer`, and four unused TypeScript types and one schema
+- The `model_capabilities` table is no longer created for new databases; existing databases keep their (empty) table
+
+### Added
+
+- `deadcode` runs in CI: no function may be unreachable from a binary or a test. `scripts/check-ts-unused-exports.mjs` does the same for TypeScript exports
+- `scripts/check-ts-duplicates.mjs` fails CI when a run of 12 lines is repeated inside a TypeScript or Vue package
+- Every JavaScript and TypeScript test must assert something (`expect.hasAssertions()` in the setup of the frontend, docs site, extension and action); five tests that asserted nothing were fixed
+
 ## [0.16.0] — 2026-12-07
 
 ### Added

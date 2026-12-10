@@ -62,7 +62,11 @@ func TestWriteHelpers_LogAndSurviveAResponseThatCannotBeWritten(t *testing.T) {
 
 func TestDashboard_SurvivesAClientThatCannotReceiveIt(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
-	realHandler(&mockOrchestrator{}, nil).ServeHTTP(&brokenWriter{}, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
+	bw := &brokenWriter{}
+	realHandler(&mockOrchestrator{}, nil).ServeHTTP(bw, httptest.NewRequest(http.MethodGet, "/ui", http.NoBody))
+	if csp := bw.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "nonce-") {
+		t.Errorf("Content-Security-Policy = %q, want the nonce policy set before the page is written", csp)
+	}
 }
 
 func TestEvents_RefuseAWriterThatCannotStream(t *testing.T) {
@@ -100,22 +104,22 @@ type brokerOrch struct {
 
 func (b *brokerOrch) SetBroadcaster(e ports.EventBroadcaster) { b.got = e }
 
-func TestStartServer_GivesTheOrchestratorTheEventHubAndStopsWithItsContext(t *testing.T) {
+func TestStartServerWith_GivesTheOrchestratorTheEventHubAndStopsWithItsContext(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	addr := freeAddr(t)
 	orch := &brokerOrch{mockOrchestrator: &mockOrchestrator{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
-	go func() { errCh <- httpapi.StartServer(ctx, orch, nil, addr) }()
+	go func() { errCh <- httpapi.StartServerWith(ctx, orch, nil, addr, httpapi.Extras{}) }()
 	waitHTTP(t, "http://"+addr+"/api/health")
 	cancel()
 	select {
 	case err := <-errCh:
 		if err != nil {
-			t.Errorf("StartServer = %v", err)
+			t.Errorf("StartServerWith = %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("StartServer did not stop")
+		t.Fatal("StartServerWith did not stop")
 	}
 	if orch.got == nil {
 		t.Error("the orchestrator never received the broadcaster")

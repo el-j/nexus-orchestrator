@@ -50,26 +50,9 @@ func (a *agentRun) persist() {
 func (a *agentRun) execute(run *runHandle, c agentCall) (obs string, done bool) {
 	switch c.Tool {
 	case "read_file":
-		if c.Path == "" {
-			return "read_file: path is required", false
-		}
-		text, err := a.o.fileWriter.ReadContextFiles(a.task.ProjectPath, []string{c.Path})
-		if err != nil {
-			return "read_file failed: " + err.Error(), false
-		}
-		return truncateObservation(text), false
+		return a.readFile(c.Path), false
 	case "write_file":
-		if c.Path == "" {
-			return "write_file: path is required", false
-		}
-		if v := policyWriteViolation(a.policy, c.Path, c.Content, a.wroteTest); v != "" {
-			return v, false
-		}
-		if err := a.o.fileWriter.WriteCodeToFile(a.task.ProjectPath, c.Path, c.Content); err != nil {
-			return "write_file failed: " + err.Error(), false
-		}
-		a.noteWrite(c.Path)
-		return fmt.Sprintf("wrote %s (%d bytes)", c.Path, len(c.Content)), false
+		return a.writeFile(c), false
 	case "edit_file":
 		return a.edit(c), false
 	case "list_dir":
@@ -93,6 +76,33 @@ func (a *agentRun) execute(run *runHandle, c agentCall) (obs string, done bool) 
 	default:
 		return fmt.Sprintf("unknown tool %q (use read_file, write_file, edit_file, list_dir, search_files, verify or finish)", c.Tool), false
 	}
+}
+
+// readFile returns a project file for the model, or says why it cannot.
+func (a *agentRun) readFile(path string) string {
+	if path == "" {
+		return "read_file: path is required"
+	}
+	text, err := a.o.fileWriter.ReadContextFiles(a.task.ProjectPath, []string{path})
+	if err != nil {
+		return "read_file failed: " + err.Error()
+	}
+	return truncateObservation(text)
+}
+
+// writeFile writes a project file for the model unless the task policy forbids it.
+func (a *agentRun) writeFile(c agentCall) string {
+	if c.Path == "" {
+		return "write_file: path is required"
+	}
+	if v := policyWriteViolation(a.policy, c.Path, c.Content, a.wroteTest); v != "" {
+		return v
+	}
+	if err := a.o.fileWriter.WriteCodeToFile(a.task.ProjectPath, c.Path, c.Content); err != nil {
+		return "write_file failed: " + err.Error()
+	}
+	a.noteWrite(c.Path)
+	return fmt.Sprintf("wrote %s (%d bytes)", c.Path, len(c.Content))
 }
 
 // listDir lists entries in relDir when the configured fileWriter supports ProjectExplorer.

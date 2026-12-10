@@ -87,16 +87,12 @@ func (r *Client) GetProviderModels(name string) ([]string, error) {
 
 // AddProviderConfig persists a new provider configuration.
 func (r *Client) AddProviderConfig(ctx context.Context, cfg domain.ProviderConfig) (domain.ProviderConfig, error) {
-	var out domain.ProviderConfig
-	err := r.send(ctx, call{op: "add provider config", method: http.MethodPost, path: "/api/providers/config", body: cfg, ok: statusCreated}, &out)
-	return out, err
+	return fetch[domain.ProviderConfig](ctx, r, call{op: "add provider config", method: http.MethodPost, path: "/api/providers/config", body: cfg, ok: statusCreated})
 }
 
 // UpdateProviderConfig overwrites an existing provider configuration.
 func (r *Client) UpdateProviderConfig(ctx context.Context, cfg domain.ProviderConfig) (domain.ProviderConfig, error) {
-	var out domain.ProviderConfig
-	err := r.send(ctx, call{op: "update provider config", method: http.MethodPut, path: "/api/providers/config/" + esc(cfg.ID), body: cfg, notFound: true}, &out)
-	return out, err
+	return fetch[domain.ProviderConfig](ctx, r, call{op: "update provider config", method: http.MethodPut, path: "/api/providers/config/" + esc(cfg.ID), body: cfg, notFound: true})
 }
 
 // RemoveProviderConfig deletes a persisted provider configuration.
@@ -106,9 +102,7 @@ func (r *Client) RemoveProviderConfig(ctx context.Context, id string) error {
 
 // ListProviderConfigs returns all persisted provider configurations.
 func (r *Client) ListProviderConfigs(ctx context.Context) ([]domain.ProviderConfig, error) {
-	var out []domain.ProviderConfig
-	err := r.send(ctx, call{op: "list provider configs", method: http.MethodGet, path: "/api/providers/config"}, &out)
-	return out, err
+	return fetch[[]domain.ProviderConfig](ctx, r, call{op: "list provider configs", method: http.MethodGet, path: "/api/providers/config"})
 }
 
 // GetDiscoveredProviders returns auto-detected providers that are not yet promoted.

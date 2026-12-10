@@ -131,12 +131,3 @@ type AIActivityRepository interface {
 	ListActivities(ctx context.Context, f domain.ActivityFilter) ([]domain.AIActivity, error)
 	PurgeOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 }
-
-// ModelCapabilityRepository is the outbound port for persisting and querying
-// model capability profiles. Built-in profiles can be overridden by user-defined records.
-type ModelCapabilityRepository interface {
-	Save(ctx context.Context, p domain.ModelCapabilityProfile) error
-	GetByModelID(ctx context.Context, modelID string) (domain.ModelCapabilityProfile, error)
-	Delete(ctx context.Context, modelID string) error
-	GetAll(ctx context.Context) ([]domain.ModelCapabilityProfile, error)
-}

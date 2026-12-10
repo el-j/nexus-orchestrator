@@ -22,16 +22,10 @@ func FuseRRF(lexical, vector []domain.ProjectKnowledge, maxResults int) []domain
 		return []domain.ProjectKnowledge{}
 	}
 	if len(vector) == 0 {
-		if maxResults > 0 && len(lexical) > maxResults {
-			return lexical[:maxResults]
-		}
-		return lexical
+		return capResults(lexical, maxResults)
 	}
 	if len(lexical) == 0 {
-		if maxResults > 0 && len(vector) > maxResults {
-			return vector[:maxResults]
-		}
-		return vector
+		return capResults(vector, maxResults)
 	}
 
 	scores := make(map[string]float64)
@@ -80,4 +74,12 @@ func FuseRRF(lexical, vector []domain.ProjectKnowledge, maxResults int) []domain
 		out[i] = candidates[i].entry
 	}
 	return out
+}
+
+// capResults keeps the first maxResults entries; a maxResults of zero or less keeps all of them.
+func capResults(list []domain.ProjectKnowledge, maxResults int) []domain.ProjectKnowledge {
+	if maxResults > 0 && len(list) > maxResults {
+		return list[:maxResults]
+	}
+	return list
 }

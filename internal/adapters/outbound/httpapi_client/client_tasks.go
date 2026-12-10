@@ -100,9 +100,7 @@ func (r *Client) UpdateTask(id string, updates domain.Task) (domain.Task, error)
 // Any non-200 answer (for example 409 when the task is no longer QUEUED) is an
 // error; a rejected claim is never reported as a successful empty task.
 func (r *Client) ClaimTask(ctx context.Context, taskID string, sessionID string) (domain.Task, error) {
-	var out domain.Task
-	err := r.send(ctx, call{op: "claim task", method: http.MethodPost, path: "/api/tasks/" + esc(taskID) + "/claim", body: sessionIDRequest{SessionID: sessionID}, notFound: true}, &out)
-	return out, err
+	return fetch[domain.Task](ctx, r, call{op: "claim task", method: http.MethodPost, path: "/api/tasks/" + esc(taskID) + "/claim", body: sessionIDRequest{SessionID: sessionID}, notFound: true})
 }
 
 // UpdateTaskStatus reports completion or failure of a task claimed by sessionID.

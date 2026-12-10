@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { NexusClient, Task, TaskStatus } from './nexusClient';
 import { getKnownTaskSource } from './activityLog';
 import { clock } from './providerLimits';
+import { taskStatusIcon } from './taskIcons';
 
 function statusEmoji(status: TaskStatus): string {
   switch (status) {
@@ -31,33 +32,6 @@ function statusEmoji(status: TaskStatus): string {
       return '📋';
     default:
       return '❓';
-  }
-}
-
-function statusIcon(status: TaskStatus): vscode.ThemeIcon {
-  switch (status) {
-    case 'QUEUED':
-      return new vscode.ThemeIcon('clock');
-    case 'PROCESSING':
-      return new vscode.ThemeIcon('loading~spin');
-    case 'COMPLETED':
-      return new vscode.ThemeIcon('pass');
-    case 'FAILED':
-      return new vscode.ThemeIcon('error');
-    case 'CANCELLED':
-      return new vscode.ThemeIcon('circle-slash');
-    case 'TOO_LARGE':
-      return new vscode.ThemeIcon('file-binary');
-    case 'WAITING':
-      return new vscode.ThemeIcon('watch');
-    case 'NO_PROVIDER':
-      return new vscode.ThemeIcon('plug');
-    case 'DRAFT':
-      return new vscode.ThemeIcon('edit');
-    case 'BACKLOG':
-      return new vscode.ThemeIcon('checklist');
-    default:
-      return new vscode.ThemeIcon('question');
   }
 }
 
@@ -114,7 +88,7 @@ export class TaskItem extends vscode.TreeItem {
     }
     this.tooltip = new vscode.MarkdownString(tooltipLines.join('\n\n'));
 
-    this.iconPath = statusIcon(task.status);
+    this.iconPath = taskStatusIcon(task.status);
     this.contextValue = 'nexusTask';
   }
 }

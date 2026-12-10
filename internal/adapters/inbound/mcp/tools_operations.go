@@ -22,12 +22,5 @@ func operationsToolDefs() []toolDef {
 
 // toolGetOperations answers get_operations.
 func (s *Server) toolGetOperations(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var in struct {
-		ProjectPath string `json:"projectPath"`
-	}
-	if err := decodeOptionalArgs(args, &in); err != nil {
-		return callToolResult{}, err
-	}
-	report, err := s.operations.GetOperations(ctx, in.ProjectPath)
-	return reportResult("get_operations", report, err)
+	return optionalStringReport(ctx, "get_operations", "projectPath", args, s.operations.GetOperations)
 }

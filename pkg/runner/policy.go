@@ -278,23 +278,7 @@ func CheckTestFirst(ctx context.Context, root string, files []string) ([]Violati
 		return nil, nil
 	}
 
-	var sourceFiles []string
-	var hasTestModifications bool
-
-	for _, f := range targets {
-		if ShouldSkip(f, DefaultPolicy().SkipPatterns) {
-			continue
-		}
-		if IsTestFile(f) {
-			hasTestModifications = true
-		} else {
-			ext := filepath.Ext(f)
-			if ext == ".go" || ext == ".ts" || ext == ".js" || ext == ".vue" {
-				sourceFiles = append(sourceFiles, f)
-			}
-		}
-	}
-
+	sourceFiles, hasTestModifications := splitChanges(targets)
 	if len(sourceFiles) == 0 || hasTestModifications {
 		return nil, nil
 	}
@@ -302,22 +286,45 @@ func CheckTestFirst(ctx context.Context, root string, files []string) ([]Violati
 	// If source files were touched but no test files were touched, check whether tests exist for them.
 	var violations []Violation
 	for _, sf := range sourceFiles {
-		ext := filepath.Ext(sf)
-		base := strings.TrimSuffix(sf, ext)
-		testCandidate := base + "_test" + ext
-		if ext == ".ts" || ext == ".js" {
-			testCandidate = base + ".test" + ext
-		}
-
-		fullTestPath := filepath.Join(root, testCandidate)
-		if _, err := os.Stat(fullTestPath); os.IsNotExist(err) {
-			violations = append(violations, Violation{
-				File:    sf,
-				Rule:    "test_first_required",
-				Details: fmt.Sprintf("source file modified without corresponding test (%s missing)", testCandidate),
-			})
+		if v, missing := missingTest(root, sf); missing {
+			violations = append(violations, v)
 		}
 	}
 
 	return violations, nil
+}
+
+// splitChanges separates the changed files into source files that need tests and whether any test file changed.
+func splitChanges(targets []string) (sources []string, testsChanged bool) {
+	for _, f := range targets {
+		if ShouldSkip(f, DefaultPolicy().SkipPatterns) {
+			continue
+		}
+		if IsTestFile(f) {
+			testsChanged = true
+			continue
+		}
+		switch filepath.Ext(f) {
+		case ".go", ".ts", ".js", ".vue":
+			sources = append(sources, f)
+		}
+	}
+	return sources, testsChanged
+}
+
+// missingTest reports a violation when the source file has no test file next to it.
+func missingTest(root, sf string) (Violation, bool) {
+	ext := filepath.Ext(sf)
+	candidate := strings.TrimSuffix(sf, ext) + "_test" + ext
+	if ext == ".ts" || ext == ".js" {
+		candidate = strings.TrimSuffix(sf, ext) + ".test" + ext
+	}
+	if _, err := os.Stat(filepath.Join(root, candidate)); !os.IsNotExist(err) {
+		return Violation{}, false
+	}
+	return Violation{
+		File:    sf,
+		Rule:    "test_first_required",
+		Details: fmt.Sprintf("source file modified without corresponding test (%s missing)", candidate),
+	}, true
 }

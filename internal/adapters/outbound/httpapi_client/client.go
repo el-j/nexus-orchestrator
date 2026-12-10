@@ -75,6 +75,13 @@ type call struct {
 	notFound bool   // map HTTP 404 to domain.ErrNotFound
 }
 
+// fetch performs the call and returns the decoded response as a T.
+func fetch[T any](ctx context.Context, r *Client, c call) (T, error) {
+	var out T
+	err := r.send(ctx, c, &out)
+	return out, err
+}
+
 // send performs c and, when out is non-nil and the response carries a body,
 // decodes the JSON response into out. All failures are wrapped as
 // "remote: <op>: ..."; a 404 wraps domain.ErrNotFound when c.notFound is set,

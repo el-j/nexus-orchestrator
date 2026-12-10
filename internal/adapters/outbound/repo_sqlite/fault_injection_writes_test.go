@@ -195,9 +195,6 @@ func TestColumnReaders_HandleEveryStorageClassAndSpelling(t *testing.T) {
 	if got := repo_sqlite.NormalizeStatus("Mystery"); got != "Mystery" {
 		t.Errorf("an unknown status is kept as written, got %q", got)
 	}
-	if !repo_sqlite.ParseSQLiteTime("").IsZero() || !repo_sqlite.ParseSQLiteTime("not a time").IsZero() {
-		t.Error("an empty or unreadable time is the zero time")
-	}
 }
 
 func TestNew_ReportsAHandleThatCannotBeOpenedAndAMigrationThatFails(t *testing.T) {

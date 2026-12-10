@@ -87,19 +87,10 @@
       <!-- ===== SESSIONS TAB ===== -->
       <template v-if="activeTab === 'sessions'">
         <!-- Loading -->
-        <div v-if="loading" class="flex items-center justify-center py-16">
-          <div
-            class="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"
-          ></div>
-        </div>
+        <UiSpinner v-if="loading" padding="py-16" />
 
         <!-- Error -->
-        <div
-          v-else-if="error"
-          class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-4"
-        >
-          {{ error }}
-        </div>
+        <UiErrorNotice v-else-if="error">{{ error }}</UiErrorNotice>
 
         <!-- Empty state -->
         <div
@@ -263,14 +254,16 @@
 </template>
 
 <script setup lang="ts">
+import UiSpinner from '../ui/UiSpinner.vue';
+import UiErrorNotice from '../ui/UiErrorNotice.vue';
 import PageHeader from '../components/PageHeader.vue';
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed } from 'vue';
 import { useAISessions } from '../composables/useAISessions';
 import AgentDetailDrawer from '../components/AgentDetailDrawer.vue';
 import AgentActivityTab from '../components/AgentActivityTab.vue';
 import SessionCard from '../components/SessionCard.vue';
-import type { DiscoveredAgent } from '../types/domain';
-import { resolveServerUrl } from '../composables/useServerUrl';
+import { useDiscoveredAgents } from '../composables/useDiscoveredAgents';
+import { shortPath as shortWorkingDir } from '../utils/path';
 import { relativeTime } from '../utils/time';
 import { currentProject } from '../composables/useProjectState';
 
@@ -310,8 +303,10 @@ const tabs = [
 ];
 const activeTab = ref('sessions');
 
-const agents = ref<DiscoveredAgent[]>([]);
-let discoveredInterval: ReturnType<typeof setInterval> | undefined;
+const { agents, agentTree, filteredAgentRoots, loadAgents } = useDiscoveredAgents(
+  sortMode,
+  searchQuery,
+);
 
 const activeCount = computed(() => sessions.value.filter((s) => s.status === 'active').length);
 
@@ -335,43 +330,6 @@ const sortedSessions = computed(() => {
   }
 });
 
-const agentTree = computed(() => {
-  const roots: DiscoveredAgent[] = [];
-  const childrenOf: Record<string, DiscoveredAgent[]> = {};
-  const byId: Record<string, DiscoveredAgent> = {};
-
-  for (const agent of agents.value) {
-    byId[agent.id] = agent;
-  }
-
-  for (const agent of agents.value) {
-    if (agent.parentAgentId && byId[agent.parentAgentId]) {
-      if (!childrenOf[agent.parentAgentId]) childrenOf[agent.parentAgentId] = [];
-      childrenOf[agent.parentAgentId].push(agent);
-    } else {
-      roots.push(agent);
-    }
-  }
-
-  return { roots, childrenOf };
-});
-
-const sortedAgentRoots = computed(() => {
-  const list = [...agentTree.value.roots];
-  switch (sortMode.value) {
-    case 'active':
-      return list.sort(
-        (a, b) =>
-          (b.isRunning ? 1 : 0) - (a.isRunning ? 1 : 0) ||
-          new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime(),
-      );
-    case 'recent':
-      return list.sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime());
-    default:
-      return list.sort((a, b) => a.name.localeCompare(b.name));
-  }
-});
-
 const filteredSessions = computed(() => {
   let list = sortedSessions.value;
   if (currentProject.value !== null) {
@@ -392,30 +350,6 @@ const filteredSessions = computed(() => {
   return list;
 });
 
-const filteredAgentRoots = computed(() => {
-  let list = sortedAgentRoots.value;
-  if (searchQuery.value) {
-    const q = searchQuery.value.toLowerCase();
-    list = list.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) ||
-        a.kind.toLowerCase().includes(q) ||
-        (a.workingDir && a.workingDir.toLowerCase().includes(q)),
-    );
-  }
-  return list;
-});
-
-async function loadAgents() {
-  try {
-    const base = await resolveServerUrl();
-    const res = await fetch(`${base}/api/ai-sessions/discovered`);
-    if (res.ok) agents.value = (await res.json()) ?? [];
-  } catch {
-    /* non-critical */
-  }
-}
-
 async function refreshAll() {
   await Promise.all([refresh(), loadAgents()]);
 }
@@ -423,22 +357,6 @@ async function refreshAll() {
 function shortModelName(id: string): string {
   return id.replace(/^claude-/, '');
 }
-
-function shortWorkingDir(dir: string): string {
-  return dir.split('/').filter(Boolean).slice(-2).join('/');
-}
-
-let agentsDisposed = false; // set on unmount so a load that finishes late starts no polling
-onMounted(async () => {
-  await loadAgents();
-  if (agentsDisposed) return;
-  discoveredInterval = setInterval(loadAgents, 30_000);
-});
-
-onUnmounted(() => {
-  agentsDisposed = true;
-  clearInterval(discoveredInterval);
-});
 
 const selectedAgent = ref('');
 const drawerOpen = ref(false);

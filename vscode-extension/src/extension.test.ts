@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
@@ -215,6 +217,9 @@ let ctx: Ctx;
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const call = (id: string, ...args: unknown[]) => h.commands.get(id)!(...args);
 const C = <T>(k: keyof typeof h.instances) => h.instances[k] as T;
+/** The mock method `name` of the fake instance `key`. */
+const M = (k: keyof typeof h.instances, name: string) =>
+  C<Record<string, ReturnType<typeof vi.fn>>>(k)[name];
 type FakeClient = {
   configure: ReturnType<typeof vi.fn>;
   health: ReturnType<typeof vi.fn>;
@@ -289,33 +294,25 @@ describe('activate', () => {
       'nexus.taskQueue',
       'nexus.workspaceAgents',
     ]);
-    for (const id of [
-      'nexus.refreshWorkspaceAgents',
-      'nexus.reconnect',
-      'nexus.sendCurrentContext',
-      'nexus.submitTask',
-      'nexus.viewQueue',
-      'nexus.showActivityLog',
-      'nexus.cancelTask',
-      'nexus.selectProvider',
-      'nexus.toggleWorkspaceScope',
-      'nexus.showProviders',
-      'nexus.showCapabilities',
-      'nexus.statusBarAction',
-      'nexus.refreshAISessions',
-      'nexus.delegateToNexus',
-      'nexus.delegateAllSessions',
-      'nexus.brain.ingest',
-      'nexus.brain.status',
-      'nexus.brain.init',
-      'nexus.brain.search',
-    ]) {
-      expect(h.commands.has(id), id).toBe(true);
-    }
+    // Every command the manifest declares is registered here, except the three that the mocked
+    // planFolders, mcpConnect and liveOutput modules register themselves. Nothing else is registered.
+    const registeredElsewhere = [
+      'nexus.configurePlanFolders',
+      'nexus.connectAgent',
+      'nexus.showLiveOutput',
+    ];
+    const manifest = JSON.parse(readFileSync(resolve(__dirname, '../package.json'), 'utf8')) as {
+      contributes: { commands: { command: string }[] };
+    };
+    const declared = manifest.contributes.commands
+      .map((c) => c.command)
+      .filter((id) => !registeredElsewhere.includes(id))
+      .sort();
+    expect([...h.commands.keys()].sort()).toEqual(declared);
     expect(ctx.subscriptions.length).toBeGreaterThan(20);
-    expect(C<{ start: ReturnType<typeof vi.fn> }>('monitor').start).toHaveBeenCalled();
-    expect(C<{ start: ReturnType<typeof vi.fn> }>('scanner').start).toHaveBeenCalled();
-    expect(C<{ start: ReturnType<typeof vi.fn> }>('detector').start).toHaveBeenCalled();
+    expect(M('monitor', 'start')).toHaveBeenCalled();
+    expect(M('scanner', 'start')).toHaveBeenCalled();
+    expect(M('detector', 'start')).toHaveBeenCalled();
   });
 
   it("connects the editor's agent to the daemon's MCP endpoint, with the configured token", async () => {
@@ -344,13 +341,13 @@ describe('activate', () => {
 
   it('refreshes the status bar once the connection is sorted out, and ignores a failure', async () => {
     await activateExtension();
-    expect(C<{ update: ReturnType<typeof vi.fn> }>('statusBar').update).toHaveBeenCalled();
+    expect(M('statusBar', 'update')).toHaveBeenCalled();
   });
 
   it('deactivate stops the session monitor', async () => {
     const mod = await activateExtension();
     await mod.deactivate();
-    expect(C<{ stop: ReturnType<typeof vi.fn> }>('monitor').stop).toHaveBeenCalled();
+    expect(M('monitor', 'stop')).toHaveBeenCalled();
     vi.resetModules();
     const fresh = await import('./extension');
     expect(fresh.deactivate()).toBeUndefined(); // never activated
@@ -461,7 +458,7 @@ describe('settings changes and reconnect', () => {
       h.configListener!(affects(key));
       await flush();
       expect(client.configure).toHaveBeenCalled();
-      expect(C<{ update: ReturnType<typeof vi.fn> }>('statusBar').update).toHaveBeenCalled();
+      expect(M('statusBar', 'update')).toHaveBeenCalled();
     },
   );
 
@@ -507,7 +504,7 @@ describe('simple commands', () => {
     expect(h.fns.sendCurrentContext).toHaveBeenCalledWith(client, 'http://127.0.0.1:63987');
     await call('nexus.submitTask');
     expect(h.fns.submitTask).toHaveBeenCalledWith(client, 'http://127.0.0.1:63987');
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('queue').refresh).toHaveBeenCalledTimes(2);
+    expect(M('queue', 'refresh')).toHaveBeenCalledTimes(2);
     call('nexus.viewQueue');
     expect(h.fns.viewQueue).toHaveBeenCalled();
     call('nexus.showActivityLog');
@@ -519,19 +516,15 @@ describe('simple commands', () => {
     await call('nexus.showCapabilities');
     expect(h.fns.showCapabilities).toHaveBeenCalledWith(client);
     call('nexus.refreshWorkspaceAgents');
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('orch').refresh).toHaveBeenCalled();
+    expect(M('orch', 'refresh')).toHaveBeenCalled();
   });
 
   it('toggles the workspace scope and says which way it went', async () => {
     await activateExtension();
     call('nexus.toggleWorkspaceScope');
-    expect(
-      C<{ setScopeToWorkspace: ReturnType<typeof vi.fn> }>('queue').setScopeToWorkspace,
-    ).toHaveBeenCalledWith(false);
+    expect(M('queue', 'setScopeToWorkspace')).toHaveBeenCalledWith(false);
     expect(h.ui.showInformationMessage).toHaveBeenCalledWith('Nexus task scope: all projects');
-    C<{ getScopeToWorkspace: ReturnType<typeof vi.fn> }>(
-      'queue',
-    ).getScopeToWorkspace.mockReturnValue(false);
+    M('queue', 'getScopeToWorkspace').mockReturnValue(false);
     call('nexus.toggleWorkspaceScope');
     expect(h.ui.showInformationMessage).toHaveBeenLastCalledWith(
       'Nexus task scope: current workspace only',
@@ -541,16 +534,15 @@ describe('simple commands', () => {
   it('refreshes the AI sessions tree and re-runs detection', async () => {
     await activateExtension();
     call('nexus.refreshAISessions');
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('sessions').refresh).toHaveBeenCalled();
-    expect(C<{ detectAll: ReturnType<typeof vi.fn> }>('detector').detectAll).toHaveBeenCalled();
+    expect(M('sessions', 'refresh')).toHaveBeenCalled();
+    expect(M('detector', 'detectAll')).toHaveBeenCalled();
   });
 
   it('refreshes the sessions tree when the detector reports a change', async () => {
     await activateExtension();
-    const onChange = C<{ onDidChange: ReturnType<typeof vi.fn> }>('detector').onDidChange.mock
-      .calls[0][0] as () => void;
+    const onChange = M('detector', 'onDidChange').mock.calls[0][0] as () => void;
     onChange();
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('sessions').refresh).toHaveBeenCalled();
+    expect(M('sessions', 'refresh')).toHaveBeenCalled();
   });
 });
 
@@ -581,15 +573,15 @@ describe('command wiring', () => {
     await activateExtension();
     const { TaskItem } = await import('./taskQueueProvider');
     await call('nexus.cancelTask', new TaskItem({ id: 'abcdef1234' } as never));
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('queue').refresh).toHaveBeenCalled();
+    expect(M('queue', 'refresh')).toHaveBeenCalled();
   });
 
   it('an ingested file refreshes the workspace view', async () => {
     await activateExtension();
     h.ui.showOpenDialog.mockResolvedValue([{ fsPath: '/workspace/CLAUDE.md' }]);
-    C<{ ingestKnowledge: ReturnType<typeof vi.fn> }>('client').ingestKnowledge.mockResolvedValue(1);
+    M('client', 'ingestKnowledge').mockResolvedValue(1);
     await call('nexus.brain.ingest');
-    expect(C<{ refresh: ReturnType<typeof vi.fn> }>('orch').refresh).toHaveBeenCalled();
+    expect(M('orch', 'refresh')).toHaveBeenCalled();
   });
 
   it('the status bar menu refreshes the status bar it was given', async () => {
@@ -597,7 +589,7 @@ describe('command wiring', () => {
     h.ui.showQuickPick.mockImplementation(async (items: Array<{ action: string }>) =>
       items.find((i) => i.action === 'nexus.statusBarRefresh'),
     );
-    const update = C<{ update: ReturnType<typeof vi.fn> }>('statusBar').update;
+    const update = M('statusBar', 'update');
     update.mockClear();
     await call('nexus.statusBarAction');
     expect(update).toHaveBeenCalled();

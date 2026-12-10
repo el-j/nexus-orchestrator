@@ -3,8 +3,6 @@ package services_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -93,53 +91,6 @@ func TestResolveModelTier(t *testing.T) {
 				t.Errorf("ResolveModelTier(%q, %q) = %q; want %q", tc.modelID, tc.reqTier, got, tc.wantTier)
 			}
 		})
-	}
-}
-
-func TestCalculateTokenBudget(t *testing.T) {
-	// 1. Requested budget explicit
-	if b := services.CalculateTokenBudget("custom", 800, ""); b != 800 {
-		t.Errorf("expected 800, got %d", b)
-	}
-
-	// 2. Tier defaults
-	if b := services.CalculateTokenBudget("gpt-4o", 0, ""); b != 350 {
-		t.Errorf("expected 350 for frontier, got %d", b)
-	}
-	if b := services.CalculateTokenBudget("ollama/llama3", 0, ""); b != 1200 {
-		t.Errorf("expected 1200 for local, got %d", b)
-	}
-	if b := services.CalculateTokenBudget("custom", 0, ""); b != 600 {
-		t.Errorf("expected 600 for standard, got %d", b)
-	}
-
-	// 3. Headroom cap based on ContextWindow (gemma built-in profile has 8192 context window -> 8192/4 = 2048)
-	if b := services.CalculateTokenBudget("gemma", 5000, ""); b != 2048 {
-		t.Errorf("expected 2048 cap for gemma, got %d", b)
-	}
-
-	// 4. Policy budget capping
-	tmpDir := t.TempDir()
-	policyDir := filepath.Join(tmpDir, ".nexus")
-	if err := os.MkdirAll(policyDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	policyJSON := `{"contextBudget": 180}`
-	if err := os.WriteFile(filepath.Join(policyDir, "policy.json"), []byte(policyJSON), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if b := services.CalculateTokenBudget("gpt-4o", 0, tmpDir); b != 180 {
-		t.Errorf("expected policy cap of 180, got %d", b)
-	}
-
-	// 5. Minimum floor
-	policyTiny := `{"contextBudget": 20}`
-	if err := os.WriteFile(filepath.Join(policyDir, "policy.json"), []byte(policyTiny), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if b := services.CalculateTokenBudget("gpt-4o", 0, tmpDir); b != 50 {
-		t.Errorf("expected floor of 50, got %d", b)
 	}
 }
 
@@ -302,7 +253,8 @@ func TestContextSynthesizer_Synthesize(t *testing.T) {
 	}
 
 	repo := &synthMockKnowledgeRepo{entries: entries}
-	synth := services.NewContextSynthesizer(repo)
+	// The synthesizer is reached through the brain service whenever a model or tier is given.
+	synth := services.NewBrainService(repo, nil)
 
 	// 1. Synthesize for Frontier with FocusArea
 	q := domain.ContextQuery{
@@ -310,7 +262,7 @@ func TestContextSynthesizer_Synthesize(t *testing.T) {
 		FocusArea:   "auth",
 		ModelID:     "claude-3-5-sonnet",
 	}
-	resp, err := synth.Synthesize(context.Background(), q)
+	resp, err := synth.GetContext(context.Background(), q)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -333,7 +285,7 @@ func TestContextSynthesizer_Synthesize(t *testing.T) {
 		Question:    "how to auth",
 		ModelTier:   domain.ModelTierLocal,
 	}
-	respQ, err := synth.Synthesize(context.Background(), qQuestion)
+	respQ, err := synth.GetContext(context.Background(), qQuestion)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -343,8 +295,8 @@ func TestContextSynthesizer_Synthesize(t *testing.T) {
 
 	// 3. Repo error
 	errRepo := &synthMockKnowledgeRepo{err: errors.New("db error")}
-	errSynth := services.NewContextSynthesizer(errRepo)
-	_, err = errSynth.Synthesize(context.Background(), q)
+	errSynth := services.NewBrainService(errRepo, nil)
+	_, err = errSynth.GetContext(context.Background(), q)
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

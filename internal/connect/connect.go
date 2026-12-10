@@ -137,12 +137,10 @@ func jsonAgent(o Options, name, path string, entry func() (map[string]any, strin
 		fmt.Fprintf(o.Out, "%s %s: cannot read: %v\n", label, shown, err)
 		return fmt.Errorf("%s: %w", shown, err)
 	}
-	doc := map[string]any{}
-	if len(bytes.TrimSpace(raw)) > 0 {
-		if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
-			fmt.Fprintf(o.Out, "%s %s: not valid JSON, left alone (fix or empty the file first)\n", label, shown)
-			return fmt.Errorf("%s is not valid JSON", shown)
-		}
+	doc, err := parseAgentDoc(raw)
+	if err != nil {
+		fmt.Fprintf(o.Out, "%s %s: not valid JSON, left alone (fix or empty the file first)\n", label, shown)
+		return fmt.Errorf("%s is not valid JSON", shown)
 	}
 	want, problem := entry()
 	if problem != "" {
@@ -163,9 +161,32 @@ func jsonAgent(o Options, name, path string, entry func() (map[string]any, strin
 	}
 	servers["nexus"] = want
 	doc["mcpServers"] = servers
+	if err := writeAgentDoc(path, shown, raw, doc); err != nil {
+		return err
+	}
+	fmt.Fprintf(o.Out, "%s %s: connected\n", label, shown)
+	return nil
+}
+
+// parseAgentDoc decodes the agent's JSON settings. An empty file is an empty document.
+func parseAgentDoc(raw []byte) (map[string]any, error) {
+	doc := map[string]any{}
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, err
+		}
+		if doc == nil {
+			return nil, errors.New("not a JSON object")
+		}
+	}
+	return doc, nil
+}
+
+// writeAgentDoc replaces the settings file with doc, keeping the previous content as a backup first.
+func writeAgentDoc(path, shown string, previous []byte, doc map[string]any) error {
 	out, _ := json.MarshalIndent(doc, "", "  ") // doc holds only values decoded from JSON and strings: it always encodes
-	if len(raw) > 0 {
-		if err := os.WriteFile(path+".nexus-backup", raw, 0o600); err != nil {
+	if len(previous) > 0 {
+		if err := os.WriteFile(path+".nexus-backup", previous, 0o600); err != nil {
 			return fmt.Errorf("%s: backup: %w", shown, err)
 		}
 	}
@@ -177,7 +198,6 @@ func jsonAgent(o Options, name, path string, entry func() (map[string]any, strin
 		_ = os.Remove(tmp)
 		return fmt.Errorf("%s: %w", shown, err)
 	}
-	fmt.Fprintf(o.Out, "%s %s: connected\n", label, shown)
 	return nil
 }
 

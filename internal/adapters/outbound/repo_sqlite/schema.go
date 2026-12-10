@@ -188,17 +188,6 @@ var schemaMore = []schemaStep{
 		CREATE INDEX IF NOT EXISTS idx_ai_activities_agent ON ai_activities(agent_name);
 		CREATE INDEX IF NOT EXISTS idx_ai_activities_project ON ai_activities(project_path);
 	`},
-	{"model_capabilities", `
-		CREATE TABLE IF NOT EXISTS model_capabilities (
-			model_id               TEXT    PRIMARY KEY,
-			context_window         INTEGER NOT NULL DEFAULT 0,
-			recommended_max_output INTEGER NOT NULL DEFAULT 0,
-			notes                  TEXT    NOT NULL DEFAULT '',
-			built_in               INTEGER NOT NULL DEFAULT 0,
-			created_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			updated_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-		)
-	`},
 	{"runtime_config", `
 		CREATE TABLE IF NOT EXISTS runtime_config (
 			id         INTEGER PRIMARY KEY CHECK(id = 1),

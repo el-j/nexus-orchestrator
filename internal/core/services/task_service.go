@@ -108,49 +108,17 @@ func (o *OrchestratorService) CancelTask(id string) error {
 // cancelOnce makes one pass over the states a task can be cancelled from. retry is true when the task
 // was left in a state that can be cancelled, which means it moved while the pass ran.
 func (o *OrchestratorService) cancelOnce(id string) (retry bool, err error) {
-	// First try QUEUED → CANCELLED
-	ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusQueued, domain.StatusCancelled)
-	if err != nil {
-		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
-	}
-	if ok {
-		o.emit(id, domain.StatusCancelled)
-		return false, nil
-	}
-	// A task waiting for a quota reset can be cancelled like a queued one.
-	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusWaiting, domain.StatusCancelled)
-	if err != nil {
-		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
-	}
-	if ok {
-		o.emit(id, domain.StatusCancelled)
-		return false, nil
-	}
-	// Also allow NO_PROVIDER → CANCELLED (task was stuck waiting for provider)
-	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusNoProvider, domain.StatusCancelled)
-	if err != nil {
-		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
-	}
-	if ok {
-		o.emit(id, domain.StatusCancelled)
-		return false, nil
-	}
-	// Allow dismissing non-executing backlog items.
-	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusDraft, domain.StatusCancelled)
-	if err != nil {
-		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
-	}
-	if ok {
-		o.emit(id, domain.StatusCancelled)
-		return false, nil
-	}
-	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusBacklog, domain.StatusCancelled)
-	if err != nil {
-		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
-	}
-	if ok {
-		o.emit(id, domain.StatusCancelled)
-		return false, nil
+	// A queued task, one waiting for a quota reset or for a provider, and non-executing backlog items
+	// can be cancelled outright.
+	for _, from := range []domain.TaskStatus{domain.StatusQueued, domain.StatusWaiting, domain.StatusNoProvider, domain.StatusDraft, domain.StatusBacklog} {
+		ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, from, domain.StatusCancelled)
+		if err != nil {
+			return false, fmt.Errorf("orchestrator: cancel task: %w", err)
+		}
+		if ok {
+			o.emit(id, domain.StatusCancelled)
+			return false, nil
+		}
 	}
 	// A task this engine is executing: abort its in-flight generation. The worker
 	// settles it as CANCELLED (see finishInterrupted), so there is nothing to write here.
@@ -159,7 +127,7 @@ func (o *OrchestratorService) cancelOnce(id string) (retry bool, err error) {
 	}
 	// PROCESSING but not executed by this engine, e.g. claimed by an external agent
 	// session: it cannot be interrupted, so the task is just taken off the board.
-	ok, err = o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusProcessing, domain.StatusCancelled)
+	ok, err := o.repo.UpdateStatusIfCurrent(o.dbCtx(), id, domain.StatusProcessing, domain.StatusCancelled)
 	if err != nil {
 		return false, fmt.Errorf("orchestrator: cancel task: %w", err)
 	}
@@ -198,6 +166,26 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	if err := o.validateWorkspaceTask(task); err != nil {
 		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
 	}
+	if updates.Status == domain.StatusQueued {
+		return domain.Task{}, fmt.Errorf("orchestrator: update task: use promote task to transition into %s", domain.StatusQueued)
+	}
+	mergeTaskSettings(&task, updates)
+	task.UpdatedAt = time.Now()
+	if writer, ok := o.repo.(ports.TaskUpdateEventWriter); ok {
+		err = writer.UpdateWithStatusEvent(o.dbCtx(), task)
+	} else {
+		err = o.repo.Update(o.dbCtx(), task)
+	}
+	if err != nil {
+		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
+	}
+	o.emit(task.ID, task.Status)
+	return task, nil
+}
+
+// mergeTaskSettings copies the routing and scheduling fields that are set in updates onto task. A status
+// is taken only when it parks the task as a draft or backlog item.
+func mergeTaskSettings(task *domain.Task, updates domain.Task) {
 	if updates.ProviderName != "" {
 		task.ProviderName = updates.ProviderName
 	}
@@ -213,23 +201,7 @@ func (o *OrchestratorService) UpdateTask(id string, updates domain.Task) (domain
 	if updates.Tags != nil {
 		task.Tags = updates.Tags
 	}
-	if updates.Status == domain.StatusQueued {
-		return domain.Task{}, fmt.Errorf("orchestrator: update task: use promote task to transition into %s", domain.StatusQueued)
-	}
-	if updates.Status != "" &&
-		(updates.Status == domain.StatusDraft ||
-			updates.Status == domain.StatusBacklog) {
+	if updates.Status == domain.StatusDraft || updates.Status == domain.StatusBacklog {
 		task.Status = updates.Status
 	}
-	task.UpdatedAt = time.Now()
-	if writer, ok := o.repo.(ports.TaskUpdateEventWriter); ok {
-		err = writer.UpdateWithStatusEvent(o.dbCtx(), task)
-	} else {
-		err = o.repo.Update(o.dbCtx(), task)
-	}
-	if err != nil {
-		return domain.Task{}, fmt.Errorf("orchestrator: update task: %w", err)
-	}
-	o.emit(task.ID, task.Status)
-	return task, nil
 }

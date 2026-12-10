@@ -12,11 +12,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// NewBrainCmd returns the `nexus brain` sub-command group for the unified CLI.
-func NewBrainCmd(brain ports.BrainService) *cobra.Command {
-	return newBrainCmd(brain)
-}
-
 // NewBrainStandaloneCmd builds the root command for the standalone nexus-brain binary.
 func NewBrainStandaloneCmd(brain ports.BrainService) *cobra.Command {
 	cmd := &cobra.Command{

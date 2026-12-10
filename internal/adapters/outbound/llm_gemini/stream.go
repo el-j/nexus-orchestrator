@@ -50,11 +50,17 @@ func (a *Adapter) ChatStream(ctx context.Context, messages []domain.Message, onC
 		return reply, err
 	}
 
+	return a.readStream(resp.Body, onChunk)
+}
+
+// readStream reads the event stream to a finishReason, passing each text piece to onChunk. The usage
+// is recorded even when the stream fails, and a stream that stops early is an error.
+func (a *Adapter) readStream(body io.Reader, onChunk func(string)) (string, error) {
 	var reply strings.Builder
 	finished := false
 	usage := domain.Usage{Model: a.model}
 	defer func() { a.Set(usage) }()
-	err = sse.Read(resp.Body, maxEventBytes, func(ev sse.Event) error {
+	err := sse.Read(body, maxEventBytes, func(ev sse.Event) error {
 		var chunk geminiCandidates
 		if err := json.Unmarshal([]byte(ev.Data), &chunk); err != nil {
 			return fmt.Errorf("gemini: decode stream event: %w", err)

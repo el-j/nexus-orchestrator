@@ -14,9 +14,7 @@ var _ ports.AutoModeManager = (*Client)(nil)
 
 // StartAutoMode asks the daemon to launch a Project Auto-Mode run.
 func (r *Client) StartAutoMode(ctx context.Context, req domain.AutoModeRequest) (domain.AutoModeRun, error) {
-	var out domain.AutoModeRun
-	err := r.send(ctx, call{op: "start auto-mode", method: http.MethodPost, path: "/api/auto/start", body: req}, &out)
-	return out, err
+	return fetch[domain.AutoModeRun](ctx, r, call{op: "start auto-mode", method: http.MethodPost, path: "/api/auto/start", body: req})
 }
 
 // GetAutoModeRun fetches the live snapshot of one Auto-Mode run.

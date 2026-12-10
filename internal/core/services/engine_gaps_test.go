@@ -218,6 +218,10 @@ func TestHoldUntilReset_HoldingATaskAgainReplacesItsTimer(t *testing.T) {
 	seedTask(t, repo, "w", domain.StatusProcessing)
 	hold(t, orch, llm, "w", time.Hour)
 	hold(t, orch, llm, "w", time.Hour) // the first timer is stopped and replaced, not leaked
+	got, err := repo.memRepo.GetByID(context.Background(), "w")
+	if err != nil || got.Status != domain.StatusWaiting {
+		t.Errorf("task = %+v, %v; want it WAITING after being held twice", got, err)
+	}
 }
 
 func TestHoldUntilReset_ATimerThatFiresAfterShutdownResumesNothing(t *testing.T) {

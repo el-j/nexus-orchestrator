@@ -105,28 +105,13 @@ func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 	if json.Unmarshal(body, &fields) != nil {
 		return nil
 	}
-	var project, id string
-	rewritten := false
+	var id string
 	if raw := fields["workspaceId"]; len(raw) > 0 && json.Unmarshal(raw, &id) != nil {
 		return &workspaceDenial{"invalid workspace ID", http.StatusBadRequest}
 	}
-	for _, key := range []string{"projectPath", "project_path"} {
-		raw := fields[key]
-		if len(raw) == 0 {
-			continue
-		}
-		var value string
-		if json.Unmarshal(raw, &value) != nil {
-			return &workspaceDenial{"invalid project path", http.StatusBadRequest}
-		}
-		if value == "" || value == "*" {
-			continue
-		}
-		if project, err = s.workspaces.Resolve(id, value); err != nil {
-			return errPathNotAllowed
-		}
-		fields[key], _ = json.Marshal(project) // a string always encodes
-		rewritten = rewritten || id != ""
+	project, rewritten, denial := s.resolveProjectFields(fields, id)
+	if denial != nil {
+		return denial
 	}
 	if rewritten {
 		delete(fields, "workspaceId")
@@ -144,6 +129,32 @@ func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 		}
 	}
 	return nil
+}
+
+// resolveProjectFields resolves every project path field of the body against the workspace, rewriting
+// the field in place. It returns the last project resolved and whether a field was rewritten for a workspace ID.
+func (s *Server) resolveProjectFields(fields map[string]json.RawMessage, id string) (project string, rewritten bool, denial *workspaceDenial) {
+	for _, key := range []string{"projectPath", "project_path"} {
+		raw := fields[key]
+		if len(raw) == 0 {
+			continue
+		}
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			return "", false, &workspaceDenial{"invalid project path", http.StatusBadRequest}
+		}
+		if value == "" || value == "*" {
+			continue
+		}
+		resolved, err := s.workspaces.Resolve(id, value)
+		if err != nil {
+			return "", false, errPathNotAllowed
+		}
+		project = resolved
+		fields[key], _ = json.Marshal(project) // a string always encodes
+		rewritten = rewritten || id != ""
+	}
+	return project, rewritten, nil
 }
 
 // checkBodyFile validates one file field against the resolved project.
