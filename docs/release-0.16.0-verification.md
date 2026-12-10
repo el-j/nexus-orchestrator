@@ -35,6 +35,7 @@ What was run before `v0.16.0`, on the stacked branches up to `feature/phase7-rel
 ## Decisions taken for this release
 
 - The frontend bundle budget in `ci.yml` went from 110 to 115 KiB gzipped, because the operator page added 2.7 KiB; decided by the owner on 2026-12-07.
+- The frontend bundle budget went from 115 to 120 KiB gzipped on 2026-12-10, because the Wails 3 desktop runtime (narrowed to its `Call` module, see `frontend/vite/wailsCalls.js`) added 5.6 KiB (111.7 to 117.3 KiB); decided by the owner.
 
 ## Releasing
 

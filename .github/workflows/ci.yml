@@ -49,6 +49,8 @@ jobs:
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
 
+      - uses: ./.github/actions/desktop-deps
+
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27"
@@ -74,6 +76,8 @@ jobs:
         run: |
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
+
+      - uses: ./.github/actions/desktop-deps
 
       - uses: actions/setup-go@v6
         with:
@@ -124,6 +128,8 @@ jobs:
         run: |
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
+
+      - uses: ./.github/actions/desktop-deps
 
       - uses: actions/setup-go@v6
         with:
@@ -209,8 +215,8 @@ jobs:
         working-directory: frontend
         run: |
           npm run build
-          # 115: the operator page (TASK-705) added 2.7 KiB gzipped; raised from 110 on the owner's decision, 2026-12-07
-          node ../scripts/check-bundle-budget.mjs ../build/frontend 115 13
+          # 120: the operator page (TASK-705) took it from 110 to 115 (owner, 2026-12-07); the Wails 3 runtime (Call only) took it to 120 (owner, 2026-12-10)
+          node ../scripts/check-bundle-budget.mjs ../build/frontend 120 13
 
   docs-test:
     name: Docs Site Tests

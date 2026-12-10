@@ -3,12 +3,16 @@ import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: './',
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, './src'),
+      // Narrow the desktop runtime to Call in the shipped bundle (see vite/wailsCalls.js).
+      ...(command === 'build'
+        ? { '@wailsio/runtime': resolve(import.meta.dirname, './vite/wailsCalls.js') }
+        : {}),
     },
   },
   // Every component is a <script setup> one, so the runtime can drop Options API support
@@ -38,4 +42,4 @@ export default defineConfig({
     // The desktop webview and every supported browser preload modules natively.
     modulePreload: { polyfill: false },
   },
-});
+}));
