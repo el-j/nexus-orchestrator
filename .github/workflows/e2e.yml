@@ -20,7 +20,7 @@ on:
 jobs:
   mocked:
     name: Playwright (mocked API)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright installs its font packages with apt; ubuntu-latest (26.04) no longer has them
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -53,7 +53,7 @@ jobs:
 
   real-daemon:
     name: Playwright (real daemon)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright installs its font packages with apt; ubuntu-latest (26.04) no longer has them
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
