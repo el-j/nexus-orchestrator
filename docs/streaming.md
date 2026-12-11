@@ -33,6 +33,8 @@ the replay is complete. A gap can also occur within the retained range after a c
 `oldestId` is zero when no events remain. The high-water mark
 survives a restart, including when all retained events have expired.
 
+A quiet stream sends the comment line `: keep-alive` every 15 seconds, so a proxy or client with an idle limit does not close it; clients ignore comment lines (EventSource does).
+
 Retention defaults to 10,000 status events or 24 hours, whichever limit is reached first.
 Set `NEXUS_EVENT_REPLAY_MAX_EVENTS` to a positive integer and
 `NEXUS_EVENT_REPLAY_MAX_AGE` to a Go duration of at least `1ms`, such as `24h`, to configure it.

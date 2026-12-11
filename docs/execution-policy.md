@@ -27,6 +27,8 @@ The defaults suit one person on one machine, where the daemon listens on `127.0.
 
 `NEXUS_WORKSPACE_ROOTS` is an OS path-list of absolute directories. With it set, a task is refused with `403` before it is stored when its project is outside the roots, or when its `targetFile` or a context file leaves the project, by `..`, an absolute path or a symlink. The file writer opens the project through a confined handle, so the check holds when a path changes after it was checked.
 
+The `403` for a project path names what was refused and what would be accepted: `{"error":"workspace path not allowed","path":"/data/x","roots":["/workspace"]}`. The check applies to every call that carries a project path, including `POST /api/ai-sessions`, so a client whose working directory is outside the roots is refused when it registers a session, and one daemon can accept one client's paths and refuse another's.
+
 | ID     | Guarantee                                                                                                                                                                        | Asserted by                                   |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | **P4** | With roots set, a project outside them, a `..` project, an escaping target file and an escaping context file are all refused with `403`, and no task is stored.                  | `TestPolicyRootsRefuseTasksOutsideThem`       |

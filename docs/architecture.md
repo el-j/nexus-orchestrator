@@ -119,13 +119,13 @@ Per-project conversation history for multi-turn LLM interactions:
 
 Runtime configuration for dynamically registering cloud providers:
 
-| Field     | Description                                                       |
-| --------- | ----------------------------------------------------------------- |
-| `Name`    | Display name                                                      |
-| `Kind`    | Provider type: `lmstudio`, `ollama`, `openai-compat`, `anthropic` |
-| `BaseURL` | API endpoint                                                      |
-| `APIKey`  | Authentication key                                                |
-| `Model`   | Default model                                                     |
+| Field     | Description                                                      |
+| --------- | ---------------------------------------------------------------- |
+| `Name`    | Display name                                                     |
+| `Kind`    | Provider type: `lmstudio`, `ollama`, `openaicompat`, `anthropic` |
+| `BaseURL` | API endpoint                                                     |
+| `APIKey`  | Authentication key                                               |
+| `Model`   | Default model                                                    |
 
 ---
 

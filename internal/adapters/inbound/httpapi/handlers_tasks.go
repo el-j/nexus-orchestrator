@@ -27,7 +27,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
-		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+		s.writeWorkspaceDenied(w, req.ProjectPath)
 		return
 	}
 	var (

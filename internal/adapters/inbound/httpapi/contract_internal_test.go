@@ -144,3 +144,61 @@ func TestOperationID(t *testing.T) {
 		}
 	}
 }
+
+// untypedReplies are the operations whose JSON reply the contract still describes only as "an object".
+// A consumer with a strict schema cannot check such a reply (Virtual Agency's provider sync broke on one).
+// The list may only shrink: describe the reply with a named type in contract_ops.go and remove the line.
+var untypedReplies = map[string]bool{
+	"get /api/activities/timeline": true, "delete /api/ai-sessions": true, "post /api/ai-sessions/{id}/delegate": true,
+	"post /api/auto/{id}/stop": true, "get /api/brain/file-map": true, "post /api/brain/ingest": true,
+	"post /api/brain/ingest-content": true, "get /api/brain/onboarding": true, "get /api/brain/search": true,
+	"get /api/events/latest": true, "get /api/health": true, "post /api/plans/discovered/scan": true,
+	"get /api/providers/discovered": true, "post /api/providers/discovered/scan": true, "post /api/tasks/draft": true,
+	"get /api/tasks/{id}/output": true, "post /api/tasks/{id}/promote": true, "get /api/usage": true,
+	"post /api/usage": true, "post /api/workspaces/probe": true,
+}
+
+func TestContract_NoNewUntypedJSONReply(t *testing.T) {
+	found := map[string]bool{}
+	for path, item := range OpenAPI()["paths"].(map[string]any) {
+		for method, op := range item.(map[string]any) {
+			for code, r := range op.(map[string]any)["responses"].(map[string]any) {
+				content, _ := r.(map[string]any)["content"].(map[string]any)
+				body, _ := content["application/json"].(map[string]any)
+				if code[0] != '2' || body == nil {
+					continue
+				}
+				if s, _ := body["schema"].(map[string]any); len(s) == 1 && s["type"] == "object" {
+					found[method+" "+path] = true
+				}
+			}
+		}
+	}
+	for key := range found {
+		if !untypedReplies[key] {
+			t.Errorf("%s answers JSON that the contract does not describe: give it a named reply type (resp: in contract_ops.go)", key)
+		}
+	}
+	for key := range untypedReplies {
+		if !found[key] {
+			t.Errorf("%s is described now: remove it from untypedReplies", key)
+		}
+	}
+}
+
+func TestContract_ProviderRegistrationReplyIsDescribed(t *testing.T) {
+	post := OpenAPI()["paths"].(map[string]any)["/api/providers"].(map[string]any)["post"].(map[string]any)
+	body := post["responses"].(map[string]any)["201"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)
+	ref, _ := body["schema"].(map[string]any)["$ref"].(string)
+	name := strings.TrimPrefix(ref, "#/components/schemas/")
+	def := OpenAPI()["components"].(map[string]any)["schemas"].(map[string]any)[name]
+	if ref == "" || def == nil {
+		t.Fatalf("POST /api/providers answers 201 with %v, want a named schema", body["schema"])
+	}
+	raw, _ := json.Marshal(def)
+	for _, field := range []string{`"name"`, `"kind"`} {
+		if !strings.Contains(string(raw), field) {
+			t.Errorf("the registration reply schema lacks %s: %s", field, raw)
+		}
+	}
+}

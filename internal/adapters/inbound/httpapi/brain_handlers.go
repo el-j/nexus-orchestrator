@@ -235,7 +235,7 @@ func (s *Server) handleInitProject(w http.ResponseWriter, r *http.Request) {
 	status, err := s.brain.InitProject(r.Context(), req.ProjectPath, req.ClaudeMDPath)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeWorkspaceDenied(w, req.ProjectPath)
 			return
 		}
 		writeJSONError(w, fmt.Errorf("httpapi: brain: init-project: %w", err).Error(), http.StatusInternalServerError)

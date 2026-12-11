@@ -110,7 +110,7 @@ func (s *Server) handleGetOnboardingContext(w http.ResponseWriter, r *http.Reque
 	summary, err := s.brain.GetOnboardingContext(r.Context(), projectPath, maxTokens)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeWorkspaceDenied(w, projectPath)
 			return
 		}
 		writeJSONError(w, err.Error(), http.StatusInternalServerError)

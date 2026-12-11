@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -163,5 +164,37 @@ func TestPathDenialsFromServicesBecomeForbidden(t *testing.T) {
 	}
 	if code, _ := putPolicy(t, server.URL+"/api/policy?projectPath=/p", `{}`); code != http.StatusForbidden {
 		t.Errorf("put policy: %d", code)
+	}
+}
+
+// A 403 for a path outside the roots names the path and the roots, so a client can see what to change
+// (a client that sent /data/nexus-context to a daemon limited to /workspace lost hours to a bare message).
+func TestWorkspaceDenialNamesThePathAndTheRoots(t *testing.T) {
+	handler, root, outside := workspaceServer(t)
+	cases := []struct{ name, method, path, body string }{
+		{"task submit", "POST", "/api/tasks", `{"instruction":"i","projectPath":"` + outside + `"}`},
+		{"task draft", "POST", "/api/tasks/draft", `{"instruction":"i","projectPath":"` + outside + `"}`},
+		{"ai session", "POST", "/api/ai-sessions", `{"projectPath":"` + outside + `"}`},
+		{"query project", "GET", "/api/tasks?project=" + outside, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := do(handler, tc.method, tc.path, tc.body)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+			}
+			var got struct {
+				Error string   `json:"error"`
+				Path  string   `json:"path"`
+				Roots []string `json:"roots"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			wantRoot, _ := filepath.EvalSymlinks(root)
+			if got.Error != "workspace path not allowed" || got.Path != outside || len(got.Roots) != 1 || (got.Roots[0] != root && got.Roots[0] != wantRoot) {
+				t.Errorf("body = %+v, want the error, path %q and root %q", got, outside, root)
+			}
+		})
 	}
 }

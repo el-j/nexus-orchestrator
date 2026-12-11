@@ -1421,6 +1421,17 @@
         },
         "type": "object"
       },
+      "providerRegisteredReply": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "putRuntimeConfigRequest": {
         "properties": {
           "apiToken": {
@@ -3658,7 +3669,7 @@
         ]
       },
       "post": {
-        "description": "Reply: {name, kind}.",
+        "description": "Reply: {name, kind}, not the status record that GET /api/providers lists. kind is one of lmstudio, ollama, openaicompat, anthropic, gemini, localai, vllm, textgenui, cli.",
         "operationId": "post_api_providers",
         "requestBody": {
           "content": {
@@ -3675,7 +3686,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/providerRegisteredReply"
                 }
               }
             },
