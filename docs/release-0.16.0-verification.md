@@ -6,25 +6,25 @@ nav_order: 27
 
 # v0.16.0 verification record
 
-What was run before `v0.16.0`, on the stacked branches up to `feature/phase7-release` (base commit `4c339ec`), 2026-12-07, on macOS arm64.
+What was run before `v0.16.0`: the first pass on 2026-12-07 on macOS arm64, repeated on `develop` after the weeding pass and the Wails 3 migration (2026-12-11). CI on `develop` (CI, E2E Tests, Publish) is green, including the Linux and Windows desktop builds.
 
-| Check                                   | Command                                   | Result                                           |
-| --------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| Lint                                    | `golangci-lint run ./...`                 | 0 issues                                         |
-| Go tests                                | `go test ./...`                           | pass                                             |
-| Race detector                           | `go test -race ./...`                     | pass                                             |
-| Go coverage                             | `MIN_COVERAGE=100 scripts/go-coverage.sh` | 100.0% merged                                    |
-| End-to-end (real daemon binaries)       | `go test -tags e2e ./internal/e2e/`       | pass                                             |
-| Contract and consumer fixtures          | `make contract`, then the contract tests  | up to date, pass                                 |
-| Docs checks (matrix, guarantees, drift) | `go test ./internal/docscheck/`           | pass                                             |
-| File size                               | `scripts/check-file-size.sh`              | within 500 and 800 lines                         |
-| Frontend unit tests and coverage        | `npx vitest run --coverage` in `frontend` | 860 tests, 100%                                  |
-| Docs site tests                         | `npx vitest run` in `docs`                | 147 tests                                        |
-| VS Code extension tests                 | `npm test` in `vscode-extension`          | 481 tests                                        |
-| GitHub Action tests                     | `npm test` in `github-action`             | 130 tests                                        |
-| Bundle budgets                          | `scripts/check-bundle-budget.mjs`         | frontend 111.7 KiB of 115, docs 129.7 KiB of 135 |
-| Playwright, mocked API                  | `npx playwright test --project=chromium`  | 23 pass                                          |
-| Wails desktop smoke                     | `wails build -clean -s`                   | builds and signs                                 |
+| Check                                   | Command                                   | Result                                                                                 |
+| --------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| Lint                                    | `golangci-lint run ./...`                 | 0 issues                                                                               |
+| Go tests                                | `go test ./...`                           | pass                                                                                   |
+| Race detector                           | `go test -race ./...`                     | pass                                                                                   |
+| Go coverage                             | `MIN_COVERAGE=100 scripts/go-coverage.sh` | 100.0% merged                                                                          |
+| End-to-end (real daemon binaries)       | `go test -tags e2e ./internal/e2e/`       | pass                                                                                   |
+| Contract and consumer fixtures          | `make contract`, then the contract tests  | up to date, pass                                                                       |
+| Docs checks (matrix, guarantees, drift) | `go test ./internal/docscheck/`           | pass                                                                                   |
+| File size                               | `scripts/check-file-size.sh`              | within 400 and 600 lines                                                               |
+| Frontend unit tests and coverage        | `npx vitest run --coverage` in `frontend` | 871 tests, 100%                                                                        |
+| Docs site tests                         | `npx vitest run` in `docs`                | 153 tests                                                                              |
+| VS Code extension tests                 | `npm test` in `vscode-extension`          | 492 tests                                                                              |
+| GitHub Action tests                     | `npm test` in `github-action`             | 130 tests                                                                              |
+| Bundle budgets                          | `scripts/check-bundle-budget.mjs`         | frontend 117.3 KiB of 120, docs 129.4 KiB of 135                                       |
+| Playwright, mocked API                  | `npx playwright test --project=chromium`  | 23 pass                                                                                |
+| Wails desktop smoke                     | `scripts/build-desktop.sh` (Wails 3.1.0)  | builds, starts, answers REST and MCP (macOS, Linux container); Linux and Windows in CI |
 
 ## Not run here
 

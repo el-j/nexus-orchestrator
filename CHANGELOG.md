@@ -7,34 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- **Weeding (PLAN-086 Phase 0, tasks 686 to 688):** no source file is over 400 lines and no test over 600; no Go function is above cyclomatic complexity 15 (the gocyclo ratchet is now 15). Frontend views were split into composables (`useMissionHistory`, `useWorkTasks`, `useTokenManagement`, `useDiscoveredAgents`, `useProviderConfigs`, `usePlanGroups`, `useUploadIngest`, `useLiveRefresh`), the API client into `wailsCore`, `wailsBrain` and `wails`, and the brain types into `types/brain.ts`. Behaviour is unchanged
-- Duplicated code was merged: one task-status icon table in the extension, one live-refresh composable for the backlog and history pages, one example list for the docs site
-
-### Fixed
-
-- The daemon now logs the "API listens beyond this machine with no token" warning that `docs/deployment-security.md` promises. Only a start function that the daemon never called had logged it (found by the `deadcode` scan)
-- The MCP `howto` text no longer advertises `register_model_capabilities` and `get_model_capabilities`, two tools that never existed
-
-### Changed
-
-- The desktop app runs on Wails 3.1.0 (was Wails 2.16.0). The Go shell uses the v3 application API and binds `App` as the service `main.App`; the frontend reaches it through `types/wailsBridge.ts` (`@wailsio/runtime`, loaded only inside the app) instead of `window.go`. The WebView origin is now `wails://localhost` on macOS and Linux: the daemon's CORS and host check accept it (and still `wails://wails`). Linux builds need GTK 4 and WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev`), and so do `go vet`, golangci-lint and `go test` of `./...` on Linux (CI installs them through `.github/actions/desktop-deps`). The web bundle imports only the runtime's `Call` module; the frontend bundle budget is now 120 KiB gzipped (was 115), recorded in `docs/release-0.16.0-verification.md`
-- Desktop builds go through `scripts/build-desktop.sh` (no Wails CLI; Windows uses the `wails3` CLI once for the icon and manifest). `wails.json` and the generated `frontend/src/wailsjs` are gone
-- The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
-
-### Removed
-
-- Code that no binary reached: `StartServer` and `StartServerFull` (the daemon starts through `StartServerWith`), the unconfined `gateway.ApplyPolicyBudget` (the gateway uses its confined twin), session affinity (`EvaluateSessionAffinity`, `FindBestSessionForTask`; it was documented in `unified-orchestration.md` but never wired), the unused model-capability table and repository, `NewBrainCmd`, `NewContextSynthesizer`, and four unused TypeScript types and one schema
-- The `model_capabilities` table is no longer created for new databases; existing databases keep their (empty) table
-
-### Added
-
-- `deadcode` runs in CI: no function may be unreachable from a binary or a test. `scripts/check-ts-unused-exports.mjs` does the same for TypeScript exports
-- `scripts/check-ts-duplicates.mjs` fails CI when a run of 12 lines is repeated inside a TypeScript or Vue package
-- Every JavaScript and TypeScript test must assert something (`expect.hasAssertions()` in the setup of the frontend, docs site, extension and action); five tests that asserted nothing were fixed
-
-## [0.16.0] — 2026-12-07
+## [0.16.0] — 2026-12-11
 
 ### Added
 
@@ -59,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Compatibility policy** (`docs/compatibility-policy.md`, linked from `docs/releasing.md`): what a patch, minor and major release may change, a deprecation window of at least two minor releases and 60 days, and pinning a consumer to a release tag and commit. **Consumer-driven contract fixtures** in `docs/contract/consumers/` (Virtual Agency, taken from its own client and schemas, and an independent CLI/MCP script) are played against the built daemon binary by the real-daemon E2E job, so a release that breaks a consumer fails with the consumer, scenario and step named.
 - **Capability and version discovery**: `GET /api/capabilities` (public), the MCP tool `get_capabilities`, `nexus capabilities`, the desktop binding `GetCapabilities`, the frontend `getCapabilities()` and the extension command "Nexus: Show Daemon Capabilities" report the daemon's build, contract version (`apiVersion`, 1.0.0), authentication mode (`none` or `bearer`) and capabilities, including the ones it does not have (`per-client-identity`, `artifact-handoff`). A client that announces its contract version (`?clientContract=`) is told explicitly whether it is compatible: another major version, or a newer minor than the daemon serves, is reported as incompatible with a reason. The binaries stamp their build into the report.
 - **Published service contract** in `docs/contract/`, generated from the code (`make contract`): `openapi.json` (every REST operation with its parameters, request and reply types, auth and streaming), `mcp-tools.json` (the MCP endpoints and all 47 tools) and `surfaces.json` (CLI commands and flags, desktop bindings, editor commands). A test fails when a route, tool, command or payload changes without the contract being regenerated, and when a REST route has no description. Contract version 1.0.0.
+- `deadcode` runs in CI: no function may be unreachable from a binary or a test. `scripts/check-ts-unused-exports.mjs` does the same for TypeScript exports
+- `scripts/check-ts-duplicates.mjs` fails CI when a run of 10 lines is repeated inside a TypeScript or Vue package
+- Every JavaScript and TypeScript test must assert something (`expect.hasAssertions()` in the setup of the frontend, docs site, extension and action); five tests that asserted nothing were fixed
 
 ### Changed
 
@@ -67,6 +43,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `POST /api/tasks/{id}/promote` answers `409 Conflict` (was `400`) for a task that is not a draft, backlog, failed or cancelled task, as cancel already did for its states.
 - Decision D1 recorded in `docs/2026-12-04-agency-infrastructure-transition.md`: Nexus is the complete system for agentic work; Virtual Agency is the control instance for the agency, and each works without the other.
 - The REST request bodies are named types (`taskRequest`, `claimRequest`, ...) and the bearer-token rule is one function (`requiresToken`); behaviour is unchanged.
+- **Weeding (PLAN-086 Phase 0, tasks 686 to 688):** no source file is over 400 lines and no test over 600; no Go function is above cyclomatic complexity 15 (the gocyclo ratchet is now 15). Frontend views were split into composables (`useMissionHistory`, `useWorkTasks`, `useTokenManagement`, `useDiscoveredAgents`, `useProviderConfigs`, `usePlanGroups`, `useUploadIngest`, `useLiveRefresh`), the API client into `wailsCore`, `wailsBrain` and `wails`, and the brain types into `types/brain.ts`. Behaviour is unchanged
+- Duplicated code was merged: one task-status icon table in the extension, one live-refresh composable for the backlog and history pages, one example list for the docs site
+- The desktop app runs on Wails 3.1.0 (was Wails 2.16.0). The Go shell uses the v3 application API and binds `App` as the service `main.App`; the frontend reaches it through `types/wailsBridge.ts` (`@wailsio/runtime`, loaded only inside the app) instead of `window.go`. The WebView origin is now `wails://localhost` on macOS and Linux: the daemon's CORS and host check accept it (and still `wails://wails`). Linux builds need GTK 4 and WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev`), and so do `go vet`, golangci-lint and `go test` of `./...` on Linux (CI installs them through `.github/actions/desktop-deps`). The web bundle imports only the runtime's `Call` module; the frontend bundle budget is now 120 KiB gzipped (was 115), recorded in `docs/release-0.16.0-verification.md`
+- Desktop builds go through `scripts/build-desktop.sh` (no Wails CLI; Windows uses the `wails3` CLI once for the icon and manifest). `wails.json` and the generated `frontend/src/wailsjs` are gone
+- The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
+
+### Fixed
+
+- The daemon now logs the "API listens beyond this machine with no token" warning that `docs/deployment-security.md` promises. Only a start function that the daemon never called had logged it (found by the `deadcode` scan)
+- The MCP `howto` text no longer advertises `register_model_capabilities` and `get_model_capabilities`, two tools that never existed
+
+### Removed
+
+- Code that no binary reached: `StartServer` and `StartServerFull` (the daemon starts through `StartServerWith`), the unconfined `gateway.ApplyPolicyBudget` (the gateway uses its confined twin), session affinity (`EvaluateSessionAffinity`, `FindBestSessionForTask`; it was documented in `unified-orchestration.md` but never wired), the unused model-capability table and repository, `NewBrainCmd`, `NewContextSynthesizer`, and four unused TypeScript types and one schema
+- The `model_capabilities` table is no longer created for new databases; existing databases keep their (empty) table
 
 ## [0.15.0] — 2026-12-06
 
