@@ -43,7 +43,7 @@ var operationMeta = map[string]opMeta{
 	"POST /api/tasks/{id}/heartbeat": {summary: "Keep a claimed task alive", tag: "agents", status: http.StatusNoContent, req: heartbeatRequest{}},
 	// Providers.
 	"GET /api/providers":                  {summary: "List the running providers with their models and health", tag: "providers", resp: []ports.ProviderInfo{}},
-	"POST /api/providers":                 {summary: "Register a provider at runtime", tag: "providers", status: http.StatusCreated, req: domain.ProviderConfig{}, note: "Reply: {name, kind}."},
+	"POST /api/providers":                 {summary: "Register a provider at runtime", tag: "providers", status: http.StatusCreated, req: domain.ProviderConfig{}, resp: providerRegisteredReply{}, note: "Reply: {name, kind}, not the status record that GET /api/providers lists. kind is one of lmstudio, ollama, openaicompat, anthropic, gemini, localai, vllm, textgenui, cli."},
 	"GET /api/providers/discovered":       {summary: "List providers found on this machine", tag: "providers", note: jsonObject},
 	"POST /api/providers/discovered/scan": {summary: "Scan this machine for providers now", tag: "providers", note: jsonObject},
 	"POST /api/providers/promote/{id}":    {summary: "Turn a discovered provider into a running one", tag: "providers", status: http.StatusNoContent},

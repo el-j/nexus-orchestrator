@@ -424,22 +424,28 @@ Dynamically register a new cloud LLM provider.
 ```json
 {
   "name": "My OpenAI",
-  "kind": "openai-compat",
+  "kind": "openaicompat",
   "baseURL": "https://api.openai.com/v1",
   "apiKey": "sk-...",
   "model": "gpt-4o-mini"
 }
 ```
 
-| Field     | Required | Description                                                       |
-| --------- | -------- | ----------------------------------------------------------------- |
-| `name`    | Yes      | Display name for the provider                                     |
-| `kind`    | Yes      | Provider type: `lmstudio`, `ollama`, `openai-compat`, `anthropic` |
-| `baseURL` | Yes      | API endpoint URL                                                  |
-| `apiKey`  | Depends  | Required for cloud providers                                      |
-| `model`   | No       | Default model to use                                              |
+| Field     | Required | Description                                                                                                       |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | Display name for the provider                                                                                     |
+| `kind`    | Yes      | Provider type: `lmstudio`, `ollama`, `openaicompat`, `anthropic`, `gemini`, `localai`, `vllm`, `textgenui`, `cli` |
+| `baseURL` | Yes      | API endpoint URL                                                                                                  |
+| `apiKey`  | Depends  | Required for cloud providers                                                                                      |
+| `model`   | No       | Default model to use                                                                                              |
 
-**Response:** `201 Created`
+**Response:** `201 Created` with the name and kind that were registered:
+
+```json
+{ "name": "My OpenAI", "kind": "openaicompat" }
+```
+
+This is not the status record that `GET /api/providers` returns (no `active`, no `models`): decode it as `{name, kind}`. An unknown kind answers `422`.
 
 ---
 
@@ -989,17 +995,17 @@ Each takes the agent's `sessionId` (see _AI sessions_ below).
 
 ### AI sessions
 
-| Route                                  | Purpose                                                                                                                            |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/ai-sessions`                | Register an agent session (name, role, model, project).                                                                            |
-| `GET /api/ai-sessions`                 | List registered sessions.                                                                                                          |
-| `DELETE /api/ai-sessions`              | Purge sessions that are disconnected; returns `{"deleted": n}`.                                                                    |
-| `GET /api/ai-sessions/discovered`      | Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.                                           |
-| `DELETE /api/ai-sessions/{id}`         | Deregister a session.                                                                                                              |
-| `POST /api/ai-sessions/{id}/heartbeat` | Keep a session alive; sessions silent for five minutes are marked disconnected.                                                    |
-| `POST /api/ai-sessions/{id}/terminate` | Disconnect a session and stop its agent process when Nexus discovered it. Body `{"force": true}` sends SIGKILL instead of SIGTERM. |
-| `GET /api/ai-sessions/{id}/tasks`      | Tasks assigned to a session.                                                                                                       |
-| `POST /api/ai-sessions/{id}/delegate`  | Hand a session's work over to Nexus.                                                                                               |
+| Route                                  | Purpose                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/ai-sessions`                | Register an agent session (name, role, model, project). With `NEXUS_WORKSPACE_ROOTS` set, `projectPath` must be inside a root (`403` otherwise). |
+| `GET /api/ai-sessions`                 | List registered sessions.                                                                                                                        |
+| `DELETE /api/ai-sessions`              | Purge sessions that are disconnected; returns `{"deleted": n}`.                                                                                  |
+| `GET /api/ai-sessions/discovered`      | Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.                                                         |
+| `DELETE /api/ai-sessions/{id}`         | Deregister a session.                                                                                                                            |
+| `POST /api/ai-sessions/{id}/heartbeat` | Keep a session alive; sessions silent for five minutes are marked disconnected.                                                                  |
+| `POST /api/ai-sessions/{id}/terminate` | Disconnect a session and stop its agent process when Nexus discovered it. Body `{"force": true}` sends SIGKILL instead of SIGTERM.               |
+| `GET /api/ai-sessions/{id}/tasks`      | Tasks assigned to a session.                                                                                                                     |
+| `POST /api/ai-sessions/{id}/delegate`  | Hand a session's work over to Nexus.                                                                                                             |
 
 ### Logs, activity and plans
 

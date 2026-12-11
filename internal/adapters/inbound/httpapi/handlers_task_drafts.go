@@ -21,13 +21,13 @@ func (s *Server) handleCreateDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.validateTaskWorkspace(&req.Task, req.WorkspaceID); err != nil {
-		writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+		s.writeWorkspaceDenied(w, req.ProjectPath)
 		return
 	}
 	id, err := s.orch.CreateDraft(req.Task)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeWorkspaceDenied(w, req.ProjectPath)
 			return
 		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)

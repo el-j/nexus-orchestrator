@@ -170,7 +170,7 @@ curl -s -X POST http://localhost:63987/api/providers \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My OpenAI",
-    "kind": "openai-compat",
+    "kind": "openaicompat",
     "baseURL": "https://api.openai.com/v1",
     "apiKey": "sk-...",
     "model": "gpt-4o-mini"

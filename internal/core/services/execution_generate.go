@@ -7,6 +7,7 @@ import (
 	"log"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -16,12 +17,27 @@ import (
 // logic engage instead of "completing" a task with an empty file.
 var errEmptyResponse = errors.New("provider returned an empty response")
 
-// nonEmpty turns a blank successful reply into errEmptyResponse.
+// errToolCallOnly is returned when a provider answers with nothing but tool-call markup. The daemon offers
+// the model no tools, so nothing would run that call and no text was produced.
+var errToolCallOnly = errors.New("provider answered only with tool-call markup and no text")
+
+// toolCallMarkup matches the tool-call envelopes models emit as plain text: <tool_call>, <function_calls>,
+// <tool_use>, <|tool_call|> and Mistral's [TOOL_CALLS] followed by a JSON list.
+var toolCallMarkup = regexp.MustCompile(`(?s)<(tool_call|function_calls|tool_use)>.*?</(tool_call|function_calls|tool_use)>|<\|tool_call\|>.*?<\|/tool_call\|>|\[TOOL_CALLS\]\s*\[.*\]`)
+
+// nonEmpty turns a blank successful reply into errEmptyResponse, and a reply of only tool-call markup into
+// errToolCallOnly. Both count as a failed attempt, so retry and the fallback chain engage.
 func nonEmpty(code string, err error) (string, error) {
-	if err == nil && strings.TrimSpace(code) == "" {
+	if err != nil {
+		return code, err
+	}
+	if strings.TrimSpace(code) == "" {
 		return "", errEmptyResponse
 	}
-	return code, err
+	if strings.TrimSpace(toolCallMarkup.ReplaceAllString(code, "")) == "" {
+		return "", errToolCallOnly
+	}
+	return code, nil
 }
 
 // tryGenerate dispatches to Chat (when sessionRepo is set) or GenerateCode for a single attempt.

@@ -60,3 +60,10 @@ type taskAcceptedReply struct {
 	TaskID string `json:"task_id"`
 	Status string `json:"status"`
 }
+
+// providerRegisteredReply is the reply to POST /api/providers: the name and kind that were registered. It is
+// not the status record that GET /api/providers lists (no active flag, no models).
+type providerRegisteredReply struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
