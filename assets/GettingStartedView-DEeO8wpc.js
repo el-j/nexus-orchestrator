@@ -1,4 +1,4 @@
-import{C as e,D as t,T as n,_ as r,a as i,b as a,d as o,f as s,g as c,l,m as u,n as d,o as f,v as p,x as m}from"./app-ppXIc9Vt.js";import{t as h}from"./DocPage-DazcI6-L.js";var g={class:`reveal`},_={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},v={id:`installation`,class:`reveal`},y={id:`starting-daemon`,class:`reveal`},b={id:`connect-agents`,class:`reveal`},x={id:`first-task`,class:`reveal`},S={id:`task-management`,class:`reveal`},C={id:`providers`,class:`reveal`},w={id:`dashboard`,class:`reveal`},T={class:`rounded-xl border border-white/8 bg-[#0d0d14] p-6`},E={class:`space-y-2 list-none p-0`},D={id:`testing`,class:`reveal`},O={id:`next-steps`,class:`reveal`},k={class:`grid grid-cols-1 sm:grid-cols-3 gap-4`},A={class:`text-xl mb-2`},j={class:`font-bold text-white text-sm mb-1 group-hover:text-violet-300 transition-colors`},M={class:`text-xs text-slate-500`},N=`# macOS desktop app (no Gatekeeper dialog), or the CLI + daemon on any system
+import{C as e,D as t,T as n,_ as r,a as i,b as a,d as o,f as s,g as c,l,m as u,n as d,o as f,v as p,x as m}from"./app-Dz897w4M.js";import{t as h}from"./DocPage-DahPnphz.js";var g={class:`reveal`},_={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},v={id:`installation`,class:`reveal`},y={id:`starting-daemon`,class:`reveal`},b={id:`connect-agents`,class:`reveal`},x={id:`first-task`,class:`reveal`},S={id:`task-management`,class:`reveal`},C={id:`providers`,class:`reveal`},w={id:`dashboard`,class:`reveal`},T={class:`rounded-xl border border-white/8 bg-[#0d0d14] p-6`},E={class:`space-y-2 list-none p-0`},D={id:`testing`,class:`reveal`},O={id:`next-steps`,class:`reveal`},k={class:`grid grid-cols-1 sm:grid-cols-3 gap-4`},A={class:`text-xl mb-2`},j={class:`font-bold text-white text-sm mb-1 group-hover:text-violet-300 transition-colors`},M={class:`text-xs text-slate-500`},N=`# macOS desktop app (no Gatekeeper dialog), or the CLI + daemon on any system
 curl -sSfL https://raw.githubusercontent.com/el-j/nexus-orchestrator/main/scripts/install.sh | sh -s -- --desktop
 curl -sSfL https://raw.githubusercontent.com/el-j/nexus-orchestrator/main/scripts/install.sh | sh
 
@@ -48,7 +48,7 @@ curl -s -X POST http://localhost:63987/api/providers \\
   -H "Content-Type: application/json" \\
   -d '{
     "name": "My OpenAI",
-    "kind": "openai-compat",
+    "kind": "openaicompat",
     "baseURL": "https://api.openai.com/v1",
     "apiKey": "sk-...",
     "model": "gpt-4o-mini"
