@@ -7,5 +7,7 @@ runs:
   steps:
     - shell: bash
       run: |
-        sudo apt-get update -qq
+        # A third-party source on the runner (packages.microsoft.com) sometimes answers 403 and fails the update;
+        # the install below is the real check, so a failed update is not fatal.
+        sudo apt-get update -qq || true
         sudo apt-get install -y -qq libgtk-4-dev libwebkitgtk-6.0-dev pkg-config

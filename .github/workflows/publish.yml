@@ -480,7 +480,7 @@ jobs:
         if: matrix.os == 'linux'
         shell: bash
         run: |
-          sudo apt-get update
+          sudo apt-get update || true # a third-party runner source can answer 403; the install is the real check
           sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
 
       # The Wails 3 CLI is only needed on Windows, to embed the icon and manifest in the .exe.
