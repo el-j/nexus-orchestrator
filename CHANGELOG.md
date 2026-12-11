@@ -7,20 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- `GET /api/events` sends the comment line `: keep-alive` every 15 seconds on a quiet stream, so a proxy or client with an idle limit no longer closes it (reported by Virtual Agency, whose stream was cut every 120 seconds); `docs/streaming.md`
-- The contract describes the reply of `POST /api/providers` as `{name, kind}` (a named schema), and a test fails when a new operation answers JSON that the contract leaves undescribed; 20 older operations are listed as known gaps and the list can only shrink
-
-### Changed
-
-- The `403 workspace path not allowed` reply names the rejected `path` and the configured `roots` (tasks, drafts, AI sessions, policy, brain and query selectors); `docs/execution-policy.md` says `POST /api/ai-sessions` is checked too (#288)
-
-### Fixed
-
-- `docs/api-reference.md`, `docs/architecture.md`, `docs/getting-started.md` and the docs site named the provider kind `openai-compat`, which the daemon rejects; the kind is `openaicompat`. A docs check registers every documented kind (#287)
-- A provider reply that is only tool-call markup (`<tool_call>`, `<function_calls>`, `<tool_use>`, `<|tool_call|>`, `[TOOL_CALLS]`) is a failed attempt, so retry and the fallback chain engage; before, the task completed with the markup as its output
-
 ## [0.16.0] — 2026-12-11
 
 ### Added
@@ -49,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `deadcode` runs in CI: no function may be unreachable from a binary or a test. `scripts/check-ts-unused-exports.mjs` does the same for TypeScript exports
 - `scripts/check-ts-duplicates.mjs` fails CI when a run of 10 lines is repeated inside a TypeScript or Vue package
 - Every JavaScript and TypeScript test must assert something (`expect.hasAssertions()` in the setup of the frontend, docs site, extension and action); five tests that asserted nothing were fixed
+- `GET /api/events` sends the comment line `: keep-alive` every 15 seconds on a quiet stream, so a proxy or client with an idle limit no longer closes it (reported by Virtual Agency, whose stream was cut every 120 seconds); `docs/streaming.md`
+- The contract describes the reply of `POST /api/providers` as `{name, kind}` (a named schema), and a test fails when a new operation answers JSON that the contract leaves undescribed; 20 older operations are listed as known gaps and the list can only shrink
 
 ### Changed
 
@@ -62,11 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The desktop app runs on Wails 3.1.0 (was Wails 2.16.0). The Go shell uses the v3 application API and binds `App` as the service `main.App`; the frontend reaches it through `types/wailsBridge.ts` (`@wailsio/runtime`, loaded only inside the app) instead of `window.go`. The WebView origin is now `wails://localhost` on macOS and Linux: the daemon's CORS and host check accept it (and still `wails://wails`). Linux builds need GTK 4 and WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev`), and so do `go vet`, golangci-lint and `go test` of `./...` on Linux (CI installs them through `.github/actions/desktop-deps`). The web bundle imports only the runtime's `Call` module; the frontend bundle budget is now 120 KiB gzipped (was 115), recorded in `docs/release-0.16.0-verification.md`
 - Desktop builds go through `scripts/build-desktop.sh` (no Wails CLI; Windows uses the `wails3` CLI once for the icon and manifest). `wails.json` and the generated `frontend/src/wailsjs` are gone
 - The duplicate gate for TypeScript and Vue is now 10 lines (was 12). Shared pieces replace the repeats: `UiSpinner`, `UiErrorNotice`, `TimeframeSelector`, `OperatorRefreshButton`, `usePolledLoad`, and `DocPage` and `DocTable` on the docs site. In Go, `deleteByID`, `fetch[T]`, `optionalStringReport` and `nameHasAny` replace copies
+- The `403 workspace path not allowed` reply names the rejected `path` and the configured `roots` (tasks, drafts, AI sessions, policy, brain and query selectors); `docs/execution-policy.md` says `POST /api/ai-sessions` is checked too (#288)
 
 ### Fixed
 
 - The daemon now logs the "API listens beyond this machine with no token" warning that `docs/deployment-security.md` promises. Only a start function that the daemon never called had logged it (found by the `deadcode` scan)
 - The MCP `howto` text no longer advertises `register_model_capabilities` and `get_model_capabilities`, two tools that never existed
+- `docs/api-reference.md`, `docs/architecture.md`, `docs/getting-started.md` and the docs site named the provider kind `openai-compat`, which the daemon rejects; the kind is `openaicompat`. A docs check registers every documented kind (#287)
+- A provider reply that is only tool-call markup (`<tool_call>`, `<function_calls>`, `<tool_use>`, `<|tool_call|>`, `[TOOL_CALLS]`) is a failed attempt, so retry and the fallback chain engage; before, the task completed with the markup as its output
 
 ### Removed
 
