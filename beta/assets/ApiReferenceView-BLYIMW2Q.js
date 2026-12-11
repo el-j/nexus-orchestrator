@@ -1,4 +1,4 @@
-import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-DEXkeCHb.js";import{t as u}from"./DocPage-D7P8rLTZ.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-Bfo5_yGG.js";import{t as u}from"./DocPage-H7QZ-NxV.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -488,7 +488,7 @@ and the <strong>Project policy</strong> card of the Providers view.</p>
 <p><strong>Request Body:</strong></p>
 <pre><code class="language-json">{
   &quot;name&quot;: &quot;My OpenAI&quot;,
-  &quot;kind&quot;: &quot;openai-compat&quot;,
+  &quot;kind&quot;: &quot;openaicompat&quot;,
   &quot;baseURL&quot;: &quot;https://api.openai.com/v1&quot;,
   &quot;apiKey&quot;: &quot;sk-...&quot;,
   &quot;model&quot;: &quot;gpt-4o-mini&quot;
@@ -510,7 +510,7 @@ and the <strong>Project policy</strong> card of the Providers view.</p>
 <tr>
 <td><code>kind</code></td>
 <td>Yes</td>
-<td>Provider type: <code>lmstudio</code>, <code>ollama</code>, <code>openai-compat</code>, <code>anthropic</code></td>
+<td>Provider type: <code>lmstudio</code>, <code>ollama</code>, <code>openaicompat</code>, <code>anthropic</code>, <code>gemini</code>, <code>localai</code>, <code>vllm</code>, <code>textgenui</code>, <code>cli</code></td>
 </tr>
 <tr>
 <td><code>baseURL</code></td>
@@ -528,7 +528,10 @@ and the <strong>Project policy</strong> card of the Providers view.</p>
 <td>Default model to use</td>
 </tr>
 </tbody></table>
-<p><strong>Response:</strong> <code>201 Created</code></p>
+<p><strong>Response:</strong> <code>201 Created</code> with the name and kind that were registered:</p>
+<pre><code class="language-json">{ &quot;name&quot;: &quot;My OpenAI&quot;, &quot;kind&quot;: &quot;openaicompat&quot; }
+</code></pre>
+<p>This is not the status record that <code>GET /api/providers</code> returns (no <code>active</code>, no <code>models</code>): decode it as <code>{name, kind}</code>. An unknown kind answers <code>422</code>.</p>
 <hr>
 <h3 id="remove-provider">Remove Provider</h3>
 <pre><code>DELETE /api/providers/{name}
@@ -1127,7 +1130,7 @@ Each takes the agent&#39;s <code>sessionId</code> (see <em>AI sessions</em> belo
 </thead>
 <tbody><tr>
 <td><code>POST /api/ai-sessions</code></td>
-<td>Register an agent session (name, role, model, project).</td>
+<td>Register an agent session (name, role, model, project). With <code>NEXUS_WORKSPACE_ROOTS</code> set, <code>projectPath</code> must be inside a root (<code>403</code> otherwise).</td>
 </tr>
 <tr>
 <td><code>GET /api/ai-sessions</code></td>
