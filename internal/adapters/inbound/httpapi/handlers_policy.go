@@ -31,7 +31,7 @@ func (s *Server) handleGetPolicy(w http.ResponseWriter, r *http.Request) {
 	pol, found, err := pm.GetProjectPolicy(r.Context(), project)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeWorkspaceDenied(w, project)
 			return
 		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
@@ -62,7 +62,7 @@ func (s *Server) handlePutPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := pm.SetProjectPolicy(r.Context(), project, pol); err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeWorkspaceDenied(w, project)
 			return
 		}
 		writeJSONError(w, err.Error(), http.StatusBadRequest)

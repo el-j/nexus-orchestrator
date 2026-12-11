@@ -46,7 +46,7 @@ func (s *Server) handleRegisterProvider(w http.ResponseWriter, r *http.Request) 
 		writeJSONError(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"name": cfg.Name, "kind": string(cfg.Kind)})
+	writeJSON(w, http.StatusCreated, providerRegisteredReply{Name: cfg.Name, Kind: string(cfg.Kind)})
 }
 
 // handleRemoveProvider unregisters a running provider by name.

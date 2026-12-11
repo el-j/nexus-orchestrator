@@ -244,3 +244,38 @@ func (f *flakyReplay) ReplayTaskEvents(context.Context, int64) (ports.TaskEventR
 	return ports.TaskEventReplay{}, errors.New("db closed")
 }
 func (f *flakyReplay) LatestTaskEventID(context.Context) (int64, error) { return 0, nil }
+
+// A quiet stream must keep sending something, or a proxy with an idle limit (60 to 120 seconds is
+// common) closes it and the consumer sees the stream die every few minutes.
+func TestHandleEventsSendsAKeepAliveCommentOnAQuietStream(t *testing.T) {
+	old := eventKeepAliveInterval
+	eventKeepAliveInterval = 10 * time.Millisecond
+	t.Cleanup(func() { eventKeepAliveInterval = old })
+	s := NewServer(nil, nil, NewHub())
+	// The handler runs until the request context ends; the recorder is read only after it returned.
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	rec := httptest.NewRecorder()
+	s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody).WithContext(ctx))
+	if !strings.Contains(rec.Body.String(), ": keep-alive\n\n") {
+		t.Errorf("a quiet stream sent no keep-alive comment: %q", rec.Body.String())
+	}
+}
+
+func TestHandleEventsEndsWhenTheKeepAliveCannotBeWritten(t *testing.T) {
+	old := eventKeepAliveInterval
+	eventKeepAliveInterval = 5 * time.Millisecond
+	t.Cleanup(func() { eventKeepAliveInterval = old })
+	sink := newSink(2) // the preamble is write 1, the first keep-alive fails
+	s := NewServer(nil, nil, NewHub())
+	done := make(chan struct{})
+	go func() {
+		s.handleEvents(sink, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream kept running after the keep-alive failed")
+	}
+}

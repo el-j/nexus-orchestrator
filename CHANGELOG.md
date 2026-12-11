@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/events` sends the comment line `: keep-alive` every 15 seconds on a quiet stream, so a proxy or client with an idle limit no longer closes it (reported by Virtual Agency, whose stream was cut every 120 seconds); `docs/streaming.md`
+- The contract describes the reply of `POST /api/providers` as `{name, kind}` (a named schema), and a test fails when a new operation answers JSON that the contract leaves undescribed; 20 older operations are listed as known gaps and the list can only shrink
+
+### Changed
+
+- The `403 workspace path not allowed` reply names the rejected `path` and the configured `roots` (tasks, drafts, AI sessions, policy, brain and query selectors); `docs/execution-policy.md` says `POST /api/ai-sessions` is checked too (#288)
+
+### Fixed
+
+- `docs/api-reference.md`, `docs/architecture.md`, `docs/getting-started.md` and the docs site named the provider kind `openai-compat`, which the daemon rejects; the kind is `openaicompat`. A docs check registers every documented kind (#287)
+- A provider reply that is only tool-call markup (`<tool_call>`, `<function_calls>`, `<tool_use>`, `<|tool_call|>`, `[TOOL_CALLS]`) is a failed attempt, so retry and the fallback chain engage; before, the task completed with the markup as its output
+
 ## [0.16.0] — 2026-12-11
 
 ### Added

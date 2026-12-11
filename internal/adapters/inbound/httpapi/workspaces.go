@@ -16,18 +16,43 @@ import (
 type workspaceDenial struct {
 	message string
 	status  int
+	path    string // the rejected path, named in the reply together with the roots
 }
 
-var (
-	errPathNotAllowed = &workspaceDenial{"workspace path not allowed", http.StatusForbidden}
-	errFileNotAllowed = &workspaceDenial{"workspace file not allowed", http.StatusForbidden}
-)
+var errFileNotAllowed = &workspaceDenial{message: "workspace file not allowed", status: http.StatusForbidden}
+
+// pathDenied is the denial for a project path outside the roots.
+func pathDenied(path string) *workspaceDenial {
+	return &workspaceDenial{message: "workspace path not allowed", status: http.StatusForbidden, path: path}
+}
+
+// writeWorkspaceDenied answers 403 for a project path outside the roots. The reply names the rejected path
+// and the configured roots: both are operator or caller input, and "not allowed" alone sends a client
+// hunting through the daemon's environment.
+func (s *Server) writeWorkspaceDenied(w http.ResponseWriter, path string) {
+	s.writeDenial(w, pathDenied(path))
+}
+
+// writeDenial sends a workspace denial; one for a path also lists the roots.
+func (s *Server) writeDenial(w http.ResponseWriter, d *workspaceDenial) {
+	if d.path == "" {
+		writeJSONError(w, d.message, d.status)
+		return
+	}
+	roots := []string{}
+	if s.workspaces != nil {
+		for _, ws := range s.workspaces.List() {
+			roots = append(roots, ws.Path)
+		}
+	}
+	writeJSON(w, d.status, map[string]any{"error": d.message, "path": d.path, "roots": roots})
+}
 
 // workspaceMiddleware rejects project and file paths outside configured roots.
 func (s *Server) workspaceMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if denial := s.checkWorkspaceRequest(r); denial != nil {
-			writeJSONError(w, denial.message, denial.status)
+			s.writeDenial(w, denial)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -39,7 +64,7 @@ func (s *Server) checkWorkspaceRequest(r *http.Request) *workspaceDenial {
 	switch {
 	case s.workspaces == nil:
 		if r.URL.Query().Get("workspaceId") != "" {
-			return &workspaceDenial{"workspace ID without configured roots", http.StatusBadRequest}
+			return &workspaceDenial{message: "workspace ID without configured roots", status: http.StatusBadRequest}
 		}
 		return nil
 	case strings.HasPrefix(r.URL.Path, "/v1/"):
@@ -64,7 +89,7 @@ func (s *Server) checkGatewayProject(r *http.Request) *workspaceDenial {
 	}
 	resolved, err := s.workspaces.Resolve("", project)
 	if err != nil || s.workspaces.ValidateChild(resolved, ".nexus/policy.json") != nil {
-		return errPathNotAllowed
+		return pathDenied(project)
 	}
 	return nil
 }
@@ -82,7 +107,7 @@ func (s *Server) checkQueryProjects(r *http.Request) *workspaceDenial {
 			}
 			resolved, err := s.workspaces.Resolve(id, project)
 			if err != nil {
-				return errPathNotAllowed
+				return pathDenied(project)
 			}
 			values[i] = resolved
 		}
@@ -98,7 +123,7 @@ func (s *Server) checkQueryProjects(r *http.Request) *workspaceDenial {
 func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return &workspaceDenial{"request body too large", http.StatusRequestEntityTooLarge}
+		return &workspaceDenial{message: "request body too large", status: http.StatusRequestEntityTooLarge}
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	var fields map[string]json.RawMessage
@@ -107,7 +132,7 @@ func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 	}
 	var id string
 	if raw := fields["workspaceId"]; len(raw) > 0 && json.Unmarshal(raw, &id) != nil {
-		return &workspaceDenial{"invalid workspace ID", http.StatusBadRequest}
+		return &workspaceDenial{message: "invalid workspace ID", status: http.StatusBadRequest}
 	}
 	project, rewritten, denial := s.resolveProjectFields(fields, id)
 	if denial != nil {
@@ -141,14 +166,14 @@ func (s *Server) resolveProjectFields(fields map[string]json.RawMessage, id stri
 		}
 		var value string
 		if json.Unmarshal(raw, &value) != nil {
-			return "", false, &workspaceDenial{"invalid project path", http.StatusBadRequest}
+			return "", false, &workspaceDenial{message: "invalid project path", status: http.StatusBadRequest}
 		}
 		if value == "" || value == "*" {
 			continue
 		}
 		resolved, err := s.workspaces.Resolve(id, value)
 		if err != nil {
-			return "", false, errPathNotAllowed
+			return "", false, pathDenied(value)
 		}
 		project = resolved
 		fields[key], _ = json.Marshal(project) // a string always encodes
@@ -164,7 +189,7 @@ func (s *Server) checkBodyFile(r *http.Request, project, key, file string) *work
 		if key == "targetFile" && strings.HasPrefix(r.URL.Path, "/api/tasks/") {
 			return nil
 		}
-		return &workspaceDenial{"workspace project path required", http.StatusForbidden}
+		return &workspaceDenial{message: "workspace project path required", status: http.StatusForbidden}
 	}
 	rel := file
 	var relErr error

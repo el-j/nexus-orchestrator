@@ -17,6 +17,10 @@ import (
 // eventPollInterval is how often a durable subscriber catches up from the journal; tests shorten it.
 var eventPollInterval = time.Second
 
+// eventKeepAliveInterval is how often a quiet stream sends a comment line so that proxies and clients with
+// an idle limit keep the connection open; tests shorten it.
+var eventKeepAliveInterval = 15 * time.Second
+
 // eventStream is the per-connection state of one /api/events subscriber.
 type eventStream struct {
 	w       http.ResponseWriter
@@ -103,8 +107,14 @@ func (s *Server) replayTicks() (<-chan time.Time, func()) {
 // relayEvents forwards task events, journal catch-ups and log entries to the client until it goes away
 // or a write fails.
 func (s *Server) relayEvents(ctx context.Context, es *eventStream, taskCh <-chan []byte, logCh <-chan domain.LogEntry, tick <-chan time.Time, hasCursor bool) {
+	keepAlive := time.NewTicker(eventKeepAliveInterval)
+	defer keepAlive.Stop()
 	for {
 		select {
+		case <-keepAlive.C:
+			if !es.writeKeepAlive() {
+				return
+			}
 		case <-tick:
 			if !s.pollReplay(ctx, es) {
 				return
@@ -122,6 +132,15 @@ func (s *Server) relayEvents(ctx context.Context, es *eventStream, taskCh <-chan
 			return
 		}
 	}
+}
+
+// writeKeepAlive sends an SSE comment, which clients ignore, and reports whether the connection is still writable.
+func (e *eventStream) writeKeepAlive() bool {
+	if _, err := fmt.Fprint(e.w, ": keep-alive\n\n"); err != nil {
+		return false
+	}
+	e.flusher.Flush()
+	return true
 }
 
 // resolveEventCursor picks the replay start. It writes the error response itself
