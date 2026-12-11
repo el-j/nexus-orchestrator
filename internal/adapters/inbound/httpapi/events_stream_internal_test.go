@@ -252,19 +252,11 @@ func TestHandleEventsSendsAKeepAliveCommentOnAQuietStream(t *testing.T) {
 	eventKeepAliveInterval = 10 * time.Millisecond
 	t.Cleanup(func() { eventKeepAliveInterval = old })
 	s := NewServer(nil, nil, NewHub())
-	ctx, cancel := context.WithCancel(context.Background())
+	// The handler runs until the request context ends; the recorder is read only after it returned.
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
 	rec := httptest.NewRecorder()
-	done := make(chan struct{})
-	go func() {
-		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody).WithContext(ctx))
-		close(done)
-	}()
-	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(rec.Body.String(), ": keep-alive") && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	cancel()
-	<-done
+	s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody).WithContext(ctx))
 	if !strings.Contains(rec.Body.String(), ": keep-alive\n\n") {
 		t.Errorf("a quiet stream sent no keep-alive comment: %q", rec.Body.String())
 	}
