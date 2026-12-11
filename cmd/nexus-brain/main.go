@@ -90,7 +90,7 @@ func resolveBrain(addr, dbPath string) (ports.BrainService, func(), error) {
 	}
 
 	targetDB := resolveDatabasePath(dbPath)
-	if err := os.MkdirAll(filepath.Dir(targetDB), 0750); err != nil {
+	if err := os.MkdirAll(filepath.Dir(targetDB), 0o750); err != nil {
 		return nil, nil, fmt.Errorf("create database directory: %w", err)
 	}
 

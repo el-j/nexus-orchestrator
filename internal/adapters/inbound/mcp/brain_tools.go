@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
 )
 
 // toolGetProjectContext serves the get_project_context tool: the token-budgeted project summary for an
@@ -115,21 +116,11 @@ func (s *Server) toolSearchKnowledge(ctx context.Context, args json.RawMessage) 
 // toolGetBrainStatus serves the get_brain_status tool: how many knowledge entries the project holds and
 // when it was last scanned.
 func (s *Server) toolGetBrainStatus(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
+	return withBrainJSON(s, "get_brain_status", args, func(brain ports.BrainService, p struct {
 		ProjectPath string `json:"projectPath"`
-	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_brain_status: invalid args: %w", err)
-	}
-	if s.brain == nil {
-		return callToolResult{}, fmt.Errorf("brain service not configured")
-	}
-	status, err := s.brain.GetStatus(ctx, p.ProjectPath)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_brain_status: %w", err)
-	}
-	b, _ := json.Marshal(status)
-	return textResult(string(b)), nil
+	}) (domain.BrainStatus, error) {
+		return brain.GetStatus(ctx, p.ProjectPath)
+	})
 }
 
 // toolIngestKnowledge serves the ingest_knowledge tool: it stores a learning, decision or file note in
@@ -176,81 +167,44 @@ func (s *Server) toolIngestKnowledge(ctx context.Context, args json.RawMessage) 
 // toolInitProject serves the init_project tool: it registers a project and reads its CLAUDE.md into the
 // brain.
 func (s *Server) toolInitProject(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
+	return withBrainJSON(s, "init_project", args, func(brain ports.BrainService, p struct {
 		ProjectPath  string `json:"projectPath"`
 		ClaudeMDPath string `json:"claudeMDPath"`
-	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: init_project: invalid args: %w", err)
-	}
-	if s.brain == nil {
-		return callToolResult{}, fmt.Errorf("brain service not configured")
-	}
-	status, err := s.brain.InitProject(ctx, p.ProjectPath, p.ClaudeMDPath)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: init_project: %w", err)
-	}
-	b, _ := json.Marshal(status)
-	return textResult(string(b)), nil
+	}) (domain.BrainStatus, error) {
+		return brain.InitProject(ctx, p.ProjectPath, p.ClaudeMDPath)
+	})
 }
 
 // toolListKnowledge serves the list_knowledge tool: the stored entries of a project, optionally of one
 // kind.
 func (s *Server) toolListKnowledge(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
+	return withBrainJSON(s, "list_knowledge", args, func(brain ports.BrainService, p struct {
 		ProjectPath string `json:"projectPath"`
 		Kind        string `json:"kind"`
-	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: list_knowledge: invalid args: %w", err)
-	}
-	if s.brain == nil {
-		return callToolResult{}, fmt.Errorf("brain service not configured")
-	}
-	entries, err := s.brain.ListKnowledge(ctx, p.ProjectPath, p.Kind)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: list_knowledge: %w", err)
-	}
-	b, _ := json.Marshal(entries)
-	return textResult(string(b)), nil
+	}) ([]domain.ProjectKnowledge, error) {
+		return brain.ListKnowledge(ctx, p.ProjectPath, p.Kind)
+	})
 }
 
 // toolDeleteKnowledge serves the delete_knowledge tool: it removes one knowledge entry by id.
 func (s *Server) toolDeleteKnowledge(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
+	return withBrain(s, "delete_knowledge", args, func(brain ports.BrainService, p struct {
 		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: delete_knowledge: invalid args: %w", err)
-	}
-	if s.brain == nil {
-		return callToolResult{}, fmt.Errorf("brain service not configured")
-	}
-	if err := s.brain.DeleteKnowledge(ctx, p.ID); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: delete_knowledge: %w", err)
-	}
-	return textResult(`{"deleted":true}`), nil
+	}) (callToolResult, error) {
+		return textResult(`{"deleted":true}`), brain.DeleteKnowledge(ctx, p.ID)
+	})
 }
 
 // toolGetFileMap serves the get_file_map tool: the project's file map, narrowed to a focus area when
 // one is given.
 func (s *Server) toolGetFileMap(ctx context.Context, args json.RawMessage) (callToolResult, error) {
-	var p struct {
+	return withBrainJSON(s, "get_file_map", args, func(brain ports.BrainService, p struct {
 		ProjectPath string `json:"projectPath"`
 		FocusArea   string `json:"focusArea"`
-	}
-	if err := json.Unmarshal(args, &p); err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_file_map: invalid args: %w", err)
-	}
-	if s.brain == nil {
-		return callToolResult{}, fmt.Errorf("brain service not configured")
-	}
-	paths, err := s.brain.GetFileMap(ctx, p.ProjectPath, p.FocusArea)
-	if err != nil {
-		return callToolResult{}, fmt.Errorf("mcp: get_file_map: %w", err)
-	}
-	b, _ := json.Marshal(map[string]any{"filePaths": paths})
-	return textResult(string(b)), nil
+	}) (map[string]any, error) {
+		paths, err := brain.GetFileMap(ctx, p.ProjectPath, p.FocusArea)
+		return map[string]any{"filePaths": paths}, err
+	})
 }
 
 // toolGetOnboardingContext serves the get_onboarding_context tool: the short summary an agent reads
@@ -281,6 +235,11 @@ func (s *Server) toolGetOnboardingContext(ctx context.Context, args json.RawMess
 // brainToolDefs lists the knowledge tools (onboarding, focused context, search, ingest, list, delete,
 // file map, status) for tools/list.
 func brainToolDefs() []toolDef {
+	return append(baseBrainToolDefs(), lifecycleToolDefs()...)
+}
+
+// baseBrainToolDefs lists the knowledge tools that read and write single entries.
+func baseBrainToolDefs() []toolDef {
 	return []toolDef{
 		{
 			Name:        "get_onboarding_context",

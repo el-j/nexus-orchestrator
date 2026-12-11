@@ -38,6 +38,9 @@ func (s *Server) workspaceMiddleware(next http.Handler) http.Handler {
 func (s *Server) checkWorkspaceRequest(r *http.Request) *workspaceDenial {
 	switch {
 	case s.workspaces == nil:
+		if r.URL.Query().Get("workspaceId") != "" {
+			return &workspaceDenial{"workspace ID without configured roots", http.StatusBadRequest}
+		}
 		return nil
 	case strings.HasPrefix(r.URL.Path, "/v1/"):
 		return s.checkGatewayProject(r)
@@ -66,17 +69,27 @@ func (s *Server) checkGatewayProject(r *http.Request) *workspaceDenial {
 	return nil
 }
 
-// checkQueryProjects validates project selectors in the query string.
+// checkQueryProjects validates project selectors in the query string. With a workspaceId, a selector is a
+// path relative to that workspace; it is replaced by the daemon-side path before the handler reads it.
 func (s *Server) checkQueryProjects(r *http.Request) *workspaceDenial {
+	query := r.URL.Query()
+	id := query.Get("workspaceId")
 	for _, key := range []string{"projectPath", "project_path", "project"} {
-		for _, project := range r.URL.Query()[key] {
+		values := query[key]
+		for i, project := range values {
 			if project == "" || project == "*" {
 				continue
 			}
-			if _, err := s.workspaces.Resolve("", project); err != nil {
+			resolved, err := s.workspaces.Resolve(id, project)
+			if err != nil {
 				return errPathNotAllowed
 			}
+			values[i] = resolved
 		}
+	}
+	if id != "" {
+		query.Del("workspaceId")
+		r.URL.RawQuery = query.Encode()
 	}
 	return nil
 }
@@ -92,22 +105,19 @@ func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 	if json.Unmarshal(body, &fields) != nil {
 		return nil
 	}
-	var project string
-	for _, key := range []string{"projectPath", "project_path"} {
-		raw := fields[key]
-		if len(raw) == 0 {
-			continue
-		}
-		var value string
-		if json.Unmarshal(raw, &value) != nil {
-			return &workspaceDenial{"invalid project path", http.StatusBadRequest}
-		}
-		if value == "" || value == "*" {
-			continue
-		}
-		if project, err = s.workspaces.Resolve("", value); err != nil {
-			return errPathNotAllowed
-		}
+	var id string
+	if raw := fields["workspaceId"]; len(raw) > 0 && json.Unmarshal(raw, &id) != nil {
+		return &workspaceDenial{"invalid workspace ID", http.StatusBadRequest}
+	}
+	project, rewritten, denial := s.resolveProjectFields(fields, id)
+	if denial != nil {
+		return denial
+	}
+	if rewritten {
+		delete(fields, "workspaceId")
+		body, _ = json.Marshal(fields) // fields came from valid JSON
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		r.ContentLength = int64(len(body))
 	}
 	for _, key := range []string{"filePath", "claudeMDPath", "targetFile"} {
 		var file string
@@ -119,6 +129,32 @@ func (s *Server) checkBodyPaths(r *http.Request) *workspaceDenial {
 		}
 	}
 	return nil
+}
+
+// resolveProjectFields resolves every project path field of the body against the workspace, rewriting
+// the field in place. It returns the last project resolved and whether a field was rewritten for a workspace ID.
+func (s *Server) resolveProjectFields(fields map[string]json.RawMessage, id string) (project string, rewritten bool, denial *workspaceDenial) {
+	for _, key := range []string{"projectPath", "project_path"} {
+		raw := fields[key]
+		if len(raw) == 0 {
+			continue
+		}
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			return "", false, &workspaceDenial{"invalid project path", http.StatusBadRequest}
+		}
+		if value == "" || value == "*" {
+			continue
+		}
+		resolved, err := s.workspaces.Resolve(id, value)
+		if err != nil {
+			return "", false, errPathNotAllowed
+		}
+		project = resolved
+		fields[key], _ = json.Marshal(project) // a string always encodes
+		rewritten = rewritten || id != ""
+	}
+	return project, rewritten, nil
 }
 
 // checkBodyFile validates one file field against the resolved project.

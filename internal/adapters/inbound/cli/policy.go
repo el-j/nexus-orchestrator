@@ -36,7 +36,7 @@ func newPolicyShowCmd(orch ports.Orchestrator) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Print the project's policy as JSON",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			pm, err := policyManager(orch)
 			if err != nil {
 				return err
@@ -73,7 +73,7 @@ func newPolicySetCmd(orch ports.Orchestrator) *cobra.Command {
 		Example: `  nexus policy set --project /work/app --budget "Claude (subscription)=300000"
   nexus policy set --project /work/app --ladder coder=Ollama/*,Anthropic/claude-sonnet*
   nexus policy set --project /work/app --quota-threshold 0.8 --context-budget 8000`,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
 			if !f.Changed("quota-threshold") && !f.Changed("context-budget") && !f.Changed("history-budget") &&
 				len(budgets) == 0 && len(ladders) == 0 {

@@ -47,7 +47,7 @@ func NewClaudeJSONLReaderAt(baseDir string) *ClaudeJSONLReader {
 }
 
 // SourceName identifies this reader.
-func (r *ClaudeJSONLReader) SourceName() string { return "claude-jsonl" }
+func (*ClaudeJSONLReader) SourceName() string { return "claude-jsonl" }
 
 // claudeLine is the JSON structure of a single record in a Claude JSONL file.
 type claudeLine struct {
@@ -68,7 +68,7 @@ type claudeLine struct {
 
 // ReadActivities walks baseDir for JSONL files modified since the given time,
 // reads newly appended lines from each file, and returns parsed activities.
-func (r *ClaudeJSONLReader) ReadActivities(ctx context.Context, since time.Time) ([]domain.AIActivity, error) {
+func (r *ClaudeJSONLReader) ReadActivities(_ context.Context, since time.Time) ([]domain.AIActivity, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -105,7 +105,7 @@ func (r *ClaudeJSONLReader) ReadActivities(ctx context.Context, since time.Time)
 
 // readNewLines opens path, seeks to offset, reads all complete new lines, and
 // returns activities together with the updated file offset.
-func (r *ClaudeJSONLReader) readNewLines(path string, offset int64, since time.Time) ([]domain.AIActivity, int64, error) {
+func (*ClaudeJSONLReader) readNewLines(path string, offset int64, since time.Time) ([]domain.AIActivity, int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, offset, fmt.Errorf("activity_claude: open: %w", err)

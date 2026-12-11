@@ -21,6 +21,29 @@ func read(t *testing.T, rel string) string {
 	return string(b)
 }
 
+// readGlob returns the text of every non-test Go file matching the pattern (relative to the
+// repository root), in name order. A surface is a set of files, not one filename, so splitting a
+// large file never makes a capability look removed.
+func readGlob(t *testing.T, pattern string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(root, pattern))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no files match %s (%v)", pattern, err)
+	}
+	var sb strings.Builder
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sb.Write(b)
+	}
+	return sb.String()
+}
+
 // documents returns the repository's human-facing text files.
 func documents(t *testing.T) []string {
 	t.Helper()
@@ -121,7 +144,7 @@ func TestDownloadsPageNamesTheFilesTheReleaseWorkflowPublishes(t *testing.T) {
 		t.Fatalf("could not read the release naming from publish.yml: %+v", facts)
 	}
 	// The page is its template plus the static asset tables it imports.
-	page := read(t, "docs/src/views/DownloadsView.vue") + read(t, "docs/src/data/downloads.ts")
+	page := read(t, "docs/src/views/DownloadsView.vue") + read(t, "docs/src/composables/useDownloads.ts") + read(t, "docs/src/data/downloads.ts")
 
 	files := regexp.MustCompile(`file:\s*'([^']+)'`).FindAllStringSubmatch(page, -1)
 	if len(files) == 0 {
@@ -188,7 +211,7 @@ func TestReleaseWorkflowEmbedsFullUIInCLIDaemonAndEnforcesCoverageGate(t *testin
 	}
 
 	ci := read(t, ".github/workflows/ci.yml")
-	for _, want := range []string{"http://wails.localhost", "wails://wails", `cd "$HOME"`, `CGO_ENABLED=1 CGO_CFLAGS="-DSQLITE_ENABLE_FTS5" CGO_LDFLAGS="-lm" go build ./cmd/nexus-daemon/...`} {
+	for _, want := range []string{"http://wails.localhost", "wails://localhost", `cd "$HOME"`, `CGO_ENABLED=1 CGO_CFLAGS="-DSQLITE_ENABLE_FTS5" CGO_LDFLAGS="-lm" go build ./cmd/nexus-daemon/...`} {
 		if !strings.Contains(ci, want) {
 			t.Errorf("ci.yml must verify %s", want)
 		}
@@ -207,14 +230,14 @@ func TestDockerfileAndReleaseConfigInvariants(t *testing.T) {
 	if strings.Contains(rpCfg, `"release-as"`) {
 		t.Error("release-please-config.json must not pin release-as")
 	}
-	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json", "wails.json"} {
+	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json"} {
 		if !strings.Contains(rpCfg, want) {
 			t.Errorf("release-please-config.json must include %s in extra-files", want)
 		}
 	}
 
 	vsync := read(t, "scripts/version-sync.sh")
-	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json", "wails.json"} {
+	for _, want := range []string{"frontend/package.json", "vscode-extension/package.json", "github-action/package.json", "docs/package.json"} {
 		if !strings.Contains(vsync, want) {
 			t.Errorf("scripts/version-sync.sh must stamp %s", want)
 		}
@@ -229,7 +252,7 @@ func TestDockerfileAndReleaseConfigInvariants(t *testing.T) {
 	}
 	desktopJob := wf[desktopIdx:vscodeIdx]
 	if !strings.Contains(desktopJob, "scripts/version-sync.sh") {
-		t.Error("publish.yml build-desktop must run scripts/version-sync.sh before wails build")
+		t.Error("publish.yml build-desktop must run scripts/version-sync.sh before the desktop build")
 	}
 	vscodeJob := wf[vscodeIdx:smokeIdx]
 	syncPos := strings.Index(vscodeJob, "scripts/version-sync.sh")

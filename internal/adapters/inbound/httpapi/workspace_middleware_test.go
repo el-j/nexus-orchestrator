@@ -93,7 +93,7 @@ func TestWorkspaceMiddlewareLeavesOtherPathsAlone(t *testing.T) {
 
 func TestWorkspaceMiddlewareUnreadableBody(t *testing.T) {
 	handler, _, _ := workspaceServer(t)
-	req := httptest.NewRequest(http.MethodPost, "/api/brain/ingest", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/brain/ingest", http.NoBody)
 	req.Body = io.NopCloser(failingBody{})
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -146,7 +146,7 @@ func TestPathDenialsFromServicesBecomeForbidden(t *testing.T) {
 		t.Errorf("init: %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	serveWithBrain(deny, httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/p", nil), rec)
+	serveWithBrain(deny, httptest.NewRequest(http.MethodGet, "/api/brain/onboarding?projectPath=/p", http.NoBody), rec)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("onboarding: %d", rec.Code)
 	}

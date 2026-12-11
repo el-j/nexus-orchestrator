@@ -4,36 +4,30 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Plans</h1>
-        <p class="text-xs text-slate-500">
-          <span class="font-semibold text-cyan-400">{{ plans.length }}</span>
-          discovered across
-          <span class="font-semibold text-cyan-400">{{ Object.keys(projectGroups).length }}</span>
-          project{{ Object.keys(projectGroups).length !== 1 ? 's' : '' }}
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          @click="allCollapsed ? expandAll() : collapseAll()"
-        >
-          {{ allCollapsed ? '⊞ Expand All' : '⊟ Collapse All' }}
-        </button>
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          :disabled="loading"
-          @click="scan"
-        >
-          <UiIcon name="search" :class="['text-xs mr-1', loading && 'animate-spin']" />
-          {{ loading ? 'Scanning…' : 'Scan Now' }}
-        </button>
-      </div>
-    </header>
+    <PageHeader title="Plans">
+      <span class="font-semibold text-cyan-400">{{ plans.length }}</span>
+      discovered across
+      <span class="font-semibold text-cyan-400">{{ Object.keys(projectGroups).length }}</span>
+      project{{ Object.keys(projectGroups).length !== 1 ? 's' : '' }}
+      <template #actions>
+        <div class="flex items-center gap-2">
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            @click="allCollapsed ? expandAll() : collapseAll()"
+          >
+            {{ allCollapsed ? '⊞ Expand All' : '⊟ Collapse All' }}
+          </button>
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            :disabled="loading"
+            @click="scan"
+          >
+            <UiIcon name="search" :class="['text-xs mr-1', loading && 'animate-spin']" />
+            {{ loading ? 'Scanning…' : 'Scan Now' }}
+          </button>
+        </div>
+      </template>
+    </PageHeader>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto p-5">
@@ -65,19 +59,10 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="loading && plans.length === 0" class="flex items-center justify-center py-16">
-        <div
-          class="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"
-        ></div>
-      </div>
+      <UiSpinner v-if="loading && plans.length === 0" padding="py-16" />
 
       <!-- Error -->
-      <div
-        v-else-if="error"
-        class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-4"
-      >
-        {{ error }}
-      </div>
+      <UiErrorNotice v-else-if="error">{{ error }}</UiErrorNotice>
 
       <!-- Empty state -->
       <div
@@ -244,17 +229,20 @@
 </template>
 
 <script setup lang="ts">
+import UiSpinner from '../ui/UiSpinner.vue';
+import UiErrorNotice from '../ui/UiErrorNotice.vue';
+import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { computed, ref, watch } from 'vue';
 import { useToast } from '../composables/useToast';
 import ProjectBrainCard from '../components/ProjectBrainCard.vue';
 import { useDiscoveredPlans } from '../composables/useDiscoveredPlans';
+import { usePlanGroups, projectStats } from '../composables/usePlanGroups';
 import { currentProject } from '../composables/useProjectState';
 import { createDraft } from '../types/wails';
-import type { PlanFileKind, DiscoveredPlanFile } from '../types/domain';
+import type { DiscoveredPlanFile } from '../types/domain';
 import {
   kindLabel,
-  extractParentPlan,
   basename,
   truncate,
   formatDate,
@@ -290,110 +278,9 @@ const allCollapsed = computed(() => {
   return keys.length > 0 && keys.every((k) => collapsedProjects.value.has(k));
 });
 
-function projectStats(data: {
-  nexus?: DiscoveredPlanFile;
-  planGroups: [string, DiscoveredPlanFile[]][];
-  others: DiscoveredPlanFile[];
-}) {
-  const planCount = data.planGroups.length;
-  const taskCount = data.planGroups.reduce((sum, [, files]) => sum + files.length, 0);
-  const otherCount = data.others.length;
-  const hasActive =
-    data.nexus?.isActive ||
-    data.planGroups.some(([, files]) => files.some((f) => f.isActive)) ||
-    data.others.some((f) => f.isActive);
-  return { planCount, taskCount, otherCount, hasActive };
-}
-
-// --- Kind filtering ---
-const activeFilters = ref<Set<PlanFileKind>>(new Set());
-
-function toggleFilter(kind: PlanFileKind) {
-  if (activeFilters.value.has(kind)) {
-    activeFilters.value.delete(kind);
-  } else {
-    activeFilters.value.add(kind);
-  }
-  // Trigger Vue reactivity on Set change
-  activeFilters.value = new Set(activeFilters.value);
-}
-
-const availableKinds = computed<PlanFileKind[]>(() => {
-  const kinds = new Set<PlanFileKind>();
-  for (const plan of plans.value) kinds.add(plan.kind);
-  return [
-    ...[...kinds].filter((k) => k === 'nexus'),
-    ...[...kinds].filter((k) => k === 'claude-task'),
-    ...[...kinds].filter((k) => k === 'claude'),
-    ...[...kinds].filter((k) => k === 'cursor'),
-    ...[...kinds].filter((k) => k === 'mcp-config'),
-    ...[...kinds].filter((k) => k === 'crewai'),
-    ...[...kinds].filter((k) => k === 'markdown'),
-  ];
-});
-
-const projectGroups = computed(() => {
-  const map: Record<
-    string,
-    {
-      nexus?: DiscoveredPlanFile;
-      planGroups: [string, DiscoveredPlanFile[]][];
-      others: DiscoveredPlanFile[];
-    }
-  > = {};
-  const allProjectPaths = [...new Set(plans.value.map((p) => p.projectPath || '(unknown)'))];
-  for (const proj of allProjectPaths) {
-    const projectPlans = plans.value.filter((p) => p.projectPath === proj);
-    const nexus = projectPlans.find((p) => p.kind === 'nexus');
-    const taskFiles = projectPlans.filter((p) => p.kind === 'claude-task');
-    const others = projectPlans.filter((p) => p.kind !== 'nexus' && p.kind !== 'claude-task');
-
-    const groups: Record<string, DiscoveredPlanFile[]> = {};
-    for (const f of taskFiles) {
-      const planId = extractParentPlan(f) ?? 'ungrouped';
-      if (!groups[planId]) groups[planId] = [];
-      groups[planId].push(f);
-    }
-    for (const key of Object.keys(groups)) {
-      groups[key].sort((a, b) => {
-        const numA = parseInt(a.path.match(/TASK-(\d+)/)?.[1] ?? '0');
-        const numB = parseInt(b.path.match(/TASK-(\d+)/)?.[1] ?? '0');
-        return numB - numA;
-      });
-    }
-    const sortedGroups = Object.entries(groups).sort(([a], [b]) => {
-      if (a === 'ungrouped') return 1;
-      if (b === 'ungrouped') return -1;
-      // Group keys are "PLAN-<n>" (see extractParentPlan) or "ungrouped", handled above.
-      return Number(b.slice('PLAN-'.length)) - Number(a.slice('PLAN-'.length));
-    });
-    map[proj] = { nexus, planGroups: sortedGroups, others };
-  }
-  return map;
-});
-
-// Apply active filters to projectGroups
-const filteredProjectGroups = computed(() => {
-  if (activeFilters.value.size === 0) return projectGroups.value;
-  const filtered: typeof projectGroups.value = {};
-  for (const [proj, group] of Object.entries(projectGroups.value)) {
-    const nexus = group.nexus && activeFilters.value.has('nexus') ? group.nexus : undefined;
-    const planGroups = group.planGroups
-      .map(
-        ([planId, files]) =>
-          [planId, files.filter(() => activeFilters.value.has('claude-task'))] as [
-            string,
-            DiscoveredPlanFile[],
-          ],
-      )
-      .filter(([_, files]) => files.length > 0);
-    const others = group.others.filter((f) => activeFilters.value.has(f.kind));
-    if (nexus || planGroups.length > 0 || others.length > 0) {
-      filtered[proj] = { nexus, planGroups, others };
-    }
-  }
-  return filtered;
-});
+// --- Kind filtering and grouping by project ---
+const { activeFilters, toggleFilter, availableKinds, projectGroups, filteredProjectGroups } =
+  usePlanGroups(plans);
 
 // Promote plan task to nexus queue
 const promoting = ref<string | null>(null);

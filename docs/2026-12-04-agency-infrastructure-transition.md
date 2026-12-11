@@ -10,6 +10,39 @@ Nexus remains useful independently of Virtual Agency: a local-first execution co
 
 The intended destination is not necessarily many network daemons. `internal/bootstrap/runtime.go` currently composes the services in one process. Keep that deployment unless scaling, fault isolation or independent lifecycle needs justify a split; the standalone binaries do not by themselves prove distributed state consistency.
 
+## Decision D1: who owns what (decided 2026-12-06, owner)
+
+Nexus is the complete system for agentic work. Virtual Agency (VA) is the control instance that sets up and runs an agency on top of it.
+
+**Nexus owns** everything that makes agents do work well, each as its own small, well-named service behind the one contract:
+
+- retrieval (RAG) and the project brain, with provenance, refresh, retention and deletion;
+- token optimisation: context budgets, history trimming, tailoring to the model tier;
+- agent handling: sessions, claims, heartbeats, the agent loop, verification and self-healing;
+- providers: discovery, health, lifecycle, secrets, and deterministic routing by role and ladder;
+- auto-shifting between models and providers (fallback chains, cooldowns, subscription limits);
+- intercommunication between agents and clients (REST, MCP, SSE, CLI, editor).
+
+**VA owns** the agency: self-created teams, hired knowledge, the implementation of each project, and the end-user authorisation. It may use one or several Nexus connections (one per project, team or provider group).
+
+**Both directions are optional.** VA must work alone, with its own native execution path. Nexus must work with no VA at all. Nexus makes VA better at complex workloads by separating them across providers and models; that is an enhancement VA can switch on, never a dependency.
+
+**Consequences for the contract**
+
+- The contract is addressed to any client, not to VA only: VA, the editor extension, CI and CLIs are all consumers of the same versioned surface.
+- Nexus exposes capabilities (what this daemon can do, which version) so a client can adapt; VA never assumes a Nexus feature without asking.
+- VA's end-user identity never reaches Nexus as a trust decision. Nexus authenticates the calling service and scopes it to projects; it does not know VA's users.
+- A VA with several Nexus connections treats each as an independent endpoint with its own capabilities and health.
+- Nothing in Nexus may require VA state to run a task; nothing in VA may require Nexus to run a workflow.
+
+## Decision D2: UI sunset policy (decided 2026-12-07, owner)
+
+**Keep both.** The desktop app and the full `/app/` UI stay and nothing is removed in v0.16.0. A small operator UI (daemon, router, brain, runner) and a headless image ship next to them. Any later sunset is announced separately with a written window, a bookmark migration and a rollback, and only once the operator UI covers every flow the old UI offers (the inventory of TASK-704 decides that). Until then the surface matrix keeps its desktop and frontend columns; exemptions are explicit per capability, not blanket.
+
+## Decision D3: authentication between VA and Nexus (decided 2026-12-07, owner)
+
+**Static service tokens with scopes.** Keep bearer tokens for the API and MCP endpoints and add scopes (at least read, submit and admin) with an optional per-project binding. TLS is terminated by a reverse proxy and documented, not built into the daemon. VA end-user authorisation stays in VA; Nexus only sees service credentials. Mutual TLS is not part of v0.16.0. Scopes (read, submit, admin) are built on REST (`docs/scoped-access.md`); per-project binding and scoped MCP tools are not, so a multi-tenant claim stays gated and is not made in v0.16.0 (TASK-709).
+
 ## 1. Decide and publish the service contract
 
 1. Inventory actual REST routes in `internal/adapters/inbound/httpapi/routes.go`, gateway `/v1`, MCP tools, CLIs, editor extension and Wails bindings. Record payloads, errors, auth, pagination, streaming, cancellation, defaults and state ownership. Separate supported contracts from internal implementation.

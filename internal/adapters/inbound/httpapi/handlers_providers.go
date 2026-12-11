@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -13,7 +14,7 @@ import (
 )
 
 // handleProviders lists the providers the daemon knows with their models and health.
-func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleProviders(w http.ResponseWriter, _ *http.Request) {
 	providers, err := s.orch.GetProviders()
 	if err != nil {
 		log.Printf("httpapi: get providers: %v", err)
@@ -51,16 +52,8 @@ func (s *Server) handleRegisterProvider(w http.ResponseWriter, r *http.Request) 
 // handleRemoveProvider unregisters a running provider by name.
 func (s *Server) handleRemoveProvider(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
-	if err := s.orch.RemoveProvider(name); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "provider not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: remove provider %s: %v", name, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.RemoveProvider(name)
+	writeNoContentOrError(w, err, "provider not found", fmt.Sprintf("remove provider %s", name))
 }
 
 // handleProviderModels lists the models one provider offers.
@@ -128,12 +121,22 @@ func (s *Server) handleListProviderConfigs(w http.ResponseWriter, r *http.Reques
 // handleUpdateProviderConfig changes a stored configuration; an omitted key keeps the stored one.
 func (s *Server) handleUpdateProviderConfig(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var cfg domain.ProviderConfig
-	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+	// A body that leaves apiKey out keeps the stored key; an explicit empty string clears it. The service
+	// cannot tell the two apart, so an omitted key is sent as the masked placeholder, which means "unchanged".
+	var body struct {
+		domain.ProviderConfig
+		APIKey *string `json:"apiKey"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSONError(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	cfg := body.ProviderConfig
 	cfg.ID = id
+	cfg.APIKey = domain.MaskedSecretPrefix
+	if body.APIKey != nil {
+		cfg.APIKey = *body.APIKey
+	}
 	updated, err := s.orch.UpdateProviderConfig(r.Context(), cfg)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -150,20 +153,12 @@ func (s *Server) handleUpdateProviderConfig(w http.ResponseWriter, r *http.Reque
 // handleRemoveProviderConfig deletes a stored configuration; 404 when it does not exist.
 func (s *Server) handleRemoveProviderConfig(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if err := s.orch.RemoveProviderConfig(r.Context(), id); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "provider config not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: remove provider config %s: %v", id, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.RemoveProviderConfig(r.Context(), id)
+	writeNoContentOrError(w, err, "provider config not found", fmt.Sprintf("remove provider config %s", id))
 }
 
 // handleGetDiscoveredProviders lists what the last scan found on this machine, without scanning again.
-func (s *Server) handleGetDiscoveredProviders(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetDiscoveredProviders(w http.ResponseWriter, _ *http.Request) {
 	providers, err := s.orch.GetDiscoveredProviders()
 	if err != nil {
 		writeJSONError(w, "failed to get discovered providers", http.StatusInternalServerError)

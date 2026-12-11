@@ -96,7 +96,7 @@ func (a *Adapter) ContextLimit(ctx context.Context) int {
 
 // Ping checks whether the provider is reachable by hitting the /models endpoint.
 func (a *Adapter) Ping(ctx context.Context) bool {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+"/models", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+"/models", http.NoBody)
 	if err != nil {
 		return false
 	}
@@ -131,7 +131,7 @@ func (a *Adapter) fetchModels(ctx context.Context, quick bool) ([]string, error)
 		ctx, cancel = context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+"/models", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+"/models", http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("%s: build models request: %w", a.name, err)
 	}

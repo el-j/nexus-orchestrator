@@ -11,7 +11,12 @@ export const HISTORY_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>([
 
 /** A value of the history filter bar: every finished state, or all of them. */
 export type HistoryFilterValue =
-  'ALL' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'TOO_LARGE' | 'NO_PROVIDER';
+  | 'ALL'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'TOO_LARGE'
+  | 'NO_PROVIDER';
 
 /** The buttons of the history filter bar, in display order. */
 export const HISTORY_FILTERS: { label: string; value: HistoryFilterValue }[] = [

@@ -19,7 +19,7 @@ func TestGatewayMountedUnderV1(t *testing.T) {
 	t.Cleanup(ts.Close)
 
 	get := func(path, auth string) (int, string) {
-		req, _ := http.NewRequest(http.MethodGet, ts.URL+path, nil)
+		req, _ := http.NewRequest(http.MethodGet, ts.URL+path, http.NoBody)
 		if auth != "" {
 			req.Header.Set("Authorization", auth)
 		}
@@ -44,7 +44,7 @@ func TestGatewayMountedUnderV1(t *testing.T) {
 
 	bare := httptest.NewServer(httpapi.NewServer(&mockOrchestrator{}, nil, nil).Handler())
 	t.Cleanup(bare.Close)
-	req, _ := http.NewRequest(http.MethodGet, bare.URL+"/v1/models", nil)
+	req, _ := http.NewRequest(http.MethodGet, bare.URL+"/v1/models", http.NoBody)
 	req.Header.Set("Authorization", "Bearer tok")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

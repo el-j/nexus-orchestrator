@@ -21,12 +21,7 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       // Measure ALL application source, not a hand-picked pair of files.
       include: ['src/**/*.{ts,vue}'],
-      exclude: [
-        'src/**/*.{spec,test}.ts',
-        'src/test/**',
-        'src/wailsjs/**', // generated Wails bindings
-        'src/**/*.d.ts',
-      ],
+      exclude: ['src/**/*.{spec,test}.ts', 'src/test/**', 'src/**/*.d.ts'],
       // Ratchet: raise these when coverage rises, never lower them.
       thresholds: { statements: 100, lines: 100, functions: 100, branches: 100 },
     },

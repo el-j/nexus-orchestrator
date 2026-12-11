@@ -298,21 +298,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed } from 'vue';
 import UiSkeleton from '../ui/UiSkeleton.vue';
 import { useToast } from '../composables/useToast';
 import { useTasks } from '../composables/useTasks';
 import { useProviders } from '../composables/useProviders';
 import { useAISessions } from '../composables/useAISessions';
 import { currentProject } from '../composables/useProjectState';
+import { useMissionHistory } from '../composables/useMissionHistory';
+import { useWorkTasks, WORK_FILTERS } from '../composables/useWorkTasks';
+import { baseName as basename } from '../utils/path';
 import {
-  HISTORY_FILTERS,
-  HISTORY_STATUSES,
-  STATUS_PRIORITY,
-  type HistoryFilterValue,
-} from '../utils/taskStatus';
-import { getAllTasks } from '../types/wails';
-import type { Task, AISession } from '../types/domain';
+  formatContextLimit,
+  formatDuration,
+  formatRelativeTime,
+  formatSessionStatus,
+} from '../utils/missionFormat';
+import type { Task } from '../types/domain';
 import TaskStatusBadge from '../components/TaskStatusBadge.vue';
 import TaskDetailDrawer from '../components/TaskDetailDrawer.vue';
 import TaskSubmitForm from '../components/TaskSubmitForm.vue';
@@ -336,13 +338,7 @@ const tasks = computed(() => inProject(allTasks.value));
 const sessions = computed(() => inProject(allSessions.value));
 
 // --- Work filter (Active Work section) ---
-type WorkFilterValue = 'all' | 'active' | 'drafts';
-const workFilters: { label: string; value: WorkFilterValue }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Active', value: 'active' },
-  { label: 'Drafts/Backlog', value: 'drafts' },
-];
-const workFilter = ref<WorkFilterValue>('all');
+const workFilters = WORK_FILTERS;
 const promoting = ref<string | null>(null);
 
 async function handlePromote(id: string) {
@@ -362,91 +358,25 @@ async function handlePromote(id: string) {
 }
 
 // --- Recent history ---
-const recentHistory = ref<Task[]>([]);
-const allHistory = ref<Task[]>([]);
-const showAllHistory = ref(false);
+const {
+  recentHistory,
+  historyFilters,
+  historyFilter,
+  showAllHistory,
+  displayedHistory,
+  refreshHistory,
+} = useMissionHistory(inProject);
 
-const historyFilters = HISTORY_FILTERS;
-const historyFilter = ref<HistoryFilterValue>('ALL');
-
-let historyInterval: ReturnType<typeof setInterval> | undefined;
-
-async function refreshHistory() {
-  try {
-    const all = (await getAllTasks()) ?? [];
-    allHistory.value = all.filter((t) => HISTORY_STATUSES.has(t.status));
-    const oneHourAgo = Date.now() - 3_600_000;
-    recentHistory.value = all.filter(
-      (t) =>
-        (t.status === 'COMPLETED' || t.status === 'FAILED') &&
-        new Date(t.updatedAt).getTime() > oneHourAgo,
-    );
-  } catch {
-    // silently ignore — queue tasks are the primary source
-  }
-}
-
-onMounted(() => {
-  refreshHistory();
-  historyInterval = setInterval(refreshHistory, 30_000);
-});
-onUnmounted(() => {
-  clearInterval(historyInterval);
-});
-
-// --- Status bar counts ---
+// --- Status bar counts and the Active Work list ---
 const activeAgentCount = computed(
   () => sessions.value.filter((s) => s.status === 'active' || s.status === 'idle').length,
 );
-const queuedCount = computed(
-  () => tasks.value.filter((t) => t.status === 'QUEUED' || t.status === 'WAITING').length,
-);
-const processingCount = computed(() => tasks.value.filter((t) => t.status === 'PROCESSING').length);
 const activeProviderCount = computed(() => providers.value.filter((p) => p.active).length);
-
-// --- Sorted task list (queue + recent history) ---
-
-const sortedTasks = computed(() => {
-  const ids = new Set<string>();
-  const merged: Task[] = [];
-  // Queue tasks first
-  for (const t of tasks.value) {
-    ids.add(t.id);
-    merged.push(t);
-  }
-  // Add recent history not already in queue
-  for (const t of inProject(recentHistory.value)) {
-    if (!ids.has(t.id)) {
-      merged.push(t);
-    }
-  }
-  return merged.sort(
-    (a, b) => (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99),
-  );
-});
-
-// --- Filtered work tasks ---
-const filteredWorkTasks = computed(() => {
-  if (workFilter.value === 'active') {
-    return sortedTasks.value.filter(
-      (t) => t.status === 'PROCESSING' || t.status === 'QUEUED' || t.status === 'WAITING',
-    );
-  }
-  if (workFilter.value === 'drafts') {
-    return sortedTasks.value.filter((t) => t.status === 'DRAFT' || t.status === 'BACKLOG');
-  }
-  return sortedTasks.value;
-});
-
-// --- History display ---
-const displayedHistory = computed(() => {
-  if (!showAllHistory.value) {
-    return inProject(recentHistory.value).slice(0, 10);
-  }
-  const history = inProject(allHistory.value);
-  if (historyFilter.value === 'ALL') return history;
-  return history.filter((t) => t.status === historyFilter.value);
-});
+const recentInProject = computed(() => inProject(recentHistory.value));
+const { workFilter, filteredWorkTasks, queuedCount, processingCount } = useWorkTasks(
+  tasks,
+  recentInProject,
+);
 
 // --- Detail drawer ---
 const detailOpen = ref(false);
@@ -464,37 +394,5 @@ function onCancelled() {
 
 function handleSubmitted() {
   refreshTasks();
-}
-
-// --- Helpers ---
-function formatRelativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  if (diff < 60_000) return 'just now';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
-  return new Date(iso).toLocaleDateString();
-}
-
-function formatDuration(ms?: number): string {
-  if (!ms) return '';
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
-function formatContextLimit(limit: number): string {
-  return `${Math.round(limit / 1024)}k ctx`;
-}
-
-function formatSessionStatus(session: AISession): string {
-  if (session.status === 'active') return 'active';
-  if (session.status === 'disconnected') return 'disconnected';
-  // idle — show how long
-  const diff = Date.now() - new Date(session.lastActivity).getTime();
-  if (diff < 60_000) return 'active';
-  return `idle ${Math.floor(diff / 60_000)}m`;
-}
-
-function basename(path: string): string {
-  return path.split('/').filter(Boolean).pop() || path;
 }
 </script>

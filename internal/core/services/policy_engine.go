@@ -185,7 +185,7 @@ func (o *OrchestratorService) recordOutcome(taskID string, status domain.TaskSta
 }
 
 // pruneTaskMemories deletes the oldest task entries beyond MaxTaskMemories.
-func (o *OrchestratorService) pruneTaskMemories(ctx context.Context, b ports.BrainService, projectPath string) {
+func (*OrchestratorService) pruneTaskMemories(ctx context.Context, b ports.BrainService, projectPath string) {
 	entries, err := b.ListKnowledge(ctx, projectPath, string(domain.KnowledgeLearning))
 	if err != nil {
 		return

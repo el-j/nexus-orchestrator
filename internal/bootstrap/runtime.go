@@ -4,20 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
-	"nexus-orchestrator/internal/adapters/inbound/gateway"
 	"nexus-orchestrator/internal/adapters/inbound/httpapi"
 	"nexus-orchestrator/internal/adapters/inbound/mcp"
-	"nexus-orchestrator/internal/adapters/outbound/activity_claude"
-	"nexus-orchestrator/internal/adapters/outbound/activity_continue"
-	"nexus-orchestrator/internal/adapters/outbound/activity_network"
 	"nexus-orchestrator/internal/adapters/outbound/cmd_runner"
-	"nexus-orchestrator/internal/adapters/outbound/embedding_client"
 	"nexus-orchestrator/internal/adapters/outbound/fs_watcher"
 	"nexus-orchestrator/internal/adapters/outbound/fs_workspace"
 	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
@@ -35,82 +29,6 @@ const (
 	DefaultIdempotencyRetention = 7 * 24 * time.Hour
 )
 
-// Config holds the startup parameters shared by every nexus entry point.
-type Config struct {
-	DBPath               string        // SQLite file (NEXUS_DB_PATH)
-	ListenAddr           string        // REST API address (NEXUS_LISTEN_ADDR)
-	MCPAddr              string        // MCP server address (NEXUS_MCP_ADDR)
-	ScanInterval         time.Duration // provider re-scan period (NEXUS_SCAN_INTERVAL)
-	IdempotencyRetention time.Duration // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
-	WorkspaceRoots       []string      // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
-}
-
-// ConfigFromEnv reads the configuration from the environment. A scan interval
-// that does not parse or is not positive falls back to the default (a
-// non-positive interval would panic time.NewTicker).
-func ConfigFromEnv() Config {
-	cfg := Config{
-		DBPath:               os.Getenv("NEXUS_DB_PATH"),
-		ListenAddr:           os.Getenv("NEXUS_LISTEN_ADDR"),
-		MCPAddr:              os.Getenv("NEXUS_MCP_ADDR"),
-		ScanInterval:         DefaultScanInterval,
-		IdempotencyRetention: DefaultIdempotencyRetention,
-	}
-	if v := os.Getenv("NEXUS_SCAN_INTERVAL"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil && d > 0 {
-			cfg.ScanInterval = d
-		}
-	}
-	if v := os.Getenv("NEXUS_WORKSPACE_ROOTS"); v != "" {
-		cfg.WorkspaceRoots = filepath.SplitList(v)
-	}
-	if v := os.Getenv("NEXUS_IDEMPOTENCY_RETENTION"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil && d > 0 {
-			cfg.IdempotencyRetention = d
-		}
-	}
-	return cfg.withDefaults()
-}
-
-// DefaultDBPath is where the database lives when NEXUS_DB_PATH is not set: one file shared by
-// every project, ~/.nexus/nexus.db. A relative "nexus.db" would be created in whatever directory the
-// process happens to start in, which for a desktop app launched from Finder is "/" and fails.
-// A nexus.db in the working directory is still used while no shared database exists, so
-// existing setups keep their data.
-func DefaultDBPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return "nexus.db"
-	}
-	shared := filepath.Join(home, ".nexus", "nexus.db")
-	if _, err := os.Stat(shared); err != nil {
-		if _, err := os.Stat("nexus.db"); err == nil {
-			return "nexus.db"
-		}
-	}
-	return shared
-}
-
-// withDefaults fills every empty field of the configuration with its default.
-func (c Config) withDefaults() Config {
-	if c.DBPath == "" {
-		c.DBPath = DefaultDBPath()
-	}
-	if c.ListenAddr == "" {
-		c.ListenAddr = DefaultListenAddr
-	}
-	if c.MCPAddr == "" {
-		c.MCPAddr = DefaultMCPAddr
-	}
-	if c.ScanInterval <= 0 {
-		c.ScanInterval = DefaultScanInterval
-	}
-	if c.IdempotencyRetention <= 0 {
-		c.IdempotencyRetention = DefaultIdempotencyRetention
-	}
-	return c
-}
-
 // Runtime is a fully wired nexus process: the orchestration services plus the
 // REST and MCP servers, background scanners and the workspace watcher. It is the
 // single composition root shared by the desktop app and the headless daemon.
@@ -119,6 +37,8 @@ type Runtime struct {
 	Orchestrator *services.OrchestratorService
 	Brain        *services.BrainServiceImpl
 	Activity     *services.ActivityService
+	// Capabilities reports the build, API version, auth mode and capabilities of this daemon.
+	Capabilities *services.CapabilityService
 	// Watcher is nil when the filesystem watcher could not be created.
 	Watcher *fs_watcher.Watcher
 
@@ -175,10 +95,11 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	brain.SetWorkspaces(workspacePolicy)
 	configureEmbedding(brain)
 	orch := services.NewOrchestrator(discoverySvc, repo, writer, sessionRepo,
-		services.WithCommandRunner(cmd_runner.New()), services.WithBrain(brain),
+		services.WithCommandRunner(CommandRunner(cfg)), services.WithBrain(brain),
 		services.WithIdempotencyRetention(cfg.IdempotencyRetention), services.WithWorkspaces(workspacePolicy))
 	orch.WithProviderFactory(BuildProviderFromConfig)
 	rt.Orchestrator = orch
+	rt.Capabilities = services.NewCapabilityService(cfg.Build, orch, workspacePolicy, brain != nil)
 
 	providerConfigRepo := repo_sqlite.NewProviderConfigRepo(repo)
 	orch.WithProviderConfigRepo(providerConfigRepo)
@@ -225,18 +146,19 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
-			Activity:   rt.Activity,
-			LogHub:     logHub,
-			MCPAddr:    cfg.MCPAddr,
-			Workspaces: workspacePolicy,
-			Gateway:    gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
+			Activity:     rt.Activity,
+			LogHub:       logHub,
+			MCPAddr:      cfg.MCPAddr,
+			Workspaces:   workspacePolicy,
+			Capabilities: rt.Capabilities,
+			Gateway:      gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
 		}); err != nil {
 			log.Printf("httpapi: %v", err)
 			rt.fail(fmt.Errorf("http api: %w", err))
 		}
 	})
 	rt.goRun(func() {
-		if err := mcp.StartMCPServerWithWorkspaces(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy); err != nil {
+		if err := mcp.StartMCPServerWithCapabilities(runCtx, orch, rt.Brain, cfg.MCPAddr, workspacePolicy, rt.Capabilities); err != nil {
 			log.Printf("mcp: %v", err)
 			rt.fail(fmt.Errorf("mcp server: %w", err))
 		}
@@ -332,77 +254,12 @@ func (r *Runtime) Close() {
 	})
 }
 
-// activityReaders returns the passive activity sources present on this machine:
-// Claude and Continue session logs when their folders exist, plus network probes.
-func activityReaders() []ports.ActivityReader {
-	var readers []ports.ActivityReader
-	if homeDir, err := os.UserHomeDir(); err == nil {
-		if _, err := os.Stat(filepath.Join(homeDir, ".claude")); err == nil {
-			readers = append(readers, activity_claude.NewClaudeJSONLReader(), activity_claude.NewClaudeHistoryReader())
-		}
-		if _, err := os.Stat(filepath.Join(homeDir, ".continue")); err == nil {
-			readers = append(readers, activity_continue.NewContinueSessionReader())
-		}
+// CommandRunner returns the runner for verification commands: the plain shell runner, or, when
+// NEXUS_VERIFY_ALLOW names programs, one that refuses every command outside that scope.
+func CommandRunner(cfg Config) ports.CommandRunner {
+	plain := cmd_runner.New()
+	if len(cfg.VerifyAllow) == 0 {
+		return plain
 	}
-	return append(readers, activity_network.NewNetworkProbeReader())
-}
-
-// FormatBanner builds the human- and AI-readable "ready" box printed at startup.
-// headline is the first line, for example "v1.2.3 — ready".
-func FormatBanner(headline, listenAddr, mcpAddr string) string {
-	httpBase := "http://" + listenAddr
-	return fmt.Sprintf("\n"+
-		"┌────────────────────────────────────────────────────────┐\n"+
-		"│  nexusOrchestrator %-35s │\n"+
-		"├────────────────────────────────────────────────────────┤\n"+
-		"│  HTTP API  →  %-39s  │\n"+
-		"│  Dashboard →  %-39s  │\n"+
-		"│  How-to    →  %-39s  │\n"+
-		"│  Discovery →  %-39s  │\n"+
-		"│  MCP       →  %-39s  │\n"+
-		"└────────────────────────────────────────────────────────┘\n\n",
-		headline, httpBase, httpBase+"/ui", httpBase+"/api/howto", httpBase+"/.well-known/nexus.json", "http://"+mcpAddr+"/mcp")
-}
-
-// projectMarkers are the files and directories whose presence makes a directory a project root.
-var projectMarkers = []string{".git", ".nexus", "go.mod", "package.json", "Cargo.toml", "pyproject.toml"}
-
-// isProjectDir reports whether dir looks like a project root worth watching. The filesystem root
-// and the home directory never are, even if they contain a marker: a desktop app started from
-// Finder has "/" as its working directory.
-func isProjectDir(dir string) bool {
-	dir = filepath.Clean(dir)
-	if dir == filepath.Dir(dir) {
-		return false
-	}
-	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(home) == dir {
-		return false
-	}
-	for _, m := range projectMarkers {
-		if _, err := os.Stat(filepath.Join(dir, m)); err == nil {
-			return true
-		}
-	}
-	return false
-}
-
-// configureEmbedding wires an optional embedding provider if NEXUS_EMBEDDING_URL is set.
-func configureEmbedding(brain *services.BrainServiceImpl) {
-	if embedURL := os.Getenv("NEXUS_EMBEDDING_URL"); embedURL != "" {
-		brain.SetEmbeddingProvider(embedding_client.NewClient(embedding_client.Config{
-			BaseURL: embedURL,
-			Model:   os.Getenv("NEXUS_EMBEDDING_MODEL"),
-		}))
-	}
-}
-
-// gatewayHandler builds the OpenAI-compatible gateway the REST API serves under /v1: it routes through
-// the daemon's own providers, puts the memory of the project named in X-Nexus-Project in front of the
-// conversation and enters what each call consumed in the usage ledger.
-func gatewayHandler(discovery *services.DiscoveryService, brain ports.BrainService, ledger *services.OrchestratorService, workspaces ports.WorkspacePolicy) http.Handler {
-	cfg := gateway.Config{Context: gateway.NewBrainContext(brain), Usage: ledger}
-	if workspaces != nil {
-		cfg.Policy = ledger
-	}
-	return gateway.NewServer(cfg, gateway.NewGateway(cfg, discovery)).Routes()
+	return cmd_runner.NewScoped(plain, cfg.VerifyAllow)
 }

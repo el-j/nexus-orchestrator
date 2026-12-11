@@ -1,5 +1,7 @@
 # API Reference
 
+> **Machine-readable contract:** `docs/contract/openapi.json` (REST), `docs/contract/mcp-tools.json` (MCP) and `docs/contract/surfaces.json` (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See `docs/contract/README.md`.
+
 ## HTTP REST API
 
 Base URL: `http://localhost:63987`
@@ -9,8 +11,8 @@ Base URL: `http://localhost:63987`
 By default the daemon trusts local callers. Three layers protect it:
 
 - **Bearer token (optional).** Set `NEXUS_API_TOKEN` (or rotate one via `PUT /api/config`) and every `/api/*`
-  request except `/api/health`, `/api/howto` and `/.well-known/nexus.json` must send
-  `Authorization: Bearer <token>`. The MCP server uses `NEXUS_MCP_TOKEN` the same way.
+  request except `/api/health`, `/api/howto`, `/api/capabilities` and `/.well-known/nexus.json` must send
+  `Authorization: Bearer <token>`. The MCP server uses `NEXUS_MCP_TOKEN` the same way. `NEXUS_SERVICE_TOKENS` adds consumer tokens with `read`, `submit` or `admin` scopes ([scoped access](scoped-access.md)).
 - **Browser origin check (always on).** A request carrying an `Origin` header that is not a local origin
   (`localhost`, `127.0.0.1`, `[::1]`, `wails://wails.localhost`) is rejected with `403`. This stops a web page
   you happen to visit from driving the daemon with a cross-site request. CLI tools, the MCP stdio proxy and
@@ -59,7 +61,7 @@ Submit a new code-generation task to the queue.
 | Field           | Required | Description                                                                                                 |
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | `projectPath`   | Yes      | Absolute path to the project directory                                                                      |
-| `targetFile`    | No       | Relative path for the generated output file; single-shot capture also works without a target file                |
+| `targetFile`    | No       | Relative path for the generated output file; single-shot capture also works without a target file           |
 | `instruction`   | Yes      | Natural language prompt for the LLM                                                                         |
 | `contextFiles`  | No       | List of files to include as context                                                                         |
 | `modelId`       | No       | Constrain to a specific model                                                                               |
@@ -72,7 +74,7 @@ Submit a new code-generation task to the queue.
 | `dependsOn`     | No       | List of task IDs that must reach `COMPLETED` before this task can be claimed                                |
 | `agentic`       | No       | Run as a multi-turn tool loop (see below)                                                                   |
 | `maxAgentTurns` | No       | Upper bound on model turns when `agentic` (default 8, max 25)                                               |
-| `captureOutput` | No       | Opt in to durable retrieval of a single-shot result (default `false`; max 1,048,576 UTF-8 bytes)             |
+| `captureOutput` | No       | Opt in to durable retrieval of a single-shot result (default `false`; max 1,048,576 UTF-8 bytes)            |
 
 **Optional header:** `Idempotency-Key` (1-128 characters; see the idempotency contract below).
 
@@ -197,7 +199,9 @@ POST /api/tasks/{id}/promote
 ```
 
 Optionally send `Idempotency-Key` to make retries safe. Both the initial promotion and an exact replay
-return `200 OK`; reusing the key for another operation, task ID, or request returns `409 Conflict`.
+return `200 OK`; reusing the key for another operation, task ID, or request returns `409 Conflict`. A task that
+cannot be queued (not a draft, backlog, failed or cancelled task) returns `409 Conflict`. Without a key a repeated
+promotion is therefore refused: read the task. See [task lifecycle and retry safety](task-lifecycle.md).
 
 ---
 
@@ -242,14 +246,14 @@ and may execute again. Once committed, the snapshot survives restart and later w
 deletion. Legacy tasks and tasks submitted without capture return no output; the endpoint never falls
 back to logs, SSE chunks or workspace files.
 
-| HTTP | `code` | Meaning |
-| ---- | ------ | ------- |
-| `404` | `task_not_found` | No task has this ID |
-| `404` | `output_unavailable` | Capture was not requested or no durable snapshot exists |
-| `409` | `task_not_terminal` | The task has not reached a terminal state |
-| `409` | `task_failed` | The task failed (including output-size or write/persistence failure) |
-| `409` | `task_cancelled` | The task was cancelled |
-| `500` | `output_storage_failure` | The snapshot could not be read or verified |
+| HTTP  | `code`                   | Meaning                                                              |
+| ----- | ------------------------ | -------------------------------------------------------------------- |
+| `404` | `task_not_found`         | No task has this ID                                                  |
+| `404` | `output_unavailable`     | Capture was not requested or no durable snapshot exists              |
+| `409` | `task_not_terminal`      | The task has not reached a terminal state                            |
+| `409` | `task_failed`            | The task failed (including output-size or write/persistence failure) |
+| `409` | `task_cancelled`         | The task was cancelled                                               |
+| `500` | `output_storage_failure` | The snapshot could not be read or verified                           |
 
 Captured content may contain secrets or other sensitive generated material. Treat it as protected data:
 the configured `NEXUS_API_TOKEN` is a daemon-wide credential, not project-level authorization or tenant
@@ -277,6 +281,9 @@ Cancel a task. Which states can be cancelled:
 When the daemon shuts down, a task that was running goes back to `QUEUED` (it is not marked failed).
 
 **Response:** `204 No Content` on success, `404 Not Found` if the task doesn't exist, `409 Conflict` if its status cannot be cancelled.
+Cancelling a task that is already `CANCELLED` answers `204` again, so a repeat after a lost response is safe. For a
+running task `204` means the cancel was **accepted**; read the task for the outcome (see
+[task lifecycle](task-lifecycle.md)).
 
 ---
 
@@ -500,7 +507,7 @@ The bounded retention, delivery guarantees and configuration are described in
 | `task.restart`     | The attempt starts over (a fallback or a correction): clear the buffer |
 | `task.draft`       | A draft was created                                                    |
 | `task.backlog`     | A task was moved to the backlog                                        |
-| `task.updated`     | Non-status update notification (when used; not replayed)             |
+| `task.updated`     | Non-status update notification (when used; not replayed)               |
 | `task.status`      | A foreign database writer stored an unrecognized status value          |
 
 **Other events:**
@@ -544,6 +551,61 @@ GET /api/health
 ```
 
 ---
+
+### Capabilities
+
+```
+GET /api/capabilities[?clientContract=MAJOR.MINOR.PATCH]
+```
+
+Public, like the health check: a client can ask before it authenticates. It answers what this daemon is and what it can and cannot do, so a client discovers capabilities instead of assuming them.
+
+**Response:** `200 OK`
+
+```json
+{
+  "service": "nexusOrchestrator",
+  "build": { "version": "0.16.0", "commit": "abc1234", "buildDate": "2026-12-06T10:00:00Z" },
+  "apiVersion": "1.0.0",
+  "auth": { "active": "bearer", "modes": ["none", "bearer"] },
+  "capabilities": [
+    {
+      "name": "idempotent-submit",
+      "supported": true,
+      "detail": "Idempotency-Key header on REST submit and promote, ..."
+    },
+    {
+      "name": "per-client-identity",
+      "supported": false,
+      "detail": "all callers share one token; ..."
+    }
+  ],
+  "compatibility": { "clientContract": "1.0.0", "compatible": true }
+}
+```
+
+- `apiVersion` is the version of the published contract (`docs/contract/`). A client built against another **major** version, or against a newer **minor** version than the daemon serves, is reported as `"compatible": false` with a `reason`; the reply is still `200`, because the report is what was asked for. An older client of the same major always works.
+- `compatibility` appears only when `clientContract` is sent.
+- `auth.active` is `bearer` when an API token is set (environment or settings) and `none` otherwise.
+- Capabilities the daemon does not offer are listed with `"supported": false` and the reason. Names today: `idempotent-submit`, `event-replay`, `captured-output`, `task-claims`, `project-brain`, `workspaces`, `per-client-identity`, `artifact-handoff`.
+- The same report is the MCP tool `get_capabilities`, `nexus capabilities` on the CLI, and `GetCapabilities` in the desktop app.
+
+### Operations
+
+`GET /api/ops[?projectPath=…]` (scope `read`) is the operator's view of the daemon. It always answers `200`: read `ready` and `services` in the body, because "the store is down" is a result, not a failure of the request. `nexus ops` exits non-zero when `ready` is false.
+
+| Field                 | Meaning                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`, `services[]` | `store`, `providers` (at least one can take work), `ledger`, and with `projectPath` `brain`; each `{name, ready, detail}`               |
+| `backlog`             | Task count per status                                                                                                                   |
+| `errors`              | `failed` count and the last five failures: task ID, project, time, and the last log line with secrets removed and cut to 160 characters |
+| `routing`             | Providers, how many can take work, how many are rate limited, and the names that cannot                                                 |
+| `cost`                | Calls, tokens and cost of the last 24 hours from the usage ledger                                                                       |
+| `ingestion`           | With `projectPath`: the project's brain status                                                                                          |
+
+It carries no prompts, file contents or secrets. The same report is the MCP tool `get_operations` and `nexus ops`.
+
+**Correlation IDs.** Every response has an `X-Request-ID` header. Send your own (letters, digits, `.`, `_`, `-`, up to 64 characters) to tie the daemon's log line to yours; anything else is replaced by a generated ID. The access log writes the method, **path only** (never the query string), status and that ID.
 
 ### Ingest Project Knowledge
 
@@ -866,6 +928,32 @@ Get file path map for a project, optionally filtered to a focus area.
 
 ---
 
+### Export, Purge and Refresh Knowledge
+
+How long knowledge lives and where it came from: see [knowledge lifecycle](knowledge-lifecycle.md).
+
+```
+GET /api/brain/export?projectPath=/path/to/project
+```
+
+Every entry of the project with its `source` (`file:<path in the project>`, `upload:<name>`, or none for a hand-written entry) and the sha256 `contentHash` of its content. Embeddings are not exported. **Response:** `200 OK` with `{version, projectPath, exportedAt, count, entries[]}`.
+
+```
+POST /api/brain/knowledge/purge
+{"projectPath": "/path/to/project", "kind": "learning", "source": "file:*", "olderThanDays": 90}
+```
+
+Deletes the entries the filters select; every filter that is set must match. `source` matches exactly, or as a prefix when it ends in `*`. `{"projectPath": "...", "all": true}` deletes the whole project's knowledge; `all` cannot be combined with a filter, and a purge with no filter and no `all` is refused with `400`. **Response:** `200 OK` with `{"deleted": N}`.
+
+```
+POST /api/brain/refresh
+{"projectPath": "/path/to/project", "dryRun": true}
+```
+
+Re-reads the files the project's knowledge came from. Each source is reported as `unchanged`, `changed`, `missing`, `failed` (with `error`) or `not-refreshable` (uploads and hand-written entries). Unless `dryRun`, changed files are applied: new sections are added, edited ones replaced, sections that left the file removed; a missing file keeps its entries. The report also says `hybridSearch` (an embedding provider is configured; without one search is BM25 only), `totalEntries`, `embeddedEntries` and `problems` (sources missing or failed). **Response:** `200 OK`; `400` for a request without a project.
+
+---
+
 ### Backlog and planning
 
 | Route                                 | Purpose                                                                                                                                                                        |
@@ -984,8 +1072,11 @@ Without it, existing project-path behavior is unchanged.
   contents. The daemon checks the file and independently writes, reads and deletes
   its own probe file. A mismatch or read-only daemon mount fails. The caller must
   delete its own nonce file in a finally/cleanup step.
-- On task submit or draft, supply `workspaceId` with a relative `projectPath`
-  (use `.` for the root), or omit it and use an absolute daemon-side project path.
+- Wherever a call takes a project, supply `workspaceId` with a relative `projectPath`
+  (use `.` for the root), or omit it and use an absolute daemon-side project path. This holds for task
+  submit and draft, every other JSON body with a `projectPath`, the `projectPath` and `project` query
+  of every read, and every MCP tool. A `workspaceId` without configured roots is `400`. See
+  [project identity](project-identity.md).
 
 The probe proves that this nonce was visible to both sides at that instant; it is
 not a continuous mount guarantee. Workspace roots are not process or tenant isolation:
@@ -1008,30 +1099,30 @@ Base URL: `http://localhost:63988`
 
 #### Tasks (16)
 
-| Tool                   | Description                                                                                                                                                                                                                               | Parameters                                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput` opts in to a durable single-shot result                                                                                                                   | `projectPath`, `targetFile?`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?`, `captureOutput?`, `idempotencyKey?` |
-| `get_task_by_key`      | Resolve a submit or promotion result while its daemon-wide key is retained                                                                                                                                                               | `idempotencyKey`                                                                                                      |
-| `get_task`             | Get task status and execution logs by ID; result content is not embedded                                                                                                                                                                  | `id`, `compact?`, `truncateLogs?`                                                                                      |
-| `get_task_output`      | Return result metadata by default; exact content only with `includeContent=true` and a bounded `maxBytes` (no truncation)                                                                                                                 | `id`, `includeContent?`, `maxBytes?`                                                                                   |
-| `wait_for_task`        | Block until a task has finished and return it; streams the reply as `notifications/progress` when asked (see below)                                                                                                                       | `id`, `timeoutSeconds`                                                                                                 |
-| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` summary and `limit`)                                                                                                                                                    | `projectPath?`, `compact?`, `limit?`                                                                                   |
-| `get_all_tasks`        | Return every task regardless of status (supports `compact` summary and `limit`)                                                                                                                                                           | `projectPath?`, `compact?`, `limit?`                                                                                   |
-| `cancel_task`          | Cancel a pending task by ID                                                                                                                                                                                                               | `id`                                                                                                                   |
-| `update_task`          | Update mutable fields on an existing task                                                                                                                                                                                                 | `id`, `instruction?`, `priority?`, `providerName?`, `modelId?`, `tags?`, `status?`                                     |
-| `create_draft`         | Create a draft idea without entering the execution queue                                                                                                                                                                                  | `projectPath`, `instruction`, `targetFile?`, `providerName?`, `modelId?`, `priority?`, `tags?`                         |
-| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` summary and `limit`)                                                                                                                                  | `projectPath`, `compact?`, `limit?`                                                                                    |
-| `promote_task`         | Promote a task; optional `idempotencyKey` makes retries safe                                                                                                                                                                              | `id`, `idempotencyKey?`                                                                                                |
-| `claim_task`           | Claim a QUEUED task for execution by the specified AI session                                                                                                                                                                             | `task_id`, `session_id`                                                                                                |
-| `update_task_status`   | Report task completion or failure from executing AI session                                                                                                                                                                               | `task_id`, `session_id`, `status`, `logs?`                                                                             |
-| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog failure)                                                                                                                                                                                  | `task_id`, `session_id`                                                                                                |
-| `terminate_ai_session` | Disconnect a session and stop its agent process (SIGTERM or SIGKILL) — the process is only signalled when Nexus itself discovered it running (never PID ≤ 1, the daemon or its parent); otherwise the session is just marked disconnected | `session_id`, `force?`                                                                                                 |
+| Tool                   | Description                                                                                                                                                                                                                               | Parameters                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput` opts in to a durable single-shot result                                                                                                                      | `projectPath`, `targetFile?`, `instruction`, `contextFiles?`, `command?`, `verificationCommand?`, `maxCorrectionTurns?`, `captureOutput?`, `idempotencyKey?` |
+| `get_task_by_key`      | Resolve a submit or promotion result while its daemon-wide key is retained                                                                                                                                                                | `idempotencyKey`                                                                                                                                             |
+| `get_task`             | Get task status and execution logs by ID; result content is not embedded                                                                                                                                                                  | `id`, `compact?`, `truncateLogs?`                                                                                                                            |
+| `get_task_output`      | Return result metadata by default; exact content only with `includeContent=true` and a bounded `maxBytes` (no truncation)                                                                                                                 | `id`, `includeContent?`, `maxBytes?`                                                                                                                         |
+| `wait_for_task`        | Block until a task has finished and return it; streams the reply as `notifications/progress` when asked (see below)                                                                                                                       | `id`, `timeoutSeconds`                                                                                                                                       |
+| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` summary and `limit`)                                                                                                                                                    | `projectPath?`, `compact?`, `limit?`                                                                                                                         |
+| `get_all_tasks`        | Return every task regardless of status (supports `compact` summary and `limit`)                                                                                                                                                           | `projectPath?`, `compact?`, `limit?`                                                                                                                         |
+| `cancel_task`          | Cancel a pending task by ID                                                                                                                                                                                                               | `id`                                                                                                                                                         |
+| `update_task`          | Update mutable fields on an existing task                                                                                                                                                                                                 | `id`, `instruction?`, `priority?`, `providerName?`, `modelId?`, `tags?`, `status?`                                                                           |
+| `create_draft`         | Create a draft idea without entering the execution queue                                                                                                                                                                                  | `projectPath`, `instruction`, `targetFile?`, `providerName?`, `modelId?`, `priority?`, `tags?`                                                               |
+| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` summary and `limit`)                                                                                                                                  | `projectPath`, `compact?`, `limit?`                                                                                                                          |
+| `promote_task`         | Promote a task; optional `idempotencyKey` makes retries safe                                                                                                                                                                              | `id`, `idempotencyKey?`                                                                                                                                      |
+| `claim_task`           | Claim a QUEUED task for execution by the specified AI session                                                                                                                                                                             | `task_id`, `session_id`                                                                                                                                      |
+| `update_task_status`   | Report task completion or failure from executing AI session                                                                                                                                                                               | `task_id`, `session_id`, `status`, `logs?`                                                                                                                   |
+| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog failure)                                                                                                                                                                                  | `task_id`, `session_id`                                                                                                                                      |
+| `terminate_ai_session` | Disconnect a session and stop its agent process (SIGTERM or SIGKILL) — the process is only signalled when Nexus itself discovered it running (never PID ≤ 1, the daemon or its parent); otherwise the session is just marked disconnected | `session_id`, `force?`                                                                                                                                       |
 
 #### Workspaces (1)
 
-| Tool | Description | Parameters |
-| ---- | ----------- | ---------- |
-| `list_workspaces` | List configured daemon roots and stable workspace IDs | none |
+| Tool              | Description                                           | Parameters |
+| ----------------- | ----------------------------------------------------- | ---------- |
+| `list_workspaces` | List configured daemon roots and stable workspace IDs | none       |
 
 **MCP result retrieval.** `get_task_output` defaults to metadata only. To explicitly fetch content,
 pass `includeContent: true` and `maxBytes` from 1 through 1,048,576; a bound smaller than the stored
@@ -1068,33 +1159,38 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `update_provider_config` | Update an existing LLM provider configuration by ID              | `id`, `kind?`, `name?`, `base_url?`, `api_key?`, `enabled?` |
 | `remove_provider_config` | Delete a persisted provider configuration and deregister adapter | `id`                                                        |
 
-#### Brain / Knowledge (10)
+#### Brain / Knowledge (13)
 
-| Tool                     | Description                                                                                                                   | Parameters                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                                           | `projectPath`                           |
-| `ingest_knowledge`       | Parse and ingest a markdown file (e.g. CLAUDE.md) into project knowledge base                                                 | `projectPath`, `filePath`               |
-| `get_project_context`    | Obtain base macro context representation of the project bounded by token budget                                               | `projectPath`, `maxTokens?`             |
-| `get_focused_context`    | Query bounded context sections specific to a reasoning question                                                               | `projectPath`, `question`, `maxTokens?` |
-| `search_knowledge`       | Search project intelligence via BM25 matching                                                                                 | `projectPath`, `query`, `limit?`        |
-| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                                   | `projectPath`                           |
-| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                                | `projectPath`, `kind?`                  |
-| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                                 | `projectPath`, `id`                     |
-| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                | `projectPath`                           |
-| `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks | `projectPath`, `maxTokens?`             |
+| Tool                     | Description                                                                                                                       | Parameters                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                                               | `projectPath`                                           |
+| `ingest_knowledge`       | Parse and ingest a markdown file (e.g. CLAUDE.md) into project knowledge base                                                     | `projectPath`, `filePath`                               |
+| `get_project_context`    | Obtain base macro context representation of the project bounded by token budget                                                   | `projectPath`, `maxTokens?`                             |
+| `get_focused_context`    | Query bounded context sections specific to a reasoning question                                                                   | `projectPath`, `question`, `maxTokens?`                 |
+| `search_knowledge`       | Search project intelligence via BM25 matching                                                                                     | `projectPath`, `query`, `limit?`                        |
+| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                                       | `projectPath`                                           |
+| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                                    | `projectPath`, `kind?`                                  |
+| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                                     | `projectPath`, `id`                                     |
+| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                    | `projectPath`                                           |
+| `export_knowledge`       | Export every knowledge entry of a project with its source and a content hash                                                      | `projectPath`                                           |
+| `purge_knowledge`        | Delete the knowledge entries a filter selects (`kind`, `source`, `olderThanDays`) or all of a project                             | `projectPath`, `kind`, `source`, `olderThanDays`, `all` |
+| `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports | `projectPath`, `dryRun`                                 |
+| `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks     | `projectPath`, `maxTokens?`                             |
 
-#### Discovery & System (8)
+#### Discovery & System (10)
 
-| Tool                    | Description                                                                       | Parameters             |
-| ----------------------- | --------------------------------------------------------------------------------- | ---------------------- |
-| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)    | —                      |
-| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                              | `session_id`           |
-| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                     | `projectPath?`         |
-| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints | —                      |
-| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models            | —                      |
-| `health`                | Check daemon reachable and operational                                            | —                      |
-| `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota  | `projectPath`, `role?` |
-| `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                | `since?`               |
+| Tool                    | Description                                                                              | Parameters             |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
+| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)           | —                      |
+| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                                     | `session_id`           |
+| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                            | `projectPath?`         |
+| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints        | —                      |
+| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models                   | —                      |
+| `health`                | Check daemon reachable and operational                                                   | —                      |
+| `get_capabilities`      | Daemon build, API version, auth mode and supported capabilities; checks a client version | `clientContract?`      |
+| `get_operations`        | Readiness, backlog, failures, routing, 24h cost; ingestion with `projectPath`            | `projectPath?`         |
+| `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota         | `projectPath`, `role?` |
+| `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                       | `since?`               |
 
 ### Example: Submit Task via MCP
 
@@ -1178,22 +1274,23 @@ A task moves through these states:
 
 ## Environment Variables
 
-| Variable                    | Default                      | Description                                     |
-| --------------------------- | ---------------------------- | ----------------------------------------------- |
-| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                       |
-| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                         |
-| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                       |
-| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`     |
-| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API  |
-| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated) |
-| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds    |
-| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from |
-| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)         |
-| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`   |
-| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`          |
-| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)        |
-| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                            |
-| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)  |
-| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                         |
-| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                            |
-| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                    |
+| Variable                    | Default                      | Description                                                                                                  |
+| --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                                                                                    |
+| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                                                                                      |
+| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                                                                                    |
+| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`                                                                  |
+| `NEXUS_VERIFY_ALLOW`        | — (no restriction)           | Programs a verification command may start with, comma-separated; see [execution policy](execution-policy.md) |
+| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API                                                               |
+| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated)                                                              |
+| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds                                                                 |
+| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from                                                              |
+| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)                                                                      |
+| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`                                                                |
+| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`                                                                       |
+| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)                                                                     |
+| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                                                                                         |
+| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)                                                               |
+| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                                                                                      |
+| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                                                                                         |
+| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                                                                                 |

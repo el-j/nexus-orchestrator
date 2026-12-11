@@ -5,7 +5,7 @@
 version: "2"
 
 run:
-  timeout: 5m
+  timeout: 10m
 
 linters:
   # Disable all linters by default, then enable explicitly
@@ -27,6 +27,10 @@ linters:
     # Size of a function: long or branching ones are split, not allowed to grow back (TASK-639).
     - funlen
     - gocyclo
+    # Cognitive complexity: functions are split into named steps, not nested (PLAN-086 Phase 0).
+    - gocognit
+    # Duplicated code is extracted into one helper, not copied (PLAN-086 Phase 0).
+    - dupl
 
   settings:
     errcheck:
@@ -68,9 +72,16 @@ linters:
         # blank-imports: standard Go idiom for driver registration (e.g. go-sqlite3)
         - name: blank-imports
           disabled: true
-        # unused-parameter: cobra RunE callbacks must match the func(cmd, args) signature
+        # Unused parameters and receivers are named _ (or dropped), so a reader can tell at a glance
+        # what a function ignores. Cobra RunE callbacks keep their signature and write _ for args.
         - name: unused-parameter
-          disabled: true
+        - name: unused-receiver
+        - name: empty-block
+        - name: superfluous-else
+        - name: indent-error-flow
+
+    dupl:
+      threshold: 70
 
     funlen:
       lines: 100
@@ -78,6 +89,10 @@ linters:
       ignore-comments: true
 
     gocyclo:
+      # Ratchet: no function is above 15 (#218); never raise it.
+      min-complexity: 15
+
+    gocognit:
       min-complexity: 25
 
     gosec:
@@ -107,6 +122,12 @@ linters:
       enabled-tags:
         - diagnostic
         - performance
+      # Fixed in PLAN-086 Phase 0 and kept fixed.
+      enabled-checks:
+        - httpNoBody
+        - octalLiteral
+        - typeDefFirst
+        - initClause
       disabled-checks:
         - appendAssign
         - commentFormatting
@@ -136,7 +157,6 @@ linters:
       - "build/.*"
       - "vendor/.*"
       - ".*\\.pb\\.go"
-      - "wailsjs/.*"
     rules:
       # MCP tool handlers share one dispatcher signature (result, error) even
       # when a particular tool cannot fail.
@@ -155,9 +175,16 @@ linters:
           - gosec
           - funlen
           - gocyclo
+          - gocognit
+          - dupl
       - path: "_test\\.go"
         linters:
           - noctx
+      # Test doubles and stubbed functions must keep the signature they replace.
+      - path: "_test\\.go"
+        text: "unused-(parameter|receiver)"
+        linters:
+          - revive
       # The tool catalogues are declarative data (name, description, JSON schema), one entry per tool;
       # their length is the number of tools, not branching.
       - path: "internal/adapters/inbound/mcp/.*\\.go"

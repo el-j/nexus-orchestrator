@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"nexus-orchestrator/internal/adapters/inbound/gateway"
+	"nexus-orchestrator/internal/adapters/inbound/httpguard"
 	"nexus-orchestrator/internal/core/ports"
 	"nexus-orchestrator/internal/core/services"
 
@@ -58,7 +58,7 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Start the OpenAI-compatible reverse proxy HTTP server",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg := gateway.Config{
 				APIKey:      apiKey,
 				DefaultRole: role,
@@ -69,8 +69,9 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 				engine = gateway.NewGateway(cfg, discovery)
 			}
 
-			server := gateway.NewServer(cfg, engine)
 			addr := fmt.Sprintf("%s:%d", host, port)
+			// The same Host and Origin policy as the daemon: a web page in the browser cannot use the proxy.
+			server := gateway.NewServer(cfg, engine).WithGuard(httpguard.New(addr).Middleware)
 			ln, err := netListen("tcp", addr)
 			if err != nil {
 				return fmt.Errorf("router: listen on %s: %w", addr, err)
@@ -83,6 +84,9 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "nexus-router listening on http://%s/v1 (OpenAI-compatible)\n", addr)
+			if w := exposureWarning(host, apiKey != ""); w != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), w)
+			}
 			fmt.Fprintln(out, "Routes available: /v1/chat/completions, /v1/models, /v1/health")
 
 			errCh := make(chan error, 1)
@@ -114,6 +118,15 @@ func newRouterServeCmd(gw *gateway.Gateway, discovery *services.DiscoveryService
 	cmd.Flags().StringVar(&role, "role", "coder", "Default routing role")
 
 	return cmd
+}
+
+// exposureWarning says so when the proxy listens beyond this machine without an API key, which lets anyone who
+// can reach the port spend the configured providers. It is empty for a loopback host or when a key is set.
+func exposureWarning(host string, hasKey bool) string {
+	if hasKey || httpguard.IsLoopbackAddr(host) {
+		return ""
+	}
+	return "WARNING: nexus-router listens on " + host + ", not only on this machine, and has no --api-key: anyone who can reach the port can use your providers. Set --api-key and terminate TLS in front of it."
 }
 
 // newRouterPromptCmd returns the `prompt` command for sending prompts directly.
@@ -186,7 +199,7 @@ func newRouterStatusCmd(discovery *services.DiscoveryService, orch ports.Orchest
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Show status of LLM providers and active cooldowns",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			var providers []ports.ProviderInfo
 			if orch != nil {
@@ -228,7 +241,7 @@ func newRouterLocalRoutingCmd(gw *gateway.Gateway) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "routing",
 		Short: "Preview provider routing chain and ladder",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			chain, ladder, err := gw.ResolveChain(cmd.Context(), role, project)
 			if err != nil {
 				return fmt.Errorf("routing preview: %w", err)
@@ -259,14 +272,12 @@ func newRouterLocalProvidersCmd(discovery *services.DiscoveryService) *cobra.Com
 	return &cobra.Command{
 		Use:   "providers",
 		Short: "List registered providers in JSON format",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if discovery == nil {
 				return errors.New("discovery service not available")
 			}
 			providers := discovery.ListProviders()
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(providers)
+			return printJSON(cmd, providers)
 		},
 	}
 }

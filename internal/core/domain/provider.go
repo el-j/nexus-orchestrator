@@ -41,21 +41,6 @@ func MaskSecret(secret string) string {
 	}
 }
 
-// Masked returns a copy of the config that is safe to show to API and MCP
-// clients: the API key is replaced by its masked display form.
-func (c ProviderConfig) Masked() ProviderConfig {
-	c.APIKey = MaskSecret(c.APIKey)
-	return c
-}
-
-// IsMaskedSecret reports whether s is a masked placeholder produced for display
-// rather than a real secret. Updating a config with a masked API key means
-// "leave the stored key unchanged".
-func IsMaskedSecret(s string) bool { return strings.HasPrefix(s, MaskedSecretPrefix) }
-
-// String returns the underlying string value of the ProviderKind.
-func (k ProviderKind) String() string { return string(k) }
-
 // ProviderConfig is a serialisable configuration record for registering or
 // editing an LLM provider at runtime (e.g. through the UI or HTTP API).
 type ProviderConfig struct {
@@ -78,6 +63,21 @@ type ProviderConfig struct {
 	// UpdatedAt is the time the record was last modified.
 	UpdatedAt time.Time `json:"updatedAt,omitempty"`
 }
+
+// Masked returns a copy of the config that is safe to show to API and MCP
+// clients: the API key is replaced by its masked display form.
+func (c ProviderConfig) Masked() ProviderConfig {
+	c.APIKey = MaskSecret(c.APIKey)
+	return c
+}
+
+// IsMaskedSecret reports whether s is a masked placeholder produced for display
+// rather than a real secret. Updating a config with a masked API key means
+// "leave the stored key unchanged".
+func IsMaskedSecret(s string) bool { return strings.HasPrefix(s, MaskedSecretPrefix) }
+
+// String returns the underlying string value of the ProviderKind.
+func (k ProviderKind) String() string { return string(k) }
 
 // DiscoveryMethod describes how a provider was found on the local system.
 type DiscoveryMethod string

@@ -25,13 +25,13 @@ This is the root readme preamble with enough characters to pass the min length c
 ## Architecture & Storage
 SQLite with WAL mode is used for embedded persistence and FTS5 indexing.
 `
-	if err := os.WriteFile(readmePath, []byte(readmeContent), 0644); err != nil {
+	if err := os.WriteFile(readmePath, []byte(readmeContent), 0o644); err != nil {
 		t.Fatalf("WriteFile README: %v", err)
 	}
 
 	// 2. Write docs/api.md
 	docsDir := filepath.Join(tempDir, "docs")
-	if err := os.MkdirAll(docsDir, 0755); err != nil {
+	if err := os.MkdirAll(docsDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll docs: %v", err)
 	}
 	apiDocPath := filepath.Join(docsDir, "api.md")
@@ -41,13 +41,13 @@ This is the documentation for all REST endpoints and JSON-RPC tools.
 ## REST Endpoints
 All endpoints return JSON responses with standard error payloads.
 `
-	if err := os.WriteFile(apiDocPath, []byte(apiDocContent), 0644); err != nil {
+	if err := os.WriteFile(apiDocPath, []byte(apiDocContent), 0o644); err != nil {
 		t.Fatalf("WriteFile api.md: %v", err)
 	}
 
 	// 3. Write docs/guides/setup.md (nested subdirectory to exercise scanDocDir recursion)
 	guidesDir := filepath.Join(docsDir, "guides")
-	if err := os.MkdirAll(guidesDir, 0755); err != nil {
+	if err := os.MkdirAll(guidesDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll guides: %v", err)
 	}
 	guidePath := filepath.Join(guidesDir, "setup.md")
@@ -57,23 +57,23 @@ Detailed instructions for setting up the developer environment properly.
 ## Prerequisites
 Go 1.24 and Node 20 or later are required.
 `
-	if err := os.WriteFile(guidePath, []byte(guideContent), 0644); err != nil {
+	if err := os.WriteFile(guidePath, []byte(guideContent), 0o644); err != nil {
 		t.Fatalf("WriteFile setup.md: %v", err)
 	}
 
 	// 4. Write docs/archive/old.md, docs/.hidden/secret.md, docs/testdata/dummy.md which must be skipped
 	archiveDir := filepath.Join(docsDir, "archive")
-	if err := os.MkdirAll(archiveDir, 0755); err != nil {
+	if err := os.MkdirAll(archiveDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll archive: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(archiveDir, "old.md"), []byte("## Old\nDeprecated notes."), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(archiveDir, "old.md"), []byte("## Old\nDeprecated notes."), 0o644); err != nil {
 		t.Fatalf("WriteFile old.md: %v", err)
 	}
 	hiddenDir := filepath.Join(docsDir, ".hidden")
-	if err := os.MkdirAll(hiddenDir, 0755); err != nil {
+	if err := os.MkdirAll(hiddenDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll hidden: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(hiddenDir, "secret.md"), []byte("## Secret\nHidden notes."), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(hiddenDir, "secret.md"), []byte("## Secret\nHidden notes."), 0o644); err != nil {
 		t.Fatalf("WriteFile secret.md: %v", err)
 	}
 
@@ -270,5 +270,25 @@ func TestBrainService_IngestKnowledge_WithEmbedder(t *testing.T) {
 	}
 	if len(k2.Embedding) != 0 {
 		t.Errorf("expected nil embedding when embedder fails, got %+v", k2.Embedding)
+	}
+}
+
+// When no stored entry has an embedding, the vector search finds nothing and the full-text result
+// is returned unchanged.
+func TestBrainService_HybridSearch_NoVectorHitsKeepsFullTextResult(t *testing.T) {
+	repo := &mockKnowledgeRepo{
+		entries: []domain.ProjectKnowledge{
+			{ID: "k1", ProjectPath: "/proj/a", Kind: domain.KnowledgeArchitecture, Topic: "JWT", Content: "JWT auth", TokenCount: 10},
+		},
+	}
+	b := services.NewBrainService(repo, nil)
+	b.SetEmbeddingProvider(&mockEmbeddingProvider{vector: []float32{1, 0}})
+
+	sections, err := b.SearchKnowledge(context.Background(), "/proj/a", "auth", 100)
+	if err != nil {
+		t.Fatalf("SearchKnowledge: %v", err)
+	}
+	if len(sections) != 1 || sections[0].Topic != "JWT" {
+		t.Fatalf("expected the full-text hit, got %+v", sections)
 	}
 }

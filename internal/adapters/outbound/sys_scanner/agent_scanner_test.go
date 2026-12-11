@@ -20,7 +20,7 @@ func TestProbeVSCodeExtensions(t *testing.T) {
 		"continue.continue-0.9.0",
 		"unknown.extension-1.0.0",
 	} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -89,17 +89,17 @@ func TestProbeClaudeSubAgents(t *testing.T) {
 	projectPath := "/Users/foo/myproject"
 	encodedDir := base64.StdEncoding.EncodeToString([]byte(projectPath))
 	sessionDir := filepath.Join(home, ".claude", "projects", encodedDir)
-	if err := os.MkdirAll(sessionDir, 0755); err != nil {
+	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	rootJSONL := `{"agentId":"root-agent-abc123","model":"claude-sonnet-4-6","cwd":"/Users/foo/myproject","isSidechain":false}` + "\n"
 	subJSONL := `{"agentId":"sub-agent-xyz456","isSidechain":true,"parentUuid":"root-agent-abc123"}` + "\n"
 
-	if err := os.WriteFile(filepath.Join(sessionDir, "root-session.jsonl"), []byte(rootJSONL), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(sessionDir, "root-session.jsonl"), []byte(rootJSONL), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(sessionDir, "sub-session.jsonl"), []byte(subJSONL), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(sessionDir, "sub-session.jsonl"), []byte(subJSONL), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

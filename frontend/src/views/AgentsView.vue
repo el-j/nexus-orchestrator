@@ -4,47 +4,41 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Agents</h1>
-        <p class="text-xs text-slate-500">
-          <span
-            class="font-semibold"
-            :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
-            >{{ activeCount }}</span
+    <PageHeader title="Agents">
+      <span
+        class="font-semibold"
+        :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
+        >{{ activeCount }}</span
+      >
+      active ·
+      <span class="text-cyan-400 font-semibold">{{ agents.length }}</span>
+      discovered
+      <template #actions>
+        <div class="flex items-center gap-2">
+          <select
+            v-model="sortMode"
+            class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
           >
-          active ·
-          <span class="text-cyan-400 font-semibold">{{ agents.length }}</span>
-          discovered
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <select
-          v-model="sortMode"
-          class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
-        >
-          <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">
-            {{ opt.label }}
-          </option>
-        </select>
-        <button
-          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          @click="refreshAll"
-        >
-          ⟳ Refresh
-        </button>
-        <button
-          v-if="sessions.some((s) => s.status === 'disconnected')"
-          class="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 transition-all"
-          @click="purgeDisconnected"
-        >
-          🗑 Clear Disconnected
-        </button>
-      </div>
-    </header>
+            <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+          <button
+            class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+            @click="refreshAll"
+          >
+            ⟳ Refresh
+          </button>
+          <button
+            v-if="sessions.some((s) => s.status === 'disconnected')"
+            class="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/20 hover:border-red-500/40 transition-all"
+            @click="purgeDisconnected"
+          >
+            🗑 Clear Disconnected
+          </button>
+        </div>
+      </template>
+    </PageHeader>
 
     <!-- Tab bar -->
     <div class="flex items-center gap-1 px-5 py-2 border-b border-white/5 bg-[#0a0a10] shrink-0">
@@ -93,19 +87,10 @@
       <!-- ===== SESSIONS TAB ===== -->
       <template v-if="activeTab === 'sessions'">
         <!-- Loading -->
-        <div v-if="loading" class="flex items-center justify-center py-16">
-          <div
-            class="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"
-          ></div>
-        </div>
+        <UiSpinner v-if="loading" padding="py-16" />
 
         <!-- Error -->
-        <div
-          v-else-if="error"
-          class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-4"
-        >
-          {{ error }}
-        </div>
+        <UiErrorNotice v-else-if="error">{{ error }}</UiErrorNotice>
 
         <!-- Empty state -->
         <div
@@ -269,13 +254,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import UiSpinner from '../ui/UiSpinner.vue';
+import UiErrorNotice from '../ui/UiErrorNotice.vue';
+import PageHeader from '../components/PageHeader.vue';
+import { ref, computed } from 'vue';
 import { useAISessions } from '../composables/useAISessions';
 import AgentDetailDrawer from '../components/AgentDetailDrawer.vue';
 import AgentActivityTab from '../components/AgentActivityTab.vue';
 import SessionCard from '../components/SessionCard.vue';
-import type { DiscoveredAgent } from '../types/domain';
-import { resolveServerUrl } from '../composables/useServerUrl';
+import { useDiscoveredAgents } from '../composables/useDiscoveredAgents';
+import { shortPath as shortWorkingDir } from '../utils/path';
 import { relativeTime } from '../utils/time';
 import { currentProject } from '../composables/useProjectState';
 
@@ -315,8 +303,10 @@ const tabs = [
 ];
 const activeTab = ref('sessions');
 
-const agents = ref<DiscoveredAgent[]>([]);
-let discoveredInterval: ReturnType<typeof setInterval> | undefined;
+const { agents, agentTree, filteredAgentRoots, loadAgents } = useDiscoveredAgents(
+  sortMode,
+  searchQuery,
+);
 
 const activeCount = computed(() => sessions.value.filter((s) => s.status === 'active').length);
 
@@ -340,43 +330,6 @@ const sortedSessions = computed(() => {
   }
 });
 
-const agentTree = computed(() => {
-  const roots: DiscoveredAgent[] = [];
-  const childrenOf: Record<string, DiscoveredAgent[]> = {};
-  const byId: Record<string, DiscoveredAgent> = {};
-
-  for (const agent of agents.value) {
-    byId[agent.id] = agent;
-  }
-
-  for (const agent of agents.value) {
-    if (agent.parentAgentId && byId[agent.parentAgentId]) {
-      if (!childrenOf[agent.parentAgentId]) childrenOf[agent.parentAgentId] = [];
-      childrenOf[agent.parentAgentId].push(agent);
-    } else {
-      roots.push(agent);
-    }
-  }
-
-  return { roots, childrenOf };
-});
-
-const sortedAgentRoots = computed(() => {
-  const list = [...agentTree.value.roots];
-  switch (sortMode.value) {
-    case 'active':
-      return list.sort(
-        (a, b) =>
-          (b.isRunning ? 1 : 0) - (a.isRunning ? 1 : 0) ||
-          new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime(),
-      );
-    case 'recent':
-      return list.sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime());
-    default:
-      return list.sort((a, b) => a.name.localeCompare(b.name));
-  }
-});
-
 const filteredSessions = computed(() => {
   let list = sortedSessions.value;
   if (currentProject.value !== null) {
@@ -397,30 +350,6 @@ const filteredSessions = computed(() => {
   return list;
 });
 
-const filteredAgentRoots = computed(() => {
-  let list = sortedAgentRoots.value;
-  if (searchQuery.value) {
-    const q = searchQuery.value.toLowerCase();
-    list = list.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) ||
-        a.kind.toLowerCase().includes(q) ||
-        (a.workingDir && a.workingDir.toLowerCase().includes(q)),
-    );
-  }
-  return list;
-});
-
-async function loadAgents() {
-  try {
-    const base = await resolveServerUrl();
-    const res = await fetch(`${base}/api/ai-sessions/discovered`);
-    if (res.ok) agents.value = (await res.json()) ?? [];
-  } catch {
-    /* non-critical */
-  }
-}
-
 async function refreshAll() {
   await Promise.all([refresh(), loadAgents()]);
 }
@@ -428,22 +357,6 @@ async function refreshAll() {
 function shortModelName(id: string): string {
   return id.replace(/^claude-/, '');
 }
-
-function shortWorkingDir(dir: string): string {
-  return dir.split('/').filter(Boolean).slice(-2).join('/');
-}
-
-let agentsDisposed = false; // set on unmount so a load that finishes late starts no polling
-onMounted(async () => {
-  await loadAgents();
-  if (agentsDisposed) return;
-  discoveredInterval = setInterval(loadAgents, 30_000);
-});
-
-onUnmounted(() => {
-  agentsDisposed = true;
-  clearInterval(discoveredInterval);
-});
 
 const selectedAgent = ref('');
 const drawerOpen = ref(false);

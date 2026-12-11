@@ -18,7 +18,7 @@ func TestHandleEvents_EndsWhenTheHubClosesTheClientChannel(t *testing.T) {
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
-		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", nil))
+		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
 		close(done)
 	}()
 	deadline := time.Now().Add(2 * time.Second)
@@ -53,7 +53,7 @@ func TestHandleEvents_SkipsALogEntryItCannotEncodeAndEndsWhenTheLogFeedCloses(t 
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
-		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", nil))
+		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
 		close(done)
 	}()
 	deadline := time.Now().Add(2 * time.Second)
@@ -102,7 +102,7 @@ func TestMCPEndpoint_UsesTheCallersHostWhenTheListenAddressHasNone(t *testing.T)
 
 func TestAccessLog_AHandlerThatWritesNothingIsAnOKRead(t *testing.T) {
 	rec := httptest.NewRecorder()
-	accessLog(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x", nil))
+	accessLog(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x", http.NoBody))
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d", rec.Code)
 	}
@@ -141,7 +141,7 @@ func TestHandleEvents_EndsWhenTheClientCannotBeWrittenTo(t *testing.T) {
 	s := NewServer(nil, nil, hub)
 	done := make(chan struct{})
 	go func() {
-		s.handleEvents(&flushingBroken{}, httptest.NewRequest(http.MethodGet, "/api/events", nil))
+		s.handleEvents(&flushingBroken{}, httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
 		close(done)
 	}()
 	deadline := time.After(2 * time.Second)

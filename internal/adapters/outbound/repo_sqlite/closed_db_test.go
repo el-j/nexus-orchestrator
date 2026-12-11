@@ -125,7 +125,6 @@ func TestNew_FailsWhenAnIndividualMigrationStepConflicts(t *testing.T) {
 		"discovered_agents":     `CREATE TABLE discovered_agents (x INTEGER)`,
 		"discovered_plan_files": `CREATE TABLE discovered_plan_files (x INTEGER)`,
 		"ai_activities":         `CREATE TABLE ai_activities (x INTEGER)`,
-		"model_capabilities":    `CREATE TABLE t(a); CREATE INDEX model_capabilities ON t(a)`,
 		"runtime_config":        `CREATE TABLE runtime_config (x INTEGER)`,
 		"project_knowledge":     `CREATE TABLE project_knowledge (x INTEGER)`,
 	}

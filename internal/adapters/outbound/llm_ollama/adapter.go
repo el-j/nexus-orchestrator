@@ -56,7 +56,7 @@ func NewOllamaAdapter(baseURL, model string) *Adapter {
 }
 
 // ProviderName identifies this adapter.
-func (a *Adapter) ProviderName() string { return "Ollama" }
+func (*Adapter) ProviderName() string { return "Ollama" }
 
 // ActiveModel returns the configured default model name for this Ollama instance.
 func (a *Adapter) ActiveModel() string { return a.model }

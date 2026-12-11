@@ -49,6 +49,7 @@ func subscribe(t *testing.T, d *daemon) <-chan liveEvent {
 	return out
 }
 
+// guarantee: E5
 // A subscriber sees the model's text while the model is still writing, and the finished task
 // holds exactly that text.
 func TestDaemonStreamsAReplyWhileTheModelIsStillWriting(t *testing.T) {

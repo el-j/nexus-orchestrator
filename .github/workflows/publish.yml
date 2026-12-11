@@ -84,6 +84,8 @@ jobs:
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
 
+      - uses: ./.github/actions/desktop-deps
+
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27"
@@ -105,6 +107,8 @@ jobs:
         run: |
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
+
+      - uses: ./.github/actions/desktop-deps
 
       - uses: actions/setup-go@v6
         with:
@@ -140,6 +144,8 @@ jobs:
         run: |
           mkdir -p build/frontend
           test -f build/frontend/.gitkeep || touch build/frontend/.gitkeep
+
+      - uses: ./.github/actions/desktop-deps
 
       - uses: actions/setup-go@v6
         with:
@@ -419,7 +425,6 @@ jobs:
             platform: darwin/arm64
             archive_ext: zip
             archive_name: nexus-orchestrator-desktop-darwin-arm64
-            wails_tags: ""
             cgo_ldflags: ""
 
           - os: darwin
@@ -428,7 +433,6 @@ jobs:
             platform: darwin/amd64
             archive_ext: zip
             archive_name: nexus-orchestrator-desktop-darwin-amd64
-            wails_tags: ""
             cgo_ldflags: ""
 
           - os: windows
@@ -437,7 +441,6 @@ jobs:
             platform: windows/amd64
             archive_ext: zip
             archive_name: nexus-orchestrator-desktop-windows-amd64
-            wails_tags: ""
             cgo_ldflags: ""
 
           - os: linux
@@ -446,7 +449,6 @@ jobs:
             platform: linux/amd64
             archive_ext: tar.gz
             archive_name: nexus-orchestrator-desktop-linux-amd64
-            wails_tags: "webkit2_41"
             cgo_ldflags: "-lm"
 
     steps:
@@ -478,30 +480,25 @@ jobs:
         if: matrix.os == 'linux'
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev pkg-config
+          sudo apt-get update || true # a third-party runner source can answer 403; the install is the real check
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
 
+      # The Wails 3 CLI is only needed on Windows, to embed the icon and manifest in the .exe.
       - name: Install Wails CLI
+        if: matrix.os == 'windows'
         shell: bash
         run: |
-          go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
       - name: Build desktop app
         shell: bash
         env:
-          CGO_ENABLED: "1"
-          CGO_CFLAGS: "-DSQLITE_ENABLE_FTS5"
           CGO_LDFLAGS: ${{ matrix.cgo_ldflags }}
           MACOSX_DEPLOYMENT_TARGET: "13.0"
         run: |
-          VERSION="${{ needs.version.outputs.tag }}"
-          COMMIT=$(git rev-parse --short HEAD)
-          BUILDDATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          EXTRA_TAGS="${{ matrix.wails_tags }}"
-          TAGS_FLAG=${EXTRA_TAGS:+"-tags ${EXTRA_TAGS}"}
-          wails build -platform ${{ matrix.platform }} ${TAGS_FLAG} -ldflags "-s -w -X 'main.version=${VERSION}' -X 'main.commit=${COMMIT}' -X 'main.buildDate=${BUILDDATE}'"
+          scripts/build-desktop.sh ${{ matrix.os }} ${{ matrix.arch }} build/bin "${{ needs.version.outputs.tag }}"
           mkdir -p build/desktop
-          cp -r build/bin/* build/desktop/
+          cp -R build/bin/. build/desktop/
     
       - name: Sign macOS app
         if: matrix.os == 'darwin'

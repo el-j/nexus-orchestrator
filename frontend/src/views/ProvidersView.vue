@@ -4,41 +4,35 @@
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- Header -->
-    <header
-      class="flex items-center justify-between px-5 py-3 border-b border-white/5 bg-[#0a0a10] flex-shrink-0"
-    >
-      <div>
-        <h1 class="text-sm font-bold text-white">Providers</h1>
-        <p class="text-xs text-slate-500">
-          <span
-            class="font-semibold"
-            :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
-            >{{ activeCount }}</span
-          >
-          active of {{ providers.length }} registered
-          <span class="text-slate-700 mx-1">·</span>
-          <span class="text-cyan-400 font-semibold">{{ discovered.length }}</span> discovered
-        </p>
-      </div>
-      <select
-        v-model="sortMode"
-        class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
+    <PageHeader title="Providers">
+      <span
+        class="font-semibold"
+        :class="activeCount > 0 ? 'text-emerald-400' : 'text-slate-500'"
+        >{{ activeCount }}</span
       >
-        <option value="active">Active first</option>
-        <option value="name">Name A-Z</option>
-      </select>
-      <button
-        class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-        @click="
-          refresh();
-          discoveryRefresh();
-        "
-      >
-        ⟳ Refresh
-      </button>
-      <RefreshIndicator :last-refreshed="lastRefreshed" />
-    </header>
+      active of {{ providers.length }} registered
+      <span class="text-slate-700 mx-1">·</span>
+      <span class="text-cyan-400 font-semibold">{{ discovered.length }}</span> discovered
+      <template #actions>
+        <select
+          v-model="sortMode"
+          class="text-xs bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-slate-300 focus:outline-none focus:border-violet-500/40"
+        >
+          <option value="active">Active first</option>
+          <option value="name">Name A-Z</option>
+        </select>
+        <button
+          class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
+          @click="
+            refresh();
+            discoveryRefresh();
+          "
+        >
+          ⟳ Refresh
+        </button>
+        <RefreshIndicator :last-refreshed="lastRefreshed" />
+      </template>
+    </PageHeader>
 
     <!-- Content -->
     <div class="flex-1 overflow-auto p-5 space-y-6">
@@ -137,7 +131,7 @@
           :loading="discoveryLoading"
           :scanning="scanning"
           @scan="scanNow"
-          @promote="handlePromote"
+          @promote="providerConfigs.handlePromote"
         />
       </section>
 
@@ -155,11 +149,11 @@
       <!-- Configuration (merged from Settings) -->
       <section class="mt-8">
         <button
-          @click="configExpanded = !configExpanded"
+          @click="providerConfigs.configExpanded = !providerConfigs.configExpanded"
           class="flex items-center gap-2 mb-3 group"
         >
           <UiIcon
-            :name="configExpanded ? 'chevron-down' : 'chevron-right'"
+            :name="providerConfigs.configExpanded ? 'chevron-down' : 'chevron-right'"
             class="text-xs text-slate-500"
           />
           <h2
@@ -167,20 +161,22 @@
           >
             Configuration
           </h2>
-          <span class="text-[10px] text-slate-600">({{ configs.length }} saved)</span>
+          <span class="text-[10px] text-slate-600"
+            >({{ providerConfigs.configs.length }} saved)</span
+          >
         </button>
-        <div v-show="configExpanded">
+        <div v-show="providerConfigs.configExpanded">
           <div class="flex items-center justify-end mb-3">
             <button
               class="text-[10px] text-violet-400 hover:text-violet-300 transition-colors px-2 py-1 rounded-lg border border-violet-500/20 hover:border-violet-500/40 hover:bg-violet-500/5"
-              @click="openAdd"
+              @click="providerConfigs.openAdd"
             >
               ＋ Add Provider
             </button>
           </div>
 
           <div
-            v-if="configs.length === 0"
+            v-if="providerConfigs.configs.length === 0"
             class="text-sm text-slate-600 py-8 text-center rounded-xl border border-white/5 bg-white/[0.02]"
           >
             No provider configurations saved yet
@@ -188,7 +184,7 @@
 
           <div v-else class="space-y-2">
             <div
-              v-for="cfg in configs"
+              v-for="cfg in providerConfigs.configs"
               :key="cfg.id"
               class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors group"
             >
@@ -213,7 +209,7 @@
               >
                 <button
                   class="text-slate-400 hover:text-violet-400 transition-colors text-xs px-2 py-1 rounded hover:bg-white/5"
-                  @click="openEdit(cfg)"
+                  @click="providerConfigs.openEdit(cfg)"
                 >
                   Edit
                 </button>
@@ -232,32 +228,23 @@
 
     <!-- ProviderConfigForm modal -->
     <ProviderConfigForm
-      v-if="showForm"
-      :model-value="editingConfig"
-      :on-close="closeForm"
-      :on-save="handleSave"
+      v-if="providerConfigs.showForm"
+      :model-value="providerConfigs.editingConfig"
+      :on-close="providerConfigs.closeForm"
+      :on-save="providerConfigs.handleSave"
     />
 
-    <AppConfirmDialog
-      :open="confirmDialog.open"
-      :title="confirmDialog.title"
-      :message="confirmDialog.message"
-      :danger="true"
-      @confirm="
-        confirmDialog.onConfirm!();
-        confirmDialog.open = false;
-      "
-      @cancel="confirmDialog.open = false"
-    />
+    <AppConfirmDialog v-bind="confirmProps" v-on="confirmListeners" />
   </div>
 </template>
 
 <script setup lang="ts">
+import PageHeader from '../components/PageHeader.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import { ref, computed, onMounted, reactive } from 'vue';
-import { useRoute } from 'vue-router';
 import { useProviders } from '../composables/useProviders';
 import { useDiscovery } from '../composables/useDiscovery';
+import { useProviderConfigs } from '../composables/useProviderConfigs';
 import ProviderLimitBadges from '../components/ProviderLimitBadges.vue';
 import RoutingPreviewCard from '../components/RoutingPreviewCard.vue';
 import DefaultLadderCard from '../components/DefaultLadderCard.vue';
@@ -266,15 +253,10 @@ import DiscoveredProvidersPanel from '../components/DiscoveredProvidersPanel.vue
 import ProviderConfigForm from '../components/ProviderConfigForm.vue';
 import DiscoveredToolsSection from '../components/DiscoveredToolsSection.vue';
 import AppConfirmDialog from '../components/AppConfirmDialog.vue';
+import { useConfirmDialog } from '../composables/useConfirmDialog';
 import RefreshIndicator from '../components/RefreshIndicator.vue';
-import type { DiscoveredProvider } from '../types/discovery';
 import type { ProviderConfig } from '../types/domain';
-import {
-  listProviderConfigs,
-  addProviderConfig,
-  updateProviderConfig,
-  removeProviderConfig,
-} from '../types/wails';
+import { removeProviderConfig } from '../types/wails';
 
 const { providers, refresh: originalRefresh } = useProviders();
 const {
@@ -333,81 +315,10 @@ onMounted(() => {
 
 // ── Provider Configuration CRUD ──────────────────────────────────────────────
 
-const configs = ref<ProviderConfig[]>([]);
-const showForm = ref(false);
-const editingConfig = ref<ProviderConfig | null>(null);
-const configExpanded = ref(false);
+// reactive() unwraps the refs, so the template reads providerConfigs.configs directly.
+const providerConfigs = reactive(useProviderConfigs());
 
-const confirmDialog = reactive({
-  open: false,
-  title: '',
-  message: '',
-  onConfirm: null as (() => void) | null, // set by showConfirm before the dialog opens
-});
-function showConfirm(title: string, message: string, onConfirm: () => void) {
-  confirmDialog.title = title;
-  confirmDialog.message = message;
-  confirmDialog.onConfirm = onConfirm;
-  confirmDialog.open = true;
-}
-
-const route = useRoute();
-
-async function loadConfigs() {
-  try {
-    configs.value = (await listProviderConfigs()) ?? [];
-  } catch {
-    /* silent fail */
-  }
-}
-onMounted(async () => {
-  await loadConfigs();
-  if (route?.query?.action === 'add' || route?.query?.name) {
-    editingConfig.value = {
-      id: '',
-      name: (route.query.name as string) || '',
-      kind: (route.query.kind as string as ProviderConfig['kind']) || 'openaicompat',
-      baseUrl: (route.query.baseURL as string) || (route.query.baseUrl as string) || '',
-      apiKey: '',
-      model: (route.query.model as string) || '',
-      enabled: true,
-      createdAt: '',
-      updatedAt: '',
-    };
-    configExpanded.value = true;
-    showForm.value = true;
-  }
-});
-
-function openAdd() {
-  editingConfig.value = null;
-  showForm.value = true;
-}
-
-function openEdit(cfg: ProviderConfig) {
-  editingConfig.value = cfg;
-  showForm.value = true;
-}
-
-function closeForm() {
-  showForm.value = false;
-  editingConfig.value = null;
-}
-
-async function handleSave(cfg: Partial<ProviderConfig>) {
-  // A pre-filled form for a not-yet-saved provider (promote / deep link) has id ''
-  // and must be created, not updated.
-  if (editingConfig.value?.id) {
-    await updateProviderConfig({ ...editingConfig.value, ...cfg } as ProviderConfig);
-  } else {
-    // The pre-filled form carries an empty id and empty timestamps; the daemon assigns all three, and
-    // cannot parse "" as a time.
-    const { id: _id, createdAt: _created, updatedAt: _updated, ...fresh } = cfg;
-    await addProviderConfig(fresh);
-  }
-  closeForm();
-  await loadConfigs();
-}
+const { showConfirm, confirmProps, confirmListeners } = useConfirmDialog();
 
 function handleDeleteConfig(cfg: ProviderConfig) {
   showConfirm(
@@ -415,38 +326,8 @@ function handleDeleteConfig(cfg: ProviderConfig) {
     'This will permanently delete this provider configuration.',
     async () => {
       await removeProviderConfig(cfg.id);
-      await loadConfigs();
+      await providerConfigs.loadConfigs();
     },
   );
-}
-
-function defaultCliCommand(cliPath: string): string {
-  const base = cliPath
-    .replace(/^.*[\\/]/, '')
-    .toLowerCase()
-    .replace(/\.exe$/, '');
-  if (base === 'claude') return `${cliPath} -p --output-format stream-json`;
-  if (base === 'copilot') return `${cliPath} -s --no-ask-user`;
-  if (base === 'agy') return cliPath; // the prompt goes on stdin; agy's -p wants the text as a value
-  return `${cliPath} -p`;
-}
-
-function handlePromote(provider: DiscoveredProvider) {
-  // Pre-fill the configured provider form with discovered data
-  const baseUrl =
-    provider.baseUrl ||
-    (provider.kind === 'cli' && provider.cliPath ? defaultCliCommand(provider.cliPath) : '');
-  editingConfig.value = {
-    id: '',
-    name: provider.name,
-    kind: (provider.kind as ProviderConfig['kind']) || 'openaicompat',
-    baseUrl,
-    apiKey: '',
-    model: '',
-    enabled: true,
-    createdAt: '',
-    updatedAt: '',
-  };
-  showForm.value = true;
 }
 </script>

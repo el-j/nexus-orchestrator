@@ -15,7 +15,7 @@ import (
 
 // probeClaudeSubAgents reads Claude Code session JSONL files from
 // ~/.claude/projects/ to discover active Claude CLI sessions and sub-agents.
-func (s *Scanner) probeClaudeSubAgents(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeClaudeSubAgents(ctx context.Context) []domain.DiscoveredAgent {
 	return probeClaudeSubAgentsDir(ctx, "")
 }
 

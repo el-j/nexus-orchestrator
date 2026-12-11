@@ -85,12 +85,12 @@ func TestEventCursorParsing(t *testing.T) {
 		"/api/events?since=-1":        {0, true, true},
 		"/api/events?since=abc":       {0, true, true},
 	} {
-		cursor, has, err := eventCursor(httptest.NewRequest(http.MethodGet, url, nil))
+		cursor, has, err := eventCursor(httptest.NewRequest(http.MethodGet, url, http.NoBody))
 		if cursor != want.cursor || has != want.has || (err != nil) != want.err {
 			t.Errorf("%s: cursor=%d has=%t err=%v", url, cursor, has, err)
 		}
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/events?since=1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/events?since=1", http.NoBody)
 	req.Header.Set("Last-Event-ID", " 9 ")
 	if cursor, has, err := eventCursor(req); cursor != 9 || !has || err != nil {
 		t.Errorf("Last-Event-ID wins: cursor=%d has=%t err=%v", cursor, has, err)
@@ -169,7 +169,7 @@ func TestReplayFailuresEndTheStream(t *testing.T) {
 func TestHandleEventsCursorAndReplayErrors(t *testing.T) {
 	get := func(s *Server, url string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, url, nil))
+		s.handleEvents(rec, httptest.NewRequest(http.MethodGet, url, http.NoBody))
 		return rec
 	}
 	if rec := get(NewServer(nil, nil, NewHub()), "/api/events?since=1"); rec.Code != http.StatusServiceUnavailable {
@@ -186,12 +186,12 @@ func TestHandleEventsCursorAndReplayErrors(t *testing.T) {
 		t.Errorf("cursor and failing replay: %d", rec.Code)
 	}
 	rec := httptest.NewRecorder()
-	broken.handleLatestEventID(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", nil))
+	broken.handleLatestEventID(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", http.NoBody))
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("latest with failing store: %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	NewServer(nil, nil, NewHub()).handleLatestEventID(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", nil))
+	NewServer(nil, nil, NewHub()).handleLatestEventID(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", http.NoBody))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("latest without store: %d", rec.Code)
 	}
@@ -201,11 +201,19 @@ func TestHandleEventsStopsWhenTheInitialReplayCannotBeWritten(t *testing.T) {
 	source := failingReplay{events: ports.TaskEventReplay{Events: []ports.TaskEvent{statusEvent(1)}}}
 	s := NewServer(nil, nil, NewHub()).WithEventReplaySource(source)
 	done := make(chan struct{})
+	sink := newSink(2)
 	go func() {
-		s.handleEvents(newSink(2), httptest.NewRequest(http.MethodGet, "/api/events?since=0", nil))
+		s.handleEvents(sink, httptest.NewRequest(http.MethodGet, "/api/events?since=0", http.NoBody))
 		close(done)
 	}()
-	<-done
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream kept running after the client stopped receiving")
+	}
+	if sink.writes < 2 {
+		t.Errorf("writes = %d, want the failing write to have been attempted", sink.writes)
+	}
 }
 
 func TestHandleEventsEndsWhenThePeriodicCatchUpFails(t *testing.T) {
@@ -216,7 +224,7 @@ func TestHandleEventsEndsWhenThePeriodicCatchUpFails(t *testing.T) {
 	s := NewServer(nil, nil, NewHub()).WithEventReplaySource(source)
 	done := make(chan struct{})
 	go func() {
-		s.handleEvents(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/events", nil))
+		s.handleEvents(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/events", http.NoBody))
 		close(done)
 	}()
 	select {

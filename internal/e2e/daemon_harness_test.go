@@ -91,14 +91,27 @@ func exeSuffix() string {
 
 func bin(name string) string { return filepath.Join(binDir, name+exeSuffix()) }
 
-func freeAddr(t *testing.T) string {
+func freeAddr(t *testing.T) string { return freeAddrs(t, 1)[0] }
+
+// freeAddrs returns n distinct free loopback addresses. Every listener stays open until all n are
+// chosen: closing each one straight away lets the kernel hand the same port out twice, which made
+// the REST and MCP servers of one daemon collide ("address already in use").
+func freeAddrs(t *testing.T, n int) []string {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	listeners := make([]net.Listener, 0, n)
+	addrs := make([]string, 0, n)
+	for range n {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		listeners = append(listeners, l)
+		addrs = append(addrs, l.Addr().String())
 	}
-	defer l.Close()
-	return l.Addr().String()
+	for _, l := range listeners {
+		_ = l.Close()
+	}
+	return addrs
 }
 
 // fakeOllama speaks just enough of the Ollama API for the daemon to treat it as
@@ -219,6 +232,7 @@ type daemon struct {
 	exited  chan error
 	logBuf  *bytes.Buffer
 	logLock sync.Mutex
+	bearer  string // when set, d.do sends it as the Authorization bearer token
 }
 
 type daemonOpts struct {
@@ -236,11 +250,14 @@ func startDaemon(t *testing.T, llm *fakeOllama, o daemonOpts) *daemon {
 	if o.home == "" {
 		o.home = t.TempDir()
 	}
-	if o.httpAddr == "" {
-		o.httpAddr = freeAddr(t)
-	}
-	if o.mcpAddr == "" {
-		o.mcpAddr = freeAddr(t)
+	if o.httpAddr == "" || o.mcpAddr == "" {
+		pair := freeAddrs(t, 2)
+		if o.httpAddr == "" {
+			o.httpAddr = pair[0]
+		}
+		if o.mcpAddr == "" {
+			o.mcpAddr = pair[1]
+		}
 	}
 	d := &daemon{t: t, http: "http://" + o.httpAddr, mcp: "http://" + o.mcpAddr, db: o.db, home: o.home, exited: make(chan error, 1), logBuf: &bytes.Buffer{}}
 	cmd := exec.Command(bin("nexus-daemon"))
@@ -328,7 +345,8 @@ func (d *daemon) stop() error {
 func (d *daemon) kill() {
 	_ = d.cmd.Process.Kill()
 	select {
-	case <-d.exited:
+	case err := <-d.exited:
+		d.exited <- err // a second kill (the cleanup after a test killed it) sees the same exit
 	case <-time.After(20 * time.Second):
 		d.t.Errorf("daemon did not exit after kill")
 	}
@@ -347,6 +365,9 @@ func (d *daemon) do(method, path string, body any, out any) int {
 		d.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if d.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+d.bearer)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		d.t.Fatalf("%s %s: %v\n%s", method, path, err, d.logs())

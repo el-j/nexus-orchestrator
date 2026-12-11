@@ -57,6 +57,33 @@ export interface TaskInput {
   maxAgentTurns?: number;
 }
 
+/** The contract version this frontend was built against; the daemon says whether it can serve it. */
+export const CONTRACT_VERSION = '1.0.0';
+
+/** One optional or planned ability of the daemon and whether this daemon has it. */
+export interface DaemonCapability {
+  name: string;
+  supported: boolean;
+  detail: string;
+}
+
+/** Verdict on the contract version a client announced. */
+export interface ClientCompatibility {
+  clientContract: string;
+  compatible: boolean;
+  reason?: string;
+}
+
+/** What the daemon is and can do: build, contract version, authentication mode and capabilities. */
+export interface DaemonCapabilities {
+  service: string;
+  build: { version: string; commit: string; buildDate: string };
+  apiVersion: string;
+  auth: { active: 'none' | 'bearer'; modes: string[] };
+  capabilities: DaemonCapability[];
+  compatibility?: ClientCompatibility;
+}
+
 /** Liveness summary of one LLM backend. */
 export interface ProviderInfo {
   name: string;
@@ -121,31 +148,6 @@ export interface RoutingPreview {
   ladder?: string[];
   quotaThreshold: number;
   order: RoutingEntry[];
-}
-
-/** A project's `.nexus/policy.json`: routing, token and rule settings (`GET/PUT /api/policy`). */
-export interface ProjectPolicy {
-  version?: number;
-  verify?: string;
-  maxFileLines?: number;
-  testsFirst?: boolean;
-  remember?: boolean;
-  rules?: string[];
-  /** Share (0 to 1) of a plan's allowance at which routing prefers the other providers. */
-  quotaThreshold?: number;
-  /** Models a role may use, cheapest first, as `provider/model` patterns. */
-  ladder?: Record<string, string[]>;
-  contextBudget?: number;
-  historyBudget?: number;
-  /** Daily token budget per provider name. */
-  budgets?: Record<string, { dailyTokens: number }>;
-  planFiles?: { plans?: string[]; tasks?: string[] };
-}
-
-/** The answer of `GET /api/policy`: the policy and whether the project has a policy file. */
-export interface PolicyReply {
-  found: boolean;
-  policy: ProjectPolicy;
 }
 
 /** A saved provider configuration. */
@@ -288,113 +290,6 @@ export interface RuntimeConfigUpdate {
   defaultLadder?: Record<string, string[]>;
 }
 
-/** Size and health of the Context Brain. */
-export interface BrainStatus {
-  projectPath: string;
-  initialized: boolean;
-  entryCount: number;
-  kindCounts: Record<string, number>;
-  totalTokens: number;
-  lastUpdated?: string;
-}
+export * from './brain';
 
-/** Parameters of a project context request. */
-export interface ContextQuery {
-  projectPath: string;
-  question?: string;
-  maxTokens?: number;
-}
-
-/** One ranked section of project knowledge. */
-export interface ContextSection {
-  title?: string;
-  topic?: string;
-  kind: string;
-  content: string;
-  tokens: number;
-  projectPath?: string;
-  source?: string;
-  tokenCount?: number;
-  relevanceScore?: number;
-}
-
-/** Token-budgeted project context. */
-export interface ContextResponse {
-  projectPath: string;
-  sections: ContextSection[];
-  /** File paths the context suggests opening next. */
-  suggestedFiles?: string[];
-  /** Tokens used by `sections`. */
-  tokensUsed: number;
-  /** The budget the sections were assembled within. */
-  tokenBudget: number;
-  truncated: boolean;
-}
-
-/** One hit of a knowledge search. */
-export type KnowledgeResult = ProjectKnowledge;
-
-/** A stored knowledge entry. */
-export interface ProjectKnowledge {
-  id: string;
-  projectPath: string;
-  kind: string;
-  topic: string;
-  content: string;
-  source?: string;
-  tokenCount: number;
-  relevanceScore: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** Current stage of a Project Auto-Mode run. */
-export type AutoPhase =
-  | 'syncing'
-  | 'planning'
-  | 'executing'
-  | 'verifying'
-  | 'repairing'
-  | 'reviewing'
-  | 'learning'
-  | 'completed'
-  | 'failed'
-  | 'stopped';
-
-/** Engineering workflow playbook for Project Auto-Mode. */
-export type AutoPlaybook = 'feature' | 'bug-fix' | 'refactor' | 'investigate';
-
-/** Request payload to start Project Auto-Mode. */
-export interface AutoModeRequest {
-  projectPath: string;
-  goal?: string;
-  playbook?: AutoPlaybook;
-  reviewPanel?: boolean;
-  verifyCommand?: string;
-  maxTasks?: number;
-  maxAgentTurns?: number;
-  maxRepairAttempts?: number;
-}
-
-/** Live snapshot of a Project Auto-Mode run. */
-export interface AutoModeRun {
-  id: string;
-  projectPath: string;
-  goal?: string;
-  playbook?: AutoPlaybook;
-  reviewPanel?: boolean;
-  phase: AutoPhase;
-  activeRole?: string;
-  providerName?: string;
-  modelId?: string;
-  taskIds: string[];
-  completedTasks: number;
-  failedTasks: number;
-  repairAttempts?: number;
-  learningsSaved?: number;
-  summary?: string;
-  error?: string;
-  startedAt: string;
-  updatedAt: string;
-  finishedAt?: string;
-}
+export type { ProjectPolicy, PolicyReply } from './policy';

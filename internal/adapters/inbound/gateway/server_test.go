@@ -20,18 +20,24 @@ func TestServer_CORS_And_Auth(t *testing.T) {
 	server := NewServer(Config{APIKey: "secret-key"}, gw)
 
 	// OPTIONS preflight
-	reqOpt := httptest.NewRequest(http.MethodOptions, "/v1/chat/completions", nil)
+	reqOpt := httptest.NewRequest(http.MethodOptions, "/v1/chat/completions", http.NoBody)
 	wOpt := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wOpt, reqOpt)
 	if wOpt.Code != http.StatusNoContent {
 		t.Fatalf("expected 204 for OPTIONS, got %d", wOpt.Code)
 	}
-	if wOpt.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Fatal("missing CORS header")
+	if wOpt.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatal("a request with no Origin is not a browser page and gets no CORS header; the proxy never answers with a wildcard")
+	}
+	reqOpt.Header.Set("Origin", "http://localhost:3000")
+	wOrigin := httptest.NewRecorder()
+	server.Handler().ServeHTTP(wOrigin, reqOpt)
+	if wOrigin.Header().Get("Access-Control-Allow-Origin") != "http://localhost:3000" || wOrigin.Header().Get("Vary") != "Origin" {
+		t.Fatal("the origin that asked is echoed, not a wildcard")
 	}
 
 	// Missing auth
-	reqNoAuth := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	reqNoAuth := httptest.NewRequest(http.MethodGet, "/v1/models", http.NoBody)
 	wNoAuth := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wNoAuth, reqNoAuth)
 	if wNoAuth.Code != http.StatusUnauthorized {
@@ -39,7 +45,7 @@ func TestServer_CORS_And_Auth(t *testing.T) {
 	}
 
 	// Invalid auth
-	reqBadAuth := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	reqBadAuth := httptest.NewRequest(http.MethodGet, "/v1/models", http.NoBody)
 	reqBadAuth.Header.Set("Authorization", "Bearer wrong-key")
 	wBadAuth := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wBadAuth, reqBadAuth)
@@ -48,7 +54,7 @@ func TestServer_CORS_And_Auth(t *testing.T) {
 	}
 
 	// Valid auth
-	reqGoodAuth := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	reqGoodAuth := httptest.NewRequest(http.MethodGet, "/v1/models", http.NoBody)
 	reqGoodAuth.Header.Set("Authorization", "Bearer secret-key")
 	wGoodAuth := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wGoodAuth, reqGoodAuth)
@@ -63,7 +69,7 @@ func TestServer_HealthAndNotFound(t *testing.T) {
 
 	// Health
 	for _, path := range []string{"/health", "/v1/health"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequest(http.MethodGet, path, http.NoBody)
 		w := httptest.NewRecorder()
 		server.Handler().ServeHTTP(w, req)
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "nexus-router") {
@@ -72,7 +78,7 @@ func TestServer_HealthAndNotFound(t *testing.T) {
 	}
 
 	// Not Found
-	reqNF := httptest.NewRequest(http.MethodGet, "/v1/unknown", nil)
+	reqNF := httptest.NewRequest(http.MethodGet, "/v1/unknown", http.NoBody)
 	wNF := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wNF, reqNF)
 	if wNF.Code != http.StatusNotFound {
@@ -87,7 +93,7 @@ func TestServer_Models(t *testing.T) {
 	server := NewServer(Config{}, gw)
 
 	// Method not allowed
-	reqPost := httptest.NewRequest(http.MethodPost, "/v1/models", nil)
+	reqPost := httptest.NewRequest(http.MethodPost, "/v1/models", http.NoBody)
 	wPost := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wPost, reqPost)
 	if wPost.Code != http.StatusMethodNotAllowed {
@@ -96,7 +102,7 @@ func TestServer_Models(t *testing.T) {
 
 	// GET /v1/models and /models
 	for _, path := range []string{"/v1/models", "/models"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequest(http.MethodGet, path, http.NoBody)
 		w := httptest.NewRecorder()
 		server.Handler().ServeHTTP(w, req)
 		if w.Code != http.StatusOK {
@@ -117,7 +123,7 @@ func TestServer_ChatCompletions_Validation(t *testing.T) {
 	server := NewServer(Config{}, gw)
 
 	// Method not allowed
-	reqGet := httptest.NewRequest(http.MethodGet, "/v1/chat/completions", nil)
+	reqGet := httptest.NewRequest(http.MethodGet, "/v1/chat/completions", http.NoBody)
 	wGet := httptest.NewRecorder()
 	server.Handler().ServeHTTP(wGet, reqGet)
 	if wGet.Code != http.StatusMethodNotAllowed {

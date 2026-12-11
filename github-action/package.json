@@ -71,7 +71,10 @@
         "functions": 100,
         "branches": 100
       }
-    }
+    },
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.ts"
+    ]
   },
   "overrides": {
     "undici": "6.29.1"

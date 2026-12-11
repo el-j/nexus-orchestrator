@@ -21,8 +21,7 @@
                                        v
                        +-------------------------------+
                        |  2. Affinity Matching Router  |  <-- Complexity estimation (O(1)-O(N))
-                       |     (Cost vs Capability Score |      Headroom pre-flight checks
-                       |      & Session Affinity)      |      External agent matching
+                       |     (Cost vs Capability Score)|      Headroom pre-flight checks
                        +---------------+---------------+
                                        |
                                        v
@@ -60,7 +59,6 @@ The affinity engine evaluates tasks before dispatching:
 - **Task Complexity Estimation**: Scans instruction for high-impact keywords (`refactor`, `migrate`, `concurrency`, `deadlock`, `race`) and verification rigor to classify complexity as `Trivial`, `Standard`, or `High`.
 - **Context Headroom Pre-flight**: Verifies that the provider's active model has sufficient context capacity for the prompt plus output tokens before invocation.
 - **Affinity Scoring**: Ranks models by matching role capability, complexity tier, and token cost.
-- **External AI Session Affinity**: Prefers reusing active, warm external AI sessions (Claude Code, Cursor, Antigravity) with the same project and role, preventing cold-start overhead.
 
 ---
 

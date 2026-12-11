@@ -59,6 +59,15 @@ type ProjectPolicy struct {
 	Budgets map[string]ProviderBudget `json:"budgets,omitempty"`
 	// PlanFiles says where the project keeps its plan and task files; unset, they are found by themselves.
 	PlanFiles *PlanFilesPolicy `json:"planFiles,omitempty"`
+	// ContextStrict makes the context budget a limit instead of a trimming rule: a task whose context files
+	// do not fit ContextBudget fails before the model is called, so context is delivered exactly or not at all.
+	ContextStrict bool `json:"contextStrict,omitempty"`
+	// PinStrict makes a task's providerName exclusive: when the named provider fails or cools down, the task
+	// fails instead of falling back to another provider.
+	PinStrict bool `json:"pinStrict,omitempty"`
+	// LocalOnly keeps every task of the project on local providers (Ollama, LM Studio and the like). A task
+	// that names a cloud provider, or finds no local one, waits as NO_PROVIDER and nothing leaves the machine.
+	LocalOnly bool `json:"localOnly,omitempty"`
 }
 
 // DefaultQuotaThreshold is the allowance share at which routing starts to prefer other providers.
@@ -239,6 +248,36 @@ func validatePlanFolders(kind string, dirs []string) error {
 	return nil
 }
 
+// validateLimits checks the token budgets, the quota threshold and the verification command.
+func (p ProjectPolicy) validateLimits() error {
+	if p.ContextBudget < 0 || p.ContextBudget > MaxTokenBudget || p.HistoryBudget < 0 || p.HistoryBudget > MaxTokenBudget {
+		return fmt.Errorf("policy: contextBudget and historyBudget must be between 0 and %d tokens", MaxTokenBudget)
+	}
+	if p.QuotaThreshold < 0 || p.QuotaThreshold > 1 {
+		return fmt.Errorf("policy: quotaThreshold must be between 0 and 1")
+	}
+	if strings.ContainsAny(p.Verify, "\r\n") || len(p.Verify) > MaxPolicyVerifyLen {
+		return fmt.Errorf("policy: verify must be a single line of at most %d characters", MaxPolicyVerifyLen)
+	}
+	return nil
+}
+
+// validateRules checks the free-text rules: not too many, none blank, none too long.
+func validateRules(rules []string) error {
+	if len(rules) > MaxPolicyRules {
+		return fmt.Errorf("policy: at most %d rules are allowed, got %d", MaxPolicyRules, len(rules))
+	}
+	for i, r := range rules {
+		switch {
+		case strings.TrimSpace(r) == "":
+			return fmt.Errorf("policy: rule %d is blank", i+1)
+		case len(r) > MaxPolicyRuleLen:
+			return fmt.Errorf("policy: rule %d is longer than %d characters", i+1, MaxPolicyRuleLen)
+		}
+	}
+	return nil
+}
+
 // Validate reports the first problem that would make the policy unsafe or too large to use.
 func (p ProjectPolicy) Validate() error {
 	if p.Version != 0 && p.Version != PolicyVersion {
@@ -253,35 +292,19 @@ func (p ProjectPolicy) Validate() error {
 	if err := validateBudgets(p.Budgets); err != nil {
 		return err
 	}
-	if p.ContextBudget < 0 || p.ContextBudget > MaxTokenBudget || p.HistoryBudget < 0 || p.HistoryBudget > MaxTokenBudget {
-		return fmt.Errorf("policy: contextBudget and historyBudget must be between 0 and %d tokens", MaxTokenBudget)
+	if err := p.validateLimits(); err != nil {
+		return err
 	}
-	if p.QuotaThreshold < 0 || p.QuotaThreshold > 1 {
-		return fmt.Errorf("policy: quotaThreshold must be between 0 and 1")
+	if err := validateRules(p.Rules); err != nil {
+		return err
 	}
-	if strings.ContainsAny(p.Verify, "\r\n") || len(p.Verify) > MaxPolicyVerifyLen {
-		return fmt.Errorf("policy: verify must be a single line of at most %d characters", MaxPolicyVerifyLen)
+	if p.PlanFiles == nil {
+		return nil
 	}
-	if len(p.Rules) > MaxPolicyRules {
-		return fmt.Errorf("policy: at most %d rules are allowed, got %d", MaxPolicyRules, len(p.Rules))
+	if err := validatePlanFolders("plan", p.PlanFiles.Plans); err != nil {
+		return err
 	}
-	for i, r := range p.Rules {
-		switch {
-		case strings.TrimSpace(r) == "":
-			return fmt.Errorf("policy: rule %d is blank", i+1)
-		case len(r) > MaxPolicyRuleLen:
-			return fmt.Errorf("policy: rule %d is longer than %d characters", i+1, MaxPolicyRuleLen)
-		}
-	}
-	if p.PlanFiles != nil {
-		if err := validatePlanFolders("plan", p.PlanFiles.Plans); err != nil {
-			return err
-		}
-		if err := validatePlanFolders("task", p.PlanFiles.Tasks); err != nil {
-			return err
-		}
-	}
-	return nil
+	return validatePlanFolders("task", p.PlanFiles.Tasks)
 }
 
 // FileKind says what role a file plays for the tests-first rule.

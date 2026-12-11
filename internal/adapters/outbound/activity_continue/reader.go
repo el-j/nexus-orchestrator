@@ -70,7 +70,7 @@ func NewContinueSessionReaderWithDir(dir string) *ContinueSessionReader {
 }
 
 // SourceName identifies this reader.
-func (r *ContinueSessionReader) SourceName() string {
+func (*ContinueSessionReader) SourceName() string {
 	return "continue-sessions"
 }
 
@@ -138,7 +138,7 @@ func (r *ContinueSessionReader) ReadActivities(ctx context.Context, since time.T
 
 // buildActivity parses a single session file and returns the corresponding AIActivity.
 // Returns nil if the history is empty or no parseable timestamp is available.
-func (r *ContinueSessionReader) buildActivity(entry sessionIndexEntry, sessionPath string, fileMod time.Time) (*domain.AIActivity, error) {
+func (*ContinueSessionReader) buildActivity(entry sessionIndexEntry, sessionPath string, fileMod time.Time) (*domain.AIActivity, error) {
 	data, err := os.ReadFile(sessionPath)
 	if err != nil {
 		return nil, fmt.Errorf("activity_continue: read session file: %w", err)

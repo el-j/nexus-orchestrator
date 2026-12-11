@@ -170,15 +170,7 @@ func (r *KnowledgeRepo) UpdateKnowledge(ctx context.Context, k domain.ProjectKno
 
 // DeleteKnowledge removes an entry by ID, returning domain.ErrNotFound if not found.
 func (r *KnowledgeRepo) DeleteKnowledge(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM project_knowledge WHERE id = ?`, id)
-	if err != nil {
-		return fmt.Errorf("knowledge_repo: delete: %w", err)
-	}
-	n := affected(res)
-	if n == 0 {
-		return fmt.Errorf("knowledge_repo: delete: %w", domain.ErrNotFound)
-	}
-	return nil
+	return deleteByID(ctx, r.db, `DELETE FROM project_knowledge WHERE id = ?`, id, "knowledge_repo: delete")
 }
 
 // GetByProject returns all knowledge entries for a project, ordered by kind then relevance.

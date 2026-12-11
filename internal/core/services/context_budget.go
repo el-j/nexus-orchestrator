@@ -2,6 +2,9 @@ package services
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -15,26 +18,29 @@ const outlineHeadLines = 12
 // tokensOf approximates the tokens of s the way estimateTokens does: four characters per token.
 func tokensOf(s string) int { return (len(s) + 3) / 4 }
 
-// readContext returns the context files of a task for the prompt. Without a budget that is what the
-// file writer returns. With one, files are read one by one and, if together they exceed the budget,
-// the largest are sent as outlines (their top-level declarations) and then shortened until they fit,
-// each marked so the model knows it does not see the whole file.
-func (o *OrchestratorService) readContext(task domain.Task, budget int) (string, error) {
-	if budget <= 0 {
-		return o.fileWriter.ReadContextFiles(task.ProjectPath, task.ContextFiles)
-	}
+// readContext returns the context files of a task for the prompt, and a manifest of how each reached it.
+// Files are read one by one. Without a budget they are sent whole. With one, if together they exceed it,
+// the largest are sent as outlines (their top-level declarations) and then shortened until they fit, each
+// marked so the model knows it does not see the whole file. With strict set, files that do not fit are not
+// trimmed: the call fails with errContextDoesNotFit, so context is delivered exactly or not at all.
+func (o *OrchestratorService) readContext(task domain.Task, budget int, strict bool) (string, []domain.ContextDelivery, error) {
 	blocks := make([]string, len(task.ContextFiles))
+	manifest := make([]domain.ContextDelivery, len(task.ContextFiles))
 	total := 0
 	for i, f := range task.ContextFiles {
 		b, err := o.fileWriter.ReadContextFiles(task.ProjectPath, []string{f})
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		blocks[i] = b
 		total += tokensOf(b)
+		manifest[i] = describeBlock(f, b)
 	}
-	if total <= budget {
-		return strings.Join(blocks, ""), nil
+	if budget <= 0 || total <= budget {
+		return strings.Join(blocks, ""), manifest, nil
+	}
+	if strict {
+		return "", nil, fmt.Errorf("%w: %d tokens against a budget of %d", errContextDoesNotFit, total, budget)
 	}
 	order := make([]int, len(blocks))
 	for i := range order {
@@ -48,6 +54,7 @@ func (o *OrchestratorService) readContext(task domain.Task, budget int) (string,
 		if short := outlineBlock(blocks[i]); len(short) < len(blocks[i]) {
 			total += tokensOf(short) - tokensOf(blocks[i])
 			blocks[i] = short
+			manifest[i].Delivery = domain.DeliveryOutline
 		}
 	}
 	for _, i := range order { // then shorten what is still too much, largest first
@@ -56,10 +63,25 @@ func (o *OrchestratorService) readContext(task domain.Task, budget int) (string,
 		}
 		keep := max(tokensOf(blocks[i])-(total-budget), 20)
 		short := shortenBlock(blocks[i], keep)
+		if short != blocks[i] {
+			manifest[i].Delivery = domain.DeliveryShortened
+		}
 		total += tokensOf(short) - tokensOf(blocks[i])
 		blocks[i] = short
 	}
-	return strings.Join(blocks, ""), nil
+	return strings.Join(blocks, ""), manifest, nil
+}
+
+// errContextDoesNotFit is returned in strict mode for context files that exceed the context budget.
+var errContextDoesNotFit = errors.New("context does not fit the budget and contextStrict is set")
+
+// describeBlock describes a file from the block the file writer made of it: a header line, the content and
+// a closing newline. The size and hash are those of the content, which is what was on disk.
+func describeBlock(path, block string) domain.ContextDelivery {
+	_, body := splitBlock(block)
+	content := strings.TrimSuffix(body, "\n")
+	sum := sha256.Sum256([]byte(content))
+	return domain.ContextDelivery{Path: path, Bytes: len(content), SHA256: hex.EncodeToString(sum[:]), Delivery: domain.DeliveryFull}
 }
 
 // splitBlock separates the header line the file writer puts before a file from its content.
@@ -127,13 +149,10 @@ func trimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
 	return TrimHistoryTokens(msgs, budget)
 }
 
-// TrimHistoryTokens keeps the newest messages that fit in budget tokens, starting with a user turn.
-// When older messages are pruned to satisfy the budget, it distills them into a rolling memory block.
-func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
-	if len(msgs) == 0 || budget <= 0 {
-		return nil
-	}
-	used, start := 0, len(msgs)
+// keepNewest returns the newest messages that fit in budget tokens, starting with a user turn, the
+// tokens they use, and the index of the oldest message that fit before the user-turn trim.
+func keepNewest(msgs []domain.Message, budget int) (kept []domain.Message, used, start int) {
+	start = len(msgs)
 	for i := len(msgs) - 1; i >= 0; i-- {
 		t := tokensOf(msgs[i].Content) + 4
 		if used+t > budget {
@@ -142,59 +161,60 @@ func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
 		used += t
 		start = i
 	}
-	kept := msgs[start:]
+	kept = msgs[start:]
 	for len(kept) > 0 && kept[0].Role != domain.RoleUser {
 		used -= tokensOf(kept[0].Content) + 4
 		kept = kept[1:]
 	}
+	return kept, used, start
+}
+
+// dropOldestTurns drops the oldest user-assistant turns while more than two messages remain and the
+// summary would not fit next to them. It returns what is left and the tokens it uses.
+func dropOldestTurns(kept []domain.Message, used, summaryTokens, budget int) ([]domain.Message, int) {
+	for len(kept) > 2 && used+summaryTokens > budget {
+		used -= tokensOf(kept[0].Content) + 4
+		kept = kept[1:]
+		for len(kept) > 0 && kept[0].Role != domain.RoleUser {
+			used -= tokensOf(kept[0].Content) + 4
+			kept = kept[1:]
+		}
+	}
+	return kept, used
+}
+
+// TrimHistoryTokens keeps the newest messages that fit in budget tokens, starting with a user turn.
+// When older messages are pruned to satisfy the budget, it distills them into a rolling memory block.
+func TrimHistoryTokens(msgs []domain.Message, budget int) []domain.Message {
+	if len(msgs) == 0 || budget <= 0 {
+		return nil
+	}
+	kept, used, start := keepNewest(msgs, budget)
 	if start == 0 {
 		return kept
 	}
-
-	pruned := msgs[:start]
-	summary := distillPrunedHistory(pruned)
+	summary := distillPrunedHistory(msgs[:start])
 	if summary == "" {
 		return kept
 	}
 	summaryBlock := "[Previous Context Summary: " + summary + "]"
 	summaryTokens := tokensOf(summaryBlock) + 2
 
-	if len(kept) > 0 {
-		if used+summaryTokens <= budget {
-			cloned := make([]domain.Message, len(kept))
-			copy(cloned, kept)
-			cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
-			return cloned
+	if len(kept) == 0 {
+		if summaryTokens <= budget {
+			return []domain.Message{{Role: domain.RoleUser, Content: summaryBlock}}
 		}
-		// Try pruning an older user-assistant pair if multiple pairs exist to fit the rolling memory
-		temp := kept
-		tempUsed := used
-		for len(temp) > 2 && tempUsed+summaryTokens > budget {
-			tempUsed -= tokensOf(temp[0].Content) + 4
-			temp = temp[1:]
-			for len(temp) > 0 && temp[0].Role != domain.RoleUser {
-				tempUsed -= tokensOf(temp[0].Content) + 4
-				temp = temp[1:]
-			}
-		}
-		if len(temp) > 0 && temp[0].Role == domain.RoleUser && tempUsed+summaryTokens <= budget {
-			cloned := make([]domain.Message, len(temp))
-			copy(cloned, temp)
-			cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
-			return cloned
-		}
-		return kept
+		return nil
 	}
-
-	if summaryTokens <= budget {
-		return []domain.Message{
-			{
-				Role:    domain.RoleUser,
-				Content: summaryBlock,
-			},
-		}
+	// Put the summary in front of the first kept turn, giving up the oldest turns if it must.
+	fit, fitUsed := dropOldestTurns(kept, used, summaryTokens, budget)
+	if len(fit) > 0 && fit[0].Role == domain.RoleUser && fitUsed+summaryTokens <= budget {
+		cloned := make([]domain.Message, len(fit))
+		copy(cloned, fit)
+		cloned[0].Content = summaryBlock + "\n\n" + cloned[0].Content
+		return cloned
 	}
-	return nil
+	return kept
 }
 
 // distillPrunedHistory condenses pruned messages into a rolling memory string.

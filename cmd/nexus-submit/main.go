@@ -223,54 +223,70 @@ func waitForCompletion(ctx context.Context, stdout, stderr io.Writer, addr, task
 			return exitFailure
 		case <-time.After(pollEvery):
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks/"+taskID, nil)
-		if err != nil {
-			fmt.Fprintln(stderr, "error:", err)
-			return exitFailure
-		}
-		setAuthHeader(req)
-		resp, err := httpClient.Do(req)
+		t, err := pollTask(ctx, addr, taskID)
 		if err != nil {
 			if ctx.Err() == nil {
 				fmt.Fprintln(stderr, "poll error:", err)
 			}
 			continue
 		}
-		var t struct {
-			Status    string `json:"status"`
-			Logs      string `json:"logs"`
-			WaitUntil string `json:"waitUntil"`
-		}
-		_ = json.NewDecoder(resp.Body).Decode(&t)
-		resp.Body.Close()
-
-		if t.Status == "WAITING" && t.WaitUntil != "" {
+		if t.WaitUntil != "" && t.Status == "WAITING" {
 			fmt.Fprintf(stdout, "  [%s] status=%s (waiting until %s)\n", time.Now().Format("15:04:05"), t.Status, t.WaitUntil)
 		} else {
 			fmt.Fprintf(stdout, "  [%s] status=%s\n", time.Now().Format("15:04:05"), t.Status)
 		}
-		switch t.Status {
-		case "COMPLETED":
-			if t.Logs != "" {
-				fmt.Fprintln(stdout, "logs:", t.Logs)
-			}
-			return exitOK
-		case "FAILED":
-			if t.Logs != "" {
-				fmt.Fprintln(stdout, "logs:", t.Logs)
-			}
-			return exitFailure
-		case "CANCELLED":
-			fmt.Fprintln(stderr, "Task cancelled")
-			return exitFailure
-		case "TOO_LARGE":
-			fmt.Fprintln(stderr, "Task rejected: prompt exceeds model context limit")
-			return exitTooLarge
-		case "NO_PROVIDER":
-			fmt.Fprintln(stderr, "Task failed: no LLM provider available")
-			return exitNoProvider
+		if code, done := reportOutcome(stdout, stderr, t); done {
+			return code
 		}
 	}
+}
+
+// polledTask is the part of a task the poll loop reads.
+type polledTask struct {
+	Status    string `json:"status"`
+	Logs      string `json:"logs"`
+	WaitUntil string `json:"waitUntil"`
+}
+
+// pollTask reads the task once. An error is a failed request, not a task state.
+func pollTask(ctx context.Context, addr, taskID string) (polledTask, error) {
+	var t polledTask
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks/"+taskID, http.NoBody)
+	if err != nil {
+		return t, err
+	}
+	setAuthHeader(req)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return t, err
+	}
+	defer resp.Body.Close()
+	_ = json.NewDecoder(resp.Body).Decode(&t)
+	return t, nil
+}
+
+// reportOutcome prints what a finished task means and returns its exit code; done is false while the task still runs.
+func reportOutcome(stdout, stderr io.Writer, t polledTask) (code int, done bool) {
+	switch t.Status {
+	case "COMPLETED", "FAILED":
+		if t.Logs != "" {
+			fmt.Fprintln(stdout, "logs:", t.Logs)
+		}
+		if t.Status == "COMPLETED" {
+			return exitOK, true
+		}
+		return exitFailure, true
+	case "CANCELLED":
+		fmt.Fprintln(stderr, "Task cancelled")
+		return exitFailure, true
+	case "TOO_LARGE":
+		fmt.Fprintln(stderr, "Task rejected: prompt exceeds model context limit")
+		return exitTooLarge, true
+	case "NO_PROVIDER":
+		fmt.Fprintln(stderr, "Task failed: no LLM provider available")
+		return exitNoProvider, true
+	}
+	return 0, false
 }
 
 // setAuthHeader adds the bearer token from NEXUS_API_TOKEN when it is set.

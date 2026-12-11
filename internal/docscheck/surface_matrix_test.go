@@ -21,21 +21,31 @@ func without(why string) cell { return cell{reason: why} }
 // restSource is the text of the REST server: its handler setup and the route table.
 func restSource(t *testing.T) string {
 	t.Helper()
-	return read(t, "internal/adapters/inbound/httpapi/server.go") + read(t, "internal/adapters/inbound/httpapi/routes.go")
+	return readGlob(t, "internal/adapters/inbound/httpapi/*.go")
 }
 
 // surfaces maps a column name to the source text its needles are searched in.
 func surfaceSources(t *testing.T) map[string]string {
 	t.Helper()
-	cli := read(t, "internal/adapters/inbound/cli/root.go") + read(t, "internal/adapters/inbound/cli/brain.go")
+	cli := readGlob(t, "internal/adapters/inbound/cli/*.go")
 	return map[string]string{
 		"rest":      restSource(t),
 		"mcp":       read(t, "docs/src/data/mcpTools.ts"),
 		"cli":       cli + read(t, "cmd/nexus-submit/main.go"),
-		"wails":     read(t, "app.go"),
-		"frontend":  read(t, "frontend/src/types/wails.ts"),
+		"wails":     readGlob(t, "app*.go"),
+		"frontend":  frontendClient(t),
 		"extension": read(t, "vscode-extension/src/nexusClient.ts") + read(t, "vscode-extension/package.json"),
 	}
+}
+
+// frontendClient is the text of the frontend API client: its modules, never their specs.
+func frontendClient(t *testing.T) string {
+	t.Helper()
+	var sb strings.Builder
+	for _, name := range []string{"wails", "wailsCore", "wailsBrain", "wailsKnowledge"} {
+		sb.WriteString(read(t, "frontend/src/types/"+name+".ts"))
+	}
+	return sb.String()
 }
 
 type row struct {
@@ -62,6 +72,19 @@ var matrix = []row{
 	{"workspace discovery and mount probe", has(`"/api/workspaces"`), has("'list_workspaces'"),
 		without("workspace discovery and probe are performed over REST or MCP"), noWails,
 		without("the UI does not configure shared mounts"), noExt},
+	{"operations report (readiness, backlog, errors, routing, cost)",
+		has(`"/api/ops"`), has("'get_operations'"), has("newOpsCmd("),
+		without("the desktop app runs the daemon in its own process; the operations report is for monitors and scripts"),
+		without("the operator page of the UI reads the daemon, router, brain and runner tabs; the operations report is for monitors and scripts"),
+		without("the extension shows its own status bar; the operations report is for monitors and scripts")},
+	{"back up and restore the database",
+		without("restoring needs the daemon stopped, so it cannot be a daemon call; backup is a file operation of the CLI"),
+		without("restoring needs the daemon stopped, so it cannot be an MCP tool; agents do not manage the database file"),
+		has("backup <file>"),
+		without("the desktop app runs the daemon in its own process; backup and restore are operator commands of the CLI"),
+		without("the UI does not manage the database file; backup and restore are operator commands of the CLI"),
+		without("the extension does not manage the daemon's database file")},
+	{"capability and version discovery", has(`"/api/capabilities"`), has("'get_capabilities'"), has(`"capabilities"`), has("GetCapabilities("), has("getCapabilities"), has("getCapabilities")},
 	{"submit a task", has(`"/api/tasks"`), has("'submit_task'"), has("/api/tasks"), has("SubmitTask("), has("submitTask"), has("/api/tasks")},
 	{"resolve a task by idempotency key", has(`"/api/tasks/by-key/{key}"`), has("'get_task_by_key'"),
 		without("the CLI does not offer keyed task submission or lookup"),
@@ -133,6 +156,9 @@ var matrix = []row{
 	{"brain: focused context", has(`"/api/brain/focused-context"`), has("'get_focused_context'"), has(`"context"`), has("GetFocusedContext("), has("getFocusedContext"), has("/api/brain/focused-context")},
 	{"brain: list and delete", has(`"/api/brain/knowledge/{id}"`), has("'delete_knowledge'"), has(`"delete"`), has("DeleteKnowledge("), has("deleteKnowledge"), noExt},
 	{"brain: file map", has(`"/api/brain/file-map"`), has("'get_file_map'"), has(`"file-map"`), has("GetFileMap("), has("getFileMap"), noExt},
+	{"brain: export", has(`"/api/brain/export"`), has("'export_knowledge'"), has(`"export"`), has("ExportKnowledge("), has("ExportKnowledge("), has("exportKnowledge")},
+	{"brain: purge", has(`"/api/brain/knowledge/purge"`), has("'purge_knowledge'"), has(`"purge"`), has("PurgeKnowledge("), has("PurgeKnowledge("), has("purgeKnowledge")},
+	{"brain: refresh", has(`"/api/brain/refresh"`), has("'refresh_knowledge'"), has(`"refresh"`), has("RefreshKnowledge("), has("RefreshKnowledge("), has("refreshKnowledge")},
 	{"activities", has(`"/api/activities"`), without("agents report activity through sessions"), noCLI, has("GetRecentActivities("), without("read via the REST composables"), has("showActivityLog")},
 	{"discovered plans", has(`"/api/plans/discovered"`), has("'get_discovered_plans'"), noCLI, noWails, without("read via the REST composables"), noExt},
 	{"project auto-mode (autonomous Brain -> Plan -> Execute -> Verify -> Learn)", has(`"/api/auto/start"`),
@@ -155,6 +181,30 @@ func TestEverySurfaceCoversEveryCapabilityOrSaysWhy(t *testing.T) {
 				t.Errorf("%s: %s no longer exposes %q", r.capability, name, c.needle)
 			}
 		}
+	}
+}
+
+// An exemption is a decision, not a blank: it names the surface and says in a sentence why the capability is
+// not there. A placeholder such as "n/a" or "todo" fails, and so does a reason too short to explain anything,
+// so the desktop and frontend columns cannot be silently emptied.
+func TestEveryExemptionStatesARealReason(t *testing.T) {
+	const minReason = 25
+	placeholder := regexp.MustCompile(`(?i)^\s*(n/?a|none|todo|tbd|later|skip|not needed|unsupported)\W*$`)
+	exempt := 0
+	for _, r := range matrix {
+		cols := map[string]cell{"rest": r.rest, "mcp": r.mcp, "cli": r.cli, "wails": r.wails, "frontend": r.frontend, "extension": r.extension}
+		for name, c := range cols {
+			if c.reason == "" {
+				continue
+			}
+			exempt++
+			if len(c.reason) < minReason || placeholder.MatchString(c.reason) {
+				t.Errorf("%s: the exemption for %s is not a reason: %q", r.capability, name, c.reason)
+			}
+		}
+	}
+	if exempt == 0 {
+		t.Fatal("the matrix lists no exemptions; the check would pass on an empty table")
 	}
 }
 

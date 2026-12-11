@@ -105,7 +105,7 @@ func linkSubAgents(merged map[string]domain.DiscoveredAgent) {
 
 // probeClaudeConfig reports Claude Code (settings in ~/.claude) and the Claude desktop app (its application
 // support folder) when their configuration exists in the user's home.
-func (s *Scanner) probeClaudeConfig(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeClaudeConfig(_ context.Context) []domain.DiscoveredAgent {
 	var results []domain.DiscoveredAgent
 	home := userHome()
 	if home == "" {
@@ -189,7 +189,7 @@ func probeVSCodeExtensionsDir(_ context.Context, extDir string) []domain.Discove
 }
 
 // probeVSCodeExtensions looks for agent extensions in the user's VS Code extensions directory.
-func (s *Scanner) probeVSCodeExtensions(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeVSCodeExtensions(ctx context.Context) []domain.DiscoveredAgent {
 	home := userHome()
 	if home == "" {
 		return nil
@@ -247,13 +247,13 @@ func probeMCPPortList(ctx context.Context, ports []int) []domain.DiscoveredAgent
 }
 
 // probeMCPPorts probes the usual local MCP ports.
-func (s *Scanner) probeMCPPorts(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeMCPPorts(ctx context.Context) []domain.DiscoveredAgent {
 	mcpPorts := []int{3000, 3001, 3100, 5100, 6006, 7007, 8008, 9009}
 	return probeMCPPortList(ctx, mcpPorts)
 }
 
 // probeProcessFlags finds running processes started with an MCP flag; it does nothing on Windows.
-func (s *Scanner) probeProcessFlags(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeProcessFlags(ctx context.Context) []domain.DiscoveredAgent {
 	if goos == "windows" {
 		return nil
 	}
@@ -287,7 +287,7 @@ func (s *Scanner) probeProcessFlags(ctx context.Context) []domain.DiscoveredAgen
 }
 
 // probeAgentProcesses finds running agent programs by their process names.
-func (s *Scanner) probeAgentProcesses(ctx context.Context) []domain.DiscoveredAgent {
+func (*Scanner) probeAgentProcesses(ctx context.Context) []domain.DiscoveredAgent {
 	type patternDef struct {
 		pattern string
 		kind    domain.AgentKind

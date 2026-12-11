@@ -38,6 +38,8 @@ func (s *replaySourceStub) ReplayTaskEvents(_ context.Context, since int64) (por
 
 func (s *replaySourceStub) LatestTaskEventID(context.Context) (int64, error) { return s.latest, nil }
 
+// guarantee: E1
+// guarantee: E2
 func TestEventsReplayUsesCursorAndPreservesOrderedStatusIDs(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	source := &replaySourceStub{
@@ -59,7 +61,7 @@ func TestEventsReplayUsesCursorAndPreservesOrderedStatusIDs(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=2", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=2", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +112,7 @@ func TestEventsReconnectReplaysTerminalStatusFromSQLite(t *testing.T) {
 	defer server.Close()
 	streamCtx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	req, err := http.NewRequestWithContext(streamCtx, http.MethodGet, server.URL+"/api/events", nil)
+	req, err := http.NewRequestWithContext(streamCtx, http.MethodGet, server.URL+"/api/events", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +130,7 @@ func TestEventsReconnectReplaysTerminalStatusFromSQLite(t *testing.T) {
 	}
 }
 
+// guarantee: E3
 func TestEventsReplayGapAndLatestCursorEndpoint(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	source := &replaySourceStub{
@@ -147,7 +150,7 @@ func TestEventsReplayGapAndLatestCursorEndpoint(t *testing.T) {
 	defer server.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=1", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=1", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +169,7 @@ func TestEventsReplayGapAndLatestCursorEndpoint(t *testing.T) {
 	}
 
 	latest := httptest.NewRecorder()
-	handler.ServeHTTP(latest, httptest.NewRequest(http.MethodGet, "/api/events/latest", nil))
+	handler.ServeHTTP(latest, httptest.NewRequest(http.MethodGet, "/api/events/latest", http.NoBody))
 	var response struct {
 		ID int64 `json:"id"`
 	}
@@ -181,12 +184,12 @@ func TestEventReplayStillRequiresConfiguredAPIToken(t *testing.T) {
 	handler := httpapi.NewServer(newFailOrch(), nil, httpapi.NewHub()).
 		WithEventReplaySource(source).Handler()
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/events/latest", http.NoBody))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated latest event request status = %d, want 401", rec.Code)
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/events/latest", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/events/latest", http.NoBody)
 	req.Header.Set("Authorization", "Bearer test-token")
 	authorized := httptest.NewRecorder()
 	handler.ServeHTTP(authorized, req)
@@ -194,13 +197,13 @@ func TestEventReplayStillRequiresConfiguredAPIToken(t *testing.T) {
 		t.Fatalf("authenticated latest event request status = %d", authorized.Code)
 	}
 	for _, path := range []string{"/api/events?since=1", "/api/events/latest"} {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req := httptest.NewRequest(http.MethodGet, path, http.NoBody)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s without token: got %d", path, rec.Code)
 		}
-		req = httptest.NewRequest(http.MethodGet, path, nil)
+		req = httptest.NewRequest(http.MethodGet, path, http.NoBody)
 		req.Header.Set("Authorization", "Bearer test-token")
 		req.Header.Set("Origin", "https://evil.example")
 		rec = httptest.NewRecorder()
@@ -218,7 +221,7 @@ func TestEventsRejectInvalidReplayCursor(t *testing.T) {
 		WithEventReplaySource(source).Handler()
 	for _, path := range []string{"/api/events?since=-1", "/api/events?since=1&since=2", "/api/events?since=invalid"} {
 		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s status = %d, want 400", path, rec.Code)
 		}
@@ -245,7 +248,7 @@ func TestCursorStreamCatchesUpWithoutHubNotification(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=1", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events?since=1", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +285,7 @@ func TestNoCursorIsLiveOnlyAndChunksHaveNoID(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

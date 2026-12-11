@@ -5,14 +5,14 @@
 
 ## Tasks
 
-| ID | Title | Role | Completed |
-|----|-------|------|-----------|
-| TASK-193 | Centralize dist paths + make build-all completeness | devops | 2026-03-12T12:00:00Z |
-| TASK-194 | Update GitHub workflows for new dist output structure | devops | 2026-03-12T12:00:00Z |
-| TASK-195 | Fix AI Sessions: CORS headers + Wails app.go bindings + wails.ts | backend | 2026-03-12T12:00:00Z |
+| ID       | Title                                                                   | Role     | Completed            |
+| -------- | ----------------------------------------------------------------------- | -------- | -------------------- |
+| TASK-193 | Centralize dist paths + make build-all completeness                     | devops   | 2026-03-12T12:00:00Z |
+| TASK-194 | Update GitHub workflows for new dist output structure                   | devops   | 2026-03-12T12:00:00Z |
+| TASK-195 | Fix AI Sessions: CORS headers + Wails app.go bindings + wails.ts        | backend  | 2026-03-12T12:00:00Z |
 | TASK-196 | Fix Dashboard layout: TaskSubmitForm visibility + TaskQueue empty state | frontend | 2026-03-12T12:00:00Z |
-| TASK-197 | Fix VS Code SessionMonitor: Copilot detection retry with backoff | vscode | 2026-03-12T12:00:00Z |
-| TASK-198 | QA: verify all fixes end-to-end | qa | 2026-03-12T12:00:00Z |
+| TASK-197 | Fix VS Code SessionMonitor: Copilot detection retry with backoff        | vscode   | 2026-03-12T12:00:00Z |
+| TASK-198 | QA: verify all fixes end-to-end                                         | qa       | 2026-03-12T12:00:00Z |
 
 ## Summary
 

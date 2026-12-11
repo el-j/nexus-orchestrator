@@ -39,6 +39,8 @@ QUICK START (AI ORCHESTRATOR)
 ALL AVAILABLE TOOLS
 - howto              this guide
 - health             ping the daemon
+- get_capabilities   daemon version, API version, auth mode, supported capabilities
+- get_operations     readiness, backlog, failures, routing, 24h cost
 - get_providers      list active LLM backends
 - discover_providers scan the local system for AI providers
 - promote_provider   activate a discovered provider
@@ -100,6 +102,7 @@ HTTP ENDPOINTS (all at :63987 by default)
 GET  /.well-known/nexus.json  service discovery beacon
 GET  /api/howto               this guide in JSON form
 GET  /api/health              health check
+GET  /api/capabilities        version, auth mode, supported capabilities (public)
 GET  /api/events              SSE real-time stream
 POST /api/tasks               submit a task
 GET  /api/tasks               list tasks
@@ -109,12 +112,12 @@ GET  /api/tasks               list tasks
 // toolHowto returns the complete integration guide as a text block.
 // This is the in-protocol equivalent of GET /api/howto — useful when an AI
 // agent has only MCP access and no direct HTTP connectivity.
-func (s *Server) toolHowto() (callToolResult, error) {
+func (*Server) toolHowto() (callToolResult, error) {
 	return textResult(howtoGuide), nil
 }
 
 // toolHowtoBrief returns an ultra-compact integration guide for small-context models.
-func (s *Server) toolHowtoBrief() (callToolResult, error) {
+func (*Server) toolHowtoBrief() (callToolResult, error) {
 	guide := `nexusOrchestrator — Quick Start (compact edition)
 ==================================================
 You are connected to nexusOrchestrator, an AI task orchestration server.
@@ -138,11 +141,10 @@ KEY TOOLS:
   submit_task        — queue a new task for an LLM
   get_task_output    — opt-in result metadata; content needs includeContent=true and bounded maxBytes
   health             — ping daemon
+  get_capabilities   — version, auth mode and supported capabilities
   get_brain_status    — get project knowledge base status
   ingest_knowledge    — ingest a markdown file into project brain
   search_knowledge    — full-text search the project knowledge base
-  register_model_capabilities — store your context window size
-  get_model_capabilities      — look up known model profiles
 
 VS CODE SETUP:
   mcp.json → { "type": "http", "url": "http://127.0.0.1:63988/mcp" }
@@ -151,7 +153,6 @@ VS CODE SETUP:
 SMALL-CONTEXT TIPS:
   Use get_project_context first, then get_focused_context for ONE task at a time.
   Do NOT call get_all_tasks (response too large). Use get_queue instead.
-  Register: register_model_capabilities {"model_id": "...", "context_window": 32768}
   Tool responses show [~N tokens] budget estimate where applicable.
 `
 	return textResult(guide), nil

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -52,16 +53,8 @@ func (s *Server) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 // handleDeregisterAISession removes a session its agent has finished with.
 func (s *Server) handleDeregisterAISession(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if err := s.orch.DeregisterAISession(r.Context(), id); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "ai session not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: deregister ai session %s: %v", id, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.DeregisterAISession(r.Context(), id)
+	writeNoContentOrError(w, err, "ai session not found", fmt.Sprintf("deregister ai session %s", id))
 }
 
 // handlePurgeDisconnectedSessions deletes all AI sessions that are disconnected
@@ -79,40 +72,22 @@ func (s *Server) handlePurgeDisconnectedSessions(w http.ResponseWriter, r *http.
 // handleHeartbeatAISession marks a session as alive.
 func (s *Server) handleHeartbeatAISession(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	if err := s.orch.HeartbeatAISession(r.Context(), id); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "ai session not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: heartbeat ai session %s: %v", id, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.HeartbeatAISession(r.Context(), id)
+	writeNoContentOrError(w, err, "ai session not found", fmt.Sprintf("heartbeat ai session %s", id))
 }
 
 // handleTerminateAISession ends a session; force kills a process that does not stop.
 func (s *Server) handleTerminateAISession(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
-	var body struct {
-		Force bool `json:"force"`
-	}
+	var body terminateRequest
 	if r.ContentLength > 0 {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeJSONError(w, "invalid JSON body", http.StatusBadRequest)
 			return
 		}
 	}
-	if err := s.orch.TerminateAISession(r.Context(), id, body.Force); err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			writeJSONError(w, "ai session not found", http.StatusNotFound)
-			return
-		}
-		log.Printf("httpapi: terminate ai session %s: %v", id, err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	err := s.orch.TerminateAISession(r.Context(), id, body.Force)
+	writeNoContentOrError(w, err, "ai session not found", fmt.Sprintf("terminate ai session %s", id))
 }
 
 // handleGetDiscoveredAgents lists the agents found on this machine.
@@ -150,21 +125,7 @@ func (s *Server) handleGetDiscoveredPlanFiles(w http.ResponseWriter, r *http.Req
 
 // handleScanPlanFiles handles POST /api/plans/discovered/scan?projectPath=<path>
 func (s *Server) handleScanPlanFiles(w http.ResponseWriter, r *http.Request) {
-	projectPath := r.URL.Query().Get("projectPath")
-	files, err := s.orch.GetDiscoveredPlanFiles(r.Context(), projectPath)
-	if err != nil {
-		if errors.Is(err, domain.ErrSubsystemNotConfigured) {
-			writeJSONError(w, err.Error(), http.StatusServiceUnavailable)
-			return
-		}
-		log.Printf("httpapi: discovered plan files: %v", err)
-		writeJSONError(w, "internal server error", http.StatusInternalServerError)
-		return
-	}
-	if files == nil {
-		files = []domain.DiscoveredPlanFile{}
-	}
-	writeJSON(w, http.StatusOK, files)
+	s.handleGetDiscoveredPlanFiles(w, r)
 }
 
 // handleDelegateToNexus hands a session's open work to the orchestrator and returns the instruction

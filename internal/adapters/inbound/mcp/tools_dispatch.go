@@ -51,6 +51,8 @@ var toolHandlers = map[string]toolHandler{
 	"update_task":                 argsOnly((*Server).toolUpdateTask),
 	"get_providers":               argsOnly((*Server).toolGetProviders),
 	"health":                      noArgs((*Server).toolHealth),
+	"get_capabilities":            ctxArgs((*Server).toolGetCapabilities),
+	"get_operations":              ctxArgs((*Server).toolGetOperations),
 	"discover_providers":          ctxOnly((*Server).toolDiscoverProviders),
 	"promote_provider":            ctxArgs((*Server).toolPromoteProvider),
 	"list_provider_configs":       ctxOnly((*Server).toolListProviderConfigs),
@@ -83,6 +85,9 @@ var toolHandlers = map[string]toolHandler{
 	"list_knowledge":              ctxArgs((*Server).toolListKnowledge),
 	"delete_knowledge":            ctxArgs((*Server).toolDeleteKnowledge),
 	"get_file_map":                ctxArgs((*Server).toolGetFileMap),
+	"export_knowledge":            ctxArgs((*Server).toolExportKnowledge),
+	"purge_knowledge":             ctxArgs((*Server).toolPurgeKnowledge),
+	"refresh_knowledge":           ctxArgs((*Server).toolRefreshKnowledge),
 	"wait_for_task": func(s *Server, c toolCall) (callToolResult, error) {
 		return s.toolWaitForTask(c.ctx, c.args, c.progress)
 	},

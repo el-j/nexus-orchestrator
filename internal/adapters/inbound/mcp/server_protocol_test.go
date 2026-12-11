@@ -111,7 +111,7 @@ func TestMCP_Initialize(t *testing.T) {
 	}
 }
 
-func TestMCP_ToolsList_Returns47Tools(t *testing.T) {
+func TestMCP_ToolsList_Returns52Tools(t *testing.T) {
 	srv := newServer(t, &mockOrch{})
 	r := postRPC(t, srv, map[string]any{
 		"jsonrpc": "2.0",
@@ -129,8 +129,8 @@ func TestMCP_ToolsList_Returns47Tools(t *testing.T) {
 	if err := json.Unmarshal(r.Result, &result); err != nil {
 		t.Fatalf("unmarshal result: %v", err)
 	}
-	if len(result.Tools) != 47 {
-		t.Errorf("expected 47 tools, got %d", len(result.Tools))
+	if len(result.Tools) != 52 {
+		t.Errorf("expected 52 tools, got %d", len(result.Tools))
 	}
 }
 

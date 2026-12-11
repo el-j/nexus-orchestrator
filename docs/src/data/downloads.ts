@@ -117,7 +117,7 @@ export const requirements = [
     items: [
       'Go 1.27+ with <code class="text-slate-300">CGO_ENABLED=1</code>',
       'C compiler (gcc / clang) for sqlite3',
-      '<a href="https://wails.io/" class="text-violet-400">Wails v2</a> for Desktop builds',
+      '<a href="https://wails.io/" class="text-violet-400">Wails 3</a> for Desktop builds',
     ],
   },
 ];

@@ -3,7 +3,11 @@
  */
 
 export const tools = [
-  { category: 'Workspaces', name: 'list_workspaces', desc: 'List daemon workspace roots and their stable IDs' },
+  {
+    category: 'Workspaces',
+    name: 'list_workspaces',
+    desc: 'List daemon workspace roots and their stable IDs',
+  },
   // Tasks
   {
     category: 'Tasks',
@@ -190,6 +194,21 @@ export const tools = [
     name: 'get_file_map',
     desc: 'Retrieve the cached or structured file map knowledge document for a project',
   },
+  {
+    category: 'Brain / Knowledge',
+    name: 'export_knowledge',
+    desc: 'Export every knowledge entry of a project with its source and a content hash',
+  },
+  {
+    category: 'Brain / Knowledge',
+    name: 'purge_knowledge',
+    desc: 'Delete the knowledge entries a filter selects, or all of a project',
+  },
+  {
+    category: 'Brain / Knowledge',
+    name: 'refresh_knowledge',
+    desc: 'Re-read the files a project’s knowledge came from and report what changed, went missing or failed',
+  },
   // Discovery & System
   {
     category: 'Discovery & System',
@@ -220,6 +239,16 @@ export const tools = [
     category: 'Discovery & System',
     name: 'health',
     desc: 'Check that the nexusOrchestrator daemon is reachable',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'get_capabilities',
+    desc: 'Daemon build, API version, auth mode and which capabilities it supports; checks a client version',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'get_operations',
+    desc: 'Readiness, backlog, recent failures, routing and 24h cost; ingestion state with projectPath',
   },
   {
     category: 'Discovery & System',

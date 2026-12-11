@@ -122,6 +122,20 @@ func classifyAgyFailure(provider, detail string, now time.Time) error {
 	if text == "" {
 		text = detail
 	}
+	pe := agyProviderError(provider, text, e)
+	if pe == nil {
+		return nil
+	}
+	if r := agyResetIn.FindStringSubmatch(text); len(r) > 1 && r[1] != "" {
+		if d, err := time.ParseDuration(r[1]); err == nil && d > 0 {
+			pe.ResetAt = now.Add(d)
+		}
+	}
+	return pe
+}
+
+// agyProviderError types an agy failure by its status and code, or returns nil when it is an ordinary one.
+func agyProviderError(provider, text string, e agyError) *domain.ProviderError {
 	pe := &domain.ProviderError{Provider: provider, Status: e.ErrorCode}
 	status := strings.ToUpper(e.Status)
 	switch {
@@ -139,11 +153,6 @@ func classifyAgyFailure(provider, detail string, now time.Time) error {
 		pe.Msg = fmt.Sprintf("%s: overloaded (%d): %s", provider, e.ErrorCode, text)
 	default:
 		return nil
-	}
-	if r := agyResetIn.FindStringSubmatch(text); len(r) > 1 && r[1] != "" {
-		if d, err := time.ParseDuration(r[1]); err == nil && d > 0 {
-			pe.ResetAt = now.Add(d)
-		}
 	}
 	return pe
 }

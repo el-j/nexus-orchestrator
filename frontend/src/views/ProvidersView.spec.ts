@@ -62,6 +62,7 @@ describe('ProvidersView', () => {
     const wrapper = shallowMount(ProvidersView, {
       global: {
         stubs: {
+          PageHeader: false,
           DiscoveredProvidersPanel: true,
           ProviderConfigForm: true,
           RefreshIndicator: true,
@@ -138,6 +139,7 @@ describe('ProvidersView', () => {
     const wrapper = shallowMount(ProvidersView, {
       global: {
         stubs: {
+          PageHeader: false,
           DiscoveredProvidersPanel: true,
           ProviderConfigForm: true,
           RefreshIndicator: true,

@@ -14,78 +14,6 @@ import (
 
 var errContextTooLarge = errors.New("context too large")
 
-// errEmptyResponse is returned when a provider answers successfully but with no
-// usable text. Treating it as a failed attempt lets the fallback chain and retry
-// logic engage instead of "completing" a task with an empty file.
-var errEmptyResponse = errors.New("provider returned an empty response")
-
-// nonEmpty turns a blank successful reply into errEmptyResponse.
-func nonEmpty(code string, err error) (string, error) {
-	if err == nil && strings.TrimSpace(code) == "" {
-		return "", errEmptyResponse
-	}
-	return code, err
-}
-
-// statusEventType maps a TaskStatus to its corresponding EventType.
-var statusEventMap = map[domain.TaskStatus]ports.EventType{
-	domain.StatusQueued:     ports.EventTaskQueued,
-	domain.StatusProcessing: ports.EventTaskProcessing,
-	domain.StatusCompleted:  ports.EventTaskCompleted,
-	domain.StatusFailed:     ports.EventTaskFailed,
-	domain.StatusCancelled:  ports.EventTaskCancelled,
-	domain.StatusTooLarge:   ports.EventTaskTooLarge,
-	domain.StatusNoProvider: ports.EventTaskNoProvider,
-	domain.StatusWaiting:    ports.EventTaskWaiting,
-	domain.StatusDraft:      ports.EventTaskDraft,
-	domain.StatusBacklog:    ports.EventTaskBacklog,
-}
-
-// statusEventType returns the event that announces a task status.
-func statusEventType(s domain.TaskStatus) ports.EventType {
-	if eventType, ok := statusEventMap[s]; ok {
-		return eventType
-	}
-	return ports.EventTaskStatus
-}
-
-// emit publishes a TaskEvent if a broadcaster is configured.
-// It acquires the mutex only to read the broadcaster pointer, then releases it
-// before calling Broadcast so the hub's own lock is never nested under o.mu.
-func (o *OrchestratorService) emit(taskID string, status domain.TaskStatus) {
-	o.recordOutcome(taskID, status)
-	o.dispatch(ports.TaskEvent{
-		Type:   statusEventType(status),
-		TaskID: taskID,
-		Status: status,
-	})
-	switch status {
-	case domain.StatusCompleted:
-		o.signalWorker()
-	case domain.StatusFailed, domain.StatusCancelled:
-		o.failBlockedDependents(taskID, status)
-	}
-}
-
-// ReplayTaskEvents exposes the repository's durable status-event window to
-// inbound adapters without coupling the core service to SQLite.
-func (o *OrchestratorService) ReplayTaskEvents(ctx context.Context, since int64) (ports.TaskEventReplay, error) {
-	source, ok := o.repo.(ports.TaskEventReplaySource)
-	if !ok {
-		return ports.TaskEventReplay{}, fmt.Errorf("orchestrator: replay task events: durable event replay unavailable")
-	}
-	return source.ReplayTaskEvents(ctx, since)
-}
-
-// LatestTaskEventID returns the durable task status-event sequence high-water mark.
-func (o *OrchestratorService) LatestTaskEventID(ctx context.Context) (int64, error) {
-	source, ok := o.repo.(ports.TaskEventReplaySource)
-	if !ok {
-		return 0, fmt.Errorf("orchestrator: latest task event ID: durable event replay unavailable")
-	}
-	return source.LatestTaskEventID(ctx)
-}
-
 // failBlockedDependents marks any QUEUED task that depends on failedID as FAILED so dependency
 // chains never deadlock when an upstream task fails or is cancelled.
 func (o *OrchestratorService) failBlockedDependents(failedID string, depStatus domain.TaskStatus) {
@@ -140,14 +68,39 @@ func (o *OrchestratorService) recordSelectedProvider(task domain.Task, llm ports
 	return task
 }
 
-// processNext takes the oldest queued task and runs it; it reports false when nothing was queued.
-func (o *OrchestratorService) processNext() bool {
+// claimNext takes the oldest queued task, or reports false when there is none or the queue cannot be read.
+func (o *OrchestratorService) claimNext() (domain.Task, bool) {
 	task, err := o.repo.ClaimNextQueued(o.dbCtx())
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return false
+		if !errors.Is(err, domain.ErrNotFound) {
+			log.Printf("orchestrator: claim next queued: %v", err)
 		}
-		log.Printf("orchestrator: claim next queued: %v", err)
+		return domain.Task{}, false
+	}
+	return task, true
+}
+
+// cancelledBeforeStart reports whether the task was cancelled after it was claimed.
+func (o *OrchestratorService) cancelledBeforeStart(id string) bool {
+	cur, err := o.repo.GetByID(o.dbCtx(), id)
+	return err == nil && cur.Status == domain.StatusCancelled
+}
+
+// promoteToAgent turns a task that has a check to pass but no file to write into a task for an agent.
+// Text cannot satisfy a check, and with no target file there is nowhere to write it: the model works
+// in the project itself.
+func (o *OrchestratorService) promoteToAgent(task domain.Task) domain.Task {
+	if !task.Agentic && o.commandRunner != nil && strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "" {
+		task.Agentic = true
+		o.appendTaskLog(task.ID, "no target file and a check to pass: running as an agent that edits the project")
+	}
+	return task
+}
+
+// processNext takes the oldest queued task and runs it; it reports false when nothing was queued.
+func (o *OrchestratorService) processNext() bool {
+	task, ok := o.claimNext()
+	if !ok {
 		return false
 	}
 
@@ -155,7 +108,7 @@ func (o *OrchestratorService) processNext() bool {
 	defer o.endRun(task.ID)
 	// A cancel can land between the claim and the registration above, when there is
 	// no run to abort yet; honour it here instead of overwriting CANCELLED later.
-	if cur, err := o.repo.GetByID(o.dbCtx(), task.ID); err == nil && cur.Status == domain.StatusCancelled {
+	if o.cancelledBeforeStart(task.ID) {
 		return true
 	}
 	if err := o.validateWorkspaceTask(task); err != nil {
@@ -174,10 +127,7 @@ func (o *OrchestratorService) processNext() bool {
 			logMsg = err.Error()
 		}
 		log.Printf("orchestrator: no provider for task %s (role=%q, model=%q): %s", task.ID, task.Role, task.ModelID, logMsg)
-		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logMsg); err2 != nil {
-			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-		}
-		o.updateStatusAndEmit(task.ID, domain.StatusNoProvider)
+		o.logAndSetStatus(task.ID, domain.StatusNoProvider, logMsg)
 		return true
 	}
 	var ladder []string
@@ -198,12 +148,7 @@ func (o *OrchestratorService) processNext() bool {
 		return true
 	}
 
-	if !task.Agentic && o.commandRunner != nil && strings.TrimSpace(task.TargetFile) == "" && strings.TrimSpace(task.VerificationCommand) != "" {
-		// Text cannot satisfy a check, and with no target file there is nowhere to write it: the model
-		// works in the project itself.
-		task.Agentic = true
-		o.appendTaskLog(task.ID, "no target file and a check to pass: running as an agent that edits the project")
-	}
+	task = o.promoteToAgent(task)
 	if task.Agentic {
 		return o.runAgentLoop(run, task, chain, prompt, policy)
 	}
@@ -262,16 +207,6 @@ func (o *OrchestratorService) finishInterrupted(task domain.Task, run *runHandle
 	} else if ok {
 		o.emit(task.ID, domain.StatusQueued)
 	}
-}
-
-// tryGenerate dispatches to Chat (when sessionRepo is set) or GenerateCode for a single attempt.
-func (o *OrchestratorService) tryGenerate(ctx context.Context, taskID string, llm ports.LLMClient, prompt string, sessionHistory []domain.Message) (string, error) {
-	if o.sessionRepo != nil {
-		userMsg := domain.Message{Role: domain.RoleUser, Content: prompt, CreatedAt: time.Now()}
-		history := append(append([]domain.Message(nil), sessionHistory...), userMsg)
-		return nonEmpty(o.liveChat(ctx, taskID, llm, history))
-	}
-	return nonEmpty(o.liveGenerate(ctx, taskID, llm, prompt))
 }
 
 // appendTaskLog appends a new log line to existing task logs without overwriting history.
@@ -358,103 +293,10 @@ func (o *OrchestratorService) executeWithFallbackChain(run *runHandle, task doma
 	return true
 }
 
-// contextTooLarge reports whether the history plus the prompt would not fit the provider's model with
-// room left for the answer, and says so in a log line. A provider that does not state a limit fits all.
-func (o *OrchestratorService) contextTooLarge(ctx context.Context, llm ports.LLMClient, prompt string, history []domain.Message) (string, bool) {
-	limit := llm.ContextLimit(ctx)
-	if limit <= 0 {
-		return "", false
-	}
-	est := make([]domain.Message, len(history)+1)
-	copy(est, history)
-	est[len(history)] = domain.Message{Role: domain.RoleUser, Content: prompt}
-	estimated := estimateTokens(est)
-	if estimated <= limit-o.maxResponseTokens {
-		return "", false
-	}
-	return fmt.Sprintf("context too large for %s: ~%d tokens estimated, model limit is %d (headroom %d)",
-		llm.ProviderName(), estimated, limit, o.maxResponseTokens), true
-}
-
-// recordExchange appends the prompt and the answer to the project's chat session, when there is one.
-func (o *OrchestratorService) recordExchange(task domain.Task, prompt, answer string) {
-	if o.sessionRepo == nil {
-		return
-	}
-	userMsg := domain.Message{Role: domain.RoleUser, Content: prompt, CreatedAt: time.Now()}
-	assistantMsg := domain.Message{Role: domain.RoleAssistant, Content: answer, CreatedAt: time.Now()}
-	if err := o.sessionRepo.AppendMessage(o.dbCtx(), task.ProjectPath, userMsg); err != nil {
-		log.Printf("orchestrator: append user message for task %s: %v", task.ID, err)
-	}
-	if err := o.sessionRepo.AppendMessage(o.dbCtx(), task.ProjectPath, assistantMsg); err != nil {
-		log.Printf("orchestrator: append assistant message for task %s: %v", task.ID, err)
-	}
-}
-
 // failAllProviders fails the task after every provider of its chain failed, naming the ones that were
 // tried and the last error.
 func (o *OrchestratorService) failAllProviders(task domain.Task, tried []string, lastErr error) {
 	failLog := fmt.Sprintf("all candidate providers failed: %s (last error: %v)", strings.Join(tried, ", "), lastErr)
 	_ = o.repo.UpdateLogs(o.dbCtx(), task.ID, failLog)
 	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
-}
-
-// executeGeneration dispatches to Chat (when sessionRepo is set) or GenerateCode,
-// with retry on transient failures. On fatal failure it persists StatusFailed.
-// On success with a sessionRepo it appends the user and assistant messages to the session.
-func (o *OrchestratorService) executeGeneration(run *runHandle, task domain.Task, llm ports.LLMClient, prompt string, sessionHistory []domain.Message) (string, error) {
-	if o.sessionRepo != nil {
-		// Build the chat history using the already-loaded session (no second DB call).
-		userMsg := domain.Message{Role: domain.RoleUser, Content: prompt, CreatedAt: time.Now()}
-		history := append(append([]domain.Message(nil), sessionHistory...), userMsg)
-		code, err := nonEmpty(o.liveChat(run.ctx, task.ID, llm, history))
-		if run.ctx.Err() != nil {
-			o.finishInterrupted(task, run)
-			return "", run.ctx.Err()
-		}
-		if err != nil {
-			logEntry := fmt.Sprintf("failed via %s: %v", llm.ProviderName(), err)
-			log.Printf("orchestrator: chat for task %s: %v", task.ID, err)
-			if o.requeueForRetry(task) {
-				return "", err
-			}
-			if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-				log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-			}
-			o.updateStatusAndEmit(task.ID, domain.StatusFailed)
-			return "", err
-		}
-		return code, nil
-	}
-
-	code, err := nonEmpty(o.liveGenerate(run.ctx, task.ID, llm, prompt))
-	if run.ctx.Err() != nil {
-		o.finishInterrupted(task, run)
-		return "", run.ctx.Err()
-	}
-	if err != nil {
-		logEntry := fmt.Sprintf("failed via %s: %v", llm.ProviderName(), err)
-		log.Printf("orchestrator: generate code for task %s: %v", task.ID, err)
-		if o.requeueForRetry(task) {
-			return "", err
-		}
-		if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, logEntry); err2 != nil {
-			log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-		}
-		o.updateStatusAndEmit(task.ID, domain.StatusFailed)
-		return "", err
-	}
-	return code, nil
-}
-
-// noteProviderError puts a provider that reported a rate limit, an exhausted quota or an overload on
-// cooldown until the time it gave (or a default), so the next tasks do not try it again first.
-func (o *OrchestratorService) noteProviderError(llm ports.LLMClient, err error) {
-	pe, ok := domain.AsProviderError(err)
-	if !ok {
-		return
-	}
-	if until := pe.CooldownUntil(time.Now()); !until.IsZero() {
-		o.discovery.MarkCooldown(llm, until, pe.Kind, pe.Error())
-	}
 }

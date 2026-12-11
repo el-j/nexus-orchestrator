@@ -3,16 +3,12 @@ package services
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"unicode"
 
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
-
-	"github.com/google/uuid"
 )
 
 // resolveRoleClient picks the highest-ranked provider for role on projectPath using the full
@@ -127,23 +123,6 @@ func runGit(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
-}
-
-// runInThrowawayWorktree runs fn against a detached git worktree rooted at HEAD and always
-// removes the worktree on return so the active working branch is never modified.
-func runInThrowawayWorktree(ctx context.Context, projectPath string, fn func(worktreeDir string) error) error {
-	if _, err := runGit(ctx, projectPath, "rev-parse", "--is-inside-work-tree"); err != nil {
-		return err
-	}
-	tmp := filepath.Join(os.TempDir(), "nexus-audit-wt-"+uuid.NewString())
-	if out, err := runGit(ctx, projectPath, "worktree", "add", "--detach", tmp, "HEAD"); err != nil {
-		return fmt.Errorf("git worktree add: %w (%s)", err, out)
-	}
-	defer func() {
-		_, _ = runGit(context.Background(), projectPath, "worktree", "remove", "--force", tmp)
-		_ = os.RemoveAll(tmp)
-	}()
-	return fn(filepath.Clean(tmp))
 }
 
 // auditProjectDiff inspects git diff for projectPath and, when a cheap Haiku/Flash/Local auditor

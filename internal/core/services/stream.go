@@ -119,5 +119,5 @@ func (o *OrchestratorService) live(taskID string, generate func(onChunk func(str
 		}
 	})
 	flush()
-	return reply, err
+	return reply, o.scrub(err)
 }

@@ -362,6 +362,22 @@ describe('brain', () => {
     );
   });
 
+  it('exports, purges and refreshes knowledge', async () => {
+    fetchMock.mockImplementation(() => json({ version: 1, count: 2, entries: [] }));
+    expect((await client.exportKnowledge('/p x')).count).toBe(2);
+    expect(last().url).toBe(`${BASE}/api/brain/export?projectPath=%2Fp+x`);
+    fetchMock.mockImplementation(() => json({ deleted: 3 }));
+    expect(await client.purgeKnowledge({ projectPath: '/p', all: true })).toEqual({ deleted: 3 });
+    expect(last().url).toBe(`${BASE}/api/brain/knowledge/purge`);
+    fetchMock.mockImplementation(() => json({ dryRun: true, sources: [], problems: 0 }));
+    expect((await client.refreshKnowledge('/p', true)).dryRun).toBe(true);
+    expect(JSON.parse(last().init.body as string)).toEqual({ projectPath: '/p', dryRun: true });
+    await client.refreshKnowledge('/p');
+    expect(JSON.parse(last().init.body as string).dryRun).toBe(false);
+    fetchMock.mockImplementation(() => json({ error: 'set a filter' }, 400));
+    await expect(client.purgeKnowledge({ projectPath: '/p' })).rejects.toThrow('set a filter');
+  });
+
   it('reads the file map with an optional focus area, tolerating a missing list', async () => {
     fetchMock.mockImplementation(() => json({ filePaths: ['a.ts'] }));
     expect(await client.getFileMap('/p', 'src')).toEqual(['a.ts']);

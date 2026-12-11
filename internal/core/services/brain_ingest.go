@@ -27,39 +27,11 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 		}
 		defer func() { _ = policyRoot.Close() }()
 	}
-	var paths []string
-	if claudeMDPath != "" {
-		paths = []string{claudeMDPath}
-	} else {
-		stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
-		if policyRoot != nil {
-			stat = policyRoot.Stat
-		}
-		for _, group := range instructionFiles {
-			for _, rel := range group {
-				if _, err := stat(rel); err == nil {
-					paths = append(paths, filepath.Join(projectPath, rel))
-					break
-				}
-			}
-		}
-		for _, readme := range []string{"README.md", "readme.md"} {
-			if _, err := stat(readme); err == nil {
-				paths = append(paths, filepath.Join(projectPath, readme))
-				break
-			}
-		}
-		if policyRoot != nil {
-			if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
-				return domain.BrainStatus{}, fmt.Errorf("brain_service: init docs: %w", err)
-			}
-			for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
-				return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
-			}) {
-				paths = append(paths, filepath.Join(projectPath, name))
-			}
-		} else {
-			paths = append(paths, findDocFiles(projectPath)...)
+	paths := []string{claudeMDPath}
+	if claudeMDPath == "" {
+		var err error
+		if paths, err = b.initSourcePaths(projectPath, policyRoot); err != nil {
+			return domain.BrainStatus{}, err
 		}
 	}
 	for _, path := range paths {
@@ -67,6 +39,52 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 			return domain.BrainStatus{}, fmt.Errorf("brain_service: init project: %w", err)
 		}
 	}
+	ensureDefaultPolicy(projectPath, policyRoot)
+	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
+}
+
+// firstExisting returns the first of the relative names that exists, joined to the project path.
+func firstExisting(stat func(string) (os.FileInfo, error), projectPath string, names []string) (string, bool) {
+	for _, rel := range names {
+		if _, err := stat(rel); err == nil {
+			return filepath.Join(projectPath, rel), true
+		}
+	}
+	return "", false
+}
+
+// initSourcePaths lists the files InitProject ingests when none was named: one instruction file per
+// group, the README, and the docs folder. A workspace-confined project is read through its root.
+func (b *BrainServiceImpl) initSourcePaths(projectPath string, policyRoot *os.Root) ([]string, error) {
+	stat := func(rel string) (os.FileInfo, error) { return os.Stat(filepath.Join(projectPath, rel)) }
+	if policyRoot != nil {
+		stat = policyRoot.Stat
+	}
+	var paths []string
+	for _, group := range instructionFiles {
+		if p, ok := firstExisting(stat, projectPath, group); ok {
+			paths = append(paths, p)
+		}
+	}
+	if p, ok := firstExisting(stat, projectPath, []string{"README.md", "readme.md"}); ok {
+		paths = append(paths, p)
+	}
+	if policyRoot == nil {
+		return append(paths, findDocFiles(projectPath)...), nil
+	}
+	if err := b.workspaces.ValidateChild(projectPath, "docs"); err != nil {
+		return nil, fmt.Errorf("brain_service: init docs: %w", err)
+	}
+	for _, name := range scanDocDirWith("docs", func(dir string) ([]os.DirEntry, error) {
+		return fs.ReadDir(policyRoot.FS(), filepath.ToSlash(dir))
+	}) {
+		paths = append(paths, filepath.Join(projectPath, name))
+	}
+	return paths, nil
+}
+
+// ensureDefaultPolicy writes the default policy file when the project has none, and logs the outcome.
+func ensureDefaultPolicy(projectPath string, policyRoot *os.Root) {
 	var created bool
 	var err error
 	if policyRoot != nil {
@@ -79,7 +97,6 @@ func (b *BrainServiceImpl) InitProject(ctx context.Context, projectPath, claudeM
 	} else if created {
 		log.Printf("brain_service: init project %s: wrote default %s", projectPath, PolicyFile)
 	}
-	return b.repo.GetStatus(ctx, filepath.Clean(projectPath))
 }
 
 // sectionKinds are the heading keywords of each kind, tried in order; a heading that matches none (for
@@ -178,27 +195,36 @@ func (b *BrainServiceImpl) IngestKnowledge(ctx context.Context, k domain.Project
 // projectPath and the resolved file must lie inside it (see resolveIngestPath).
 // Violations wrap domain.ErrPathNotAllowed.
 func (b *BrainServiceImpl) IngestFromFile(ctx context.Context, projectPath, filePath string) (int, error) {
-	real, err := resolveIngestPath(projectPath, filePath)
+	src, data, err := b.readSource(projectPath, filePath)
 	if err != nil {
 		return 0, err
 	}
-	var data []byte
+	return b.ingestMarkdown(ctx, projectPath, src, data)
+}
+
+// readSource reads a project file for ingestion and names its source label ("file:<path relative to the
+// project>"). The file is confined to the project (and its workspace) exactly as for IngestFromFile.
+func (b *BrainServiceImpl) readSource(projectPath, filePath string) (src string, data []byte, err error) {
+	real, err := resolveIngestPath(projectPath, filePath)
+	if err != nil {
+		return "", nil, err
+	}
 	if b.workspaces != nil {
 		data, err = b.readWorkspaceIngestFile(projectPath, real)
 	} else {
 		data, err = os.ReadFile(real)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("brain_service: ingest from file: %w", err)
+		return "", nil, fmt.Errorf("brain_service: ingest from file: %w", err)
 	}
-	src := "file:" + filepath.Base(real)
+	src = "file:" + filepath.Base(real)
 	root, rerr := filepath.EvalSymlinks(filepath.Clean(projectPath))
 	if rerr == nil {
 		if rel, err := filepath.Rel(root, real); err == nil && rel != "" && rel != "." && !strings.HasPrefix(rel, "..") {
 			src = "file:" + filepath.ToSlash(rel)
 		}
 	}
-	return b.ingestMarkdown(ctx, projectPath, src, data)
+	return src, data, nil
 }
 
 // readWorkspaceIngestFile reads an admitted file through a confined project handle.
@@ -250,66 +276,48 @@ func (b *BrainServiceImpl) IngestContent(ctx context.Context, projectPath, name,
 	return b.ingestMarkdown(ctx, projectPath, "upload:"+label, []byte(content))
 }
 
-// ingestMarkdown splits a CLAUDE.md-style document into sections and stores each.
-func (b *BrainServiceImpl) ingestMarkdown(ctx context.Context, projectPath, src string, data []byte) (int, error) {
-	// Split on "## " to get sections; the first element is preamble before the first ##.
-	// A leading "\n" makes a file that starts directly with "## Heading" split into
-	// an empty preamble plus a normal first section, instead of the heading being
-	// mistaken for a "# Title" line and discarded.
+// parseMarkdown splits a CLAUDE.md-style document into the knowledge entries it holds, one per "## "
+// section and one for a substantial preamble. Nothing is stored.
+func parseMarkdown(projectPath, src string, data []byte) []domain.ProjectKnowledge {
+	// A leading "\n" makes a file that starts directly with "## Heading" split into an empty preamble
+	// plus a normal first section, instead of the heading being mistaken for a "# Title" line.
 	raw := strings.Split("\n"+string(data), "\n## ")
-	count := 0
-	var sectionErrors []error
+	var out []domain.ProjectKnowledge
+	add := func(heading, content string) {
+		out = append(out, domain.ProjectKnowledge{
+			ProjectPath: projectPath,
+			Kind:        classifySection(heading),
+			Topic:       formatSectionTopic(src, heading),
+			Content:     content,
+			Source:      src,
+		})
+	}
 	for i, section := range raw {
 		if i == 0 {
-			// Preamble — skip or treat as convention if non-trivial.
-			trimmed := strings.TrimSpace(section)
-			// Strip leading "# " title line if present.
-			lines := strings.SplitN(trimmed, "\n", 2)
-			if len(lines) == 2 {
-				section = strings.TrimSpace(lines[1])
-			} else {
-				continue
-			}
-			if len(strings.TrimSpace(section)) < 20 {
-				continue
-			}
-			// Ingest preamble as a general convention.
-			topic := formatSectionTopic(src, "Overview")
-			kind := classifySection("Overview")
-			_, err := b.IngestKnowledge(ctx, domain.ProjectKnowledge{
-				ProjectPath: projectPath,
-				Kind:        kind,
-				Topic:       topic,
-				Content:     strings.TrimSpace(section),
-				Source:      src,
-			})
-			if err == nil {
-				count++
-			} else {
-				sectionErrors = append(sectionErrors, err)
+			// The preamble: drop the "# Title" line and keep the rest when it is more than a few words.
+			lines := strings.SplitN(strings.TrimSpace(section), "\n", 2)
+			if len(lines) == 2 && len(strings.TrimSpace(lines[1])) >= 20 {
+				add("Overview", strings.TrimSpace(lines[1]))
 			}
 			continue
 		}
-		// Each subsequent section starts with the heading (everything before first \n).
 		nl := strings.IndexByte(section, '\n')
 		if nl < 0 {
 			continue
 		}
-		heading := strings.TrimSpace(section[:nl])
-		content := strings.TrimSpace(section[nl+1:])
-		if len(content) < 20 {
-			continue
+		if content := strings.TrimSpace(section[nl+1:]); len(content) >= 20 {
+			add(strings.TrimSpace(section[:nl]), content)
 		}
-		topic := formatSectionTopic(src, heading)
-		kind := classifySection(heading)
-		_, err := b.IngestKnowledge(ctx, domain.ProjectKnowledge{
-			ProjectPath: projectPath,
-			Kind:        kind,
-			Topic:       topic,
-			Content:     content,
-			Source:      src,
-		})
-		if err == nil {
+	}
+	return out
+}
+
+// ingestMarkdown splits a CLAUDE.md-style document into sections and stores each.
+func (b *BrainServiceImpl) ingestMarkdown(ctx context.Context, projectPath, src string, data []byte) (int, error) {
+	count := 0
+	var sectionErrors []error
+	for _, entry := range parseMarkdown(projectPath, src, data) {
+		if _, err := b.IngestKnowledge(ctx, entry); err == nil {
 			count++
 		} else {
 			sectionErrors = append(sectionErrors, err)

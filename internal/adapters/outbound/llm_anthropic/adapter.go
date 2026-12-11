@@ -57,7 +57,7 @@ var claudeContextLimits = map[string]int{
 }
 
 // ProviderName returns the human-readable provider name shown in the UI and used for routing.
-func (a *Adapter) ProviderName() string { return "Anthropic" }
+func (*Adapter) ProviderName() string { return "Anthropic" }
 
 // ActiveModel returns the model this adapter sends requests to.
 func (a *Adapter) ActiveModel() string { return a.model }

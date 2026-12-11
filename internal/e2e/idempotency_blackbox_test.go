@@ -86,6 +86,7 @@ func getTaskByKey(d *daemon, key string) (int, map[string]any, error) {
 	return resp.StatusCode, result, nil
 }
 
+// guarantee: I1
 func TestIdempotencyRESTSubmitLookupAndRestart(t *testing.T) {
 	llm := newFakeOllama(t)
 	db := t.TempDir() + "/idempotency.db"
@@ -147,6 +148,7 @@ func TestIdempotencyRESTSubmitLookupAndRestart(t *testing.T) {
 	}
 }
 
+// guarantee: I1
 func TestIdempotencyRESTValidationCompatibilityAndConcurrency(t *testing.T) {
 	llm := newFakeOllama(t)
 	d := startIdempotencyDaemon(t, llm, daemonOpts{})
@@ -249,6 +251,7 @@ func TestIdempotencyRESTValidationCompatibilityAndConcurrency(t *testing.T) {
 	})
 }
 
+// guarantee: I1
 func TestIdempotencyExpiryAndKeyReuse(t *testing.T) {
 	llm := newFakeOllama(t)
 	d := startIdempotencyDaemon(t, llm, daemonOpts{env: []string{"NEXUS_IDEMPOTENCY_RETENTION=100ms"}})
@@ -344,6 +347,7 @@ func mcpTaskID(resp map[string]any) string {
 	return ""
 }
 
+// guarantee: I2
 func TestIdempotencyMCPSubmitAndConcurrentPromotion(t *testing.T) {
 	llm := newFakeOllama(t)
 	d := startIdempotencyDaemon(t, llm, daemonOpts{})

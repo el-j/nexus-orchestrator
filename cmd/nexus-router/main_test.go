@@ -97,9 +97,3 @@ func TestMain_DaemonAddr(t *testing.T) {
 		t.Fatalf("expected custom addr, got %q", addr)
 	}
 }
-
-func TestMain_DefaultAddrConstant(t *testing.T) {
-	if defaultAddr != "http://127.0.0.1:63987" {
-		t.Fatalf("unexpected defaultAddr: %s", defaultAddr)
-	}
-}

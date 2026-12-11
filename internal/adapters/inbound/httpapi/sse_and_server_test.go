@@ -2,13 +2,17 @@ package httpapi_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
+	"fmt"
 	"html"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +56,7 @@ func TestSSEStreamsTaskSessionActivityAndLogEvents(t *testing.T) {
 	defer srv.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", http.NoBody)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +174,7 @@ func TestDiscoveryDocumentsDeriveTheirBaseURLFromTheRequest(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "http://nexus.example:9000/api/howto") {
 		t.Errorf("well-known: %s", rec.Body)
 	}
-	req := httptest.NewRequest("GET", "/api/howto", nil)
+	req := httptest.NewRequest("GET", "/api/howto", http.NoBody)
 	req.Host = "secure.example"
 	req.TLS = &tlsStateStub
 	r2 := httptest.NewRecorder()
@@ -178,7 +182,7 @@ func TestDiscoveryDocumentsDeriveTheirBaseURLFromTheRequest(t *testing.T) {
 	if !strings.Contains(r2.Body.String(), "https://secure.example") {
 		t.Errorf("howto must use https when TLS is in use: %s", r2.Body)
 	}
-	req = httptest.NewRequest("GET", "/.well-known/nexus.json", nil)
+	req = httptest.NewRequest("GET", "/.well-known/nexus.json", http.NoBody)
 	req.TLS = &tlsStateStub
 	r3 := httptest.NewRecorder()
 	h.ServeHTTP(r3, req)
@@ -222,60 +226,76 @@ func waitHTTP(t *testing.T, url string) {
 	t.Fatalf("%s never came up", url)
 }
 
-func TestStartServer_ServesUntilContextIsCancelled(t *testing.T) {
+func TestStartServerWith_ServesUntilContextIsCancelled(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
-	for name, start := range map[string]func(ctx context.Context, addr string) error{
-		"StartServer": func(ctx context.Context, addr string) error {
-			return httpapi.StartServer(ctx, newFailOrch(), nil, addr, httpapi.NewLogHubWithWriter(io.Discard))
-		},
-		"StartServerFull": func(ctx context.Context, addr string) error {
-			return httpapi.StartServerFull(ctx, newFailOrch(), nil, addr, nil, httpapi.NewLogHubWithWriter(io.Discard))
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			addr := freeAddr(t)
-			ctx, cancel := context.WithCancel(context.Background())
-			errCh := make(chan error, 1)
-			go func() { errCh <- start(ctx, addr) }()
-			waitHTTP(t, "http://"+addr+"/api/health")
+	start := func(ctx context.Context, addr string) error {
+		return httpapi.StartServerWith(ctx, newFailOrch(), nil, addr, httpapi.Extras{LogHub: httpapi.NewLogHubWithWriter(io.Discard)})
+	}
+	addr := freeAddr(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	errCh := make(chan error, 1)
+	go func() { errCh <- start(ctx, addr) }()
+	waitHTTP(t, "http://"+addr+"/api/health")
 
-			// A browser page on another site cannot drive the live server (guard is wired).
-			req, _ := http.NewRequest(http.MethodPost, "http://"+addr+"/api/tasks", strings.NewReader(`{"instruction":"x"}`))
-			req.Header.Set("Origin", "https://evil.example")
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			resp.Body.Close()
-			if resp.StatusCode != http.StatusForbidden {
-				t.Errorf("live server accepted a cross-site POST: %d", resp.StatusCode)
-			}
-			// ... and a rebinding Host header is refused on a loopback bind.
-			req, _ = http.NewRequest(http.MethodGet, "http://"+addr+"/api/health", nil)
-			req.Host = "attacker.example"
-			resp, err = http.DefaultClient.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			resp.Body.Close()
-			if resp.StatusCode != http.StatusForbidden {
-				t.Errorf("live server accepted a rebinding Host: %d", resp.StatusCode)
-			}
+	// A browser page on another site cannot drive the live server (guard is wired).
+	req, _ := http.NewRequest(http.MethodPost, "http://"+addr+"/api/tasks", strings.NewReader(`{"instruction":"x"}`))
+	req.Header.Set("Origin", "https://evil.example")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("live server accepted a cross-site POST: %d", resp.StatusCode)
+	}
+	// ... and a rebinding Host header is refused on a loopback bind.
+	req, _ = http.NewRequest(http.MethodGet, "http://"+addr+"/api/health", http.NoBody)
+	req.Host = "attacker.example"
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("live server accepted a rebinding Host: %d", resp.StatusCode)
+	}
 
-			cancel()
-			select {
-			case err := <-errCh:
-				if err != nil {
-					t.Errorf("clean shutdown must return nil, got %v", err)
-				}
-			case <-time.After(10 * time.Second):
-				t.Fatal("server did not stop after cancel")
-			}
-		})
+	cancel()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Errorf("clean shutdown must return nil, got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("server did not stop after cancel")
 	}
 }
 
-func TestStartServer_ReportsListenErrors(t *testing.T) {
+// The daemon starts through StartServerWith, so that is where an open, tokenless listener must be reported.
+func TestStartServerWith_WarnsWhenTheAPIIsOpenBeyondThisMachine(t *testing.T) {
+	t.Setenv("NEXUS_API_TOKEN", "")
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	addr := fmt.Sprintf("0.0.0.0:%d", port)
+	ctx, cancel := context.WithCancel(context.Background())
+	errCh := make(chan error, 1)
+	go func() { errCh <- httpapi.StartServerWith(ctx, newFailOrch(), nil, addr, httpapi.Extras{}) }()
+	waitHTTP(t, fmt.Sprintf("http://127.0.0.1:%d/api/health", port))
+	cancel()
+	<-errCh
+	if !strings.Contains(logs.String(), "WARNING: the API listens on "+addr) {
+		t.Errorf("an open listener with no token must be logged, log = %q", logs.String())
+	}
+}
+
+func TestStartServerWith_ReportsListenErrors(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -283,20 +303,17 @@ func TestStartServer_ReportsListenErrors(t *testing.T) {
 	defer l.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := httpapi.StartServer(ctx, newFailOrch(), nil, l.Addr().String()); err == nil {
+	if err := httpapi.StartServerWith(ctx, newFailOrch(), nil, l.Addr().String(), httpapi.Extras{}); err == nil {
 		t.Error("an address already in use must be reported")
-	}
-	if err := httpapi.StartServerFull(ctx, newFailOrch(), nil, l.Addr().String(), nil); err == nil {
-		t.Error("an address already in use must be reported (full)")
 	}
 }
 
-func TestStartServer_ShutsDownPromptlyWithAConnectedEventsClient(t *testing.T) {
+func TestStartServerWith_ShutsDownPromptlyWithAConnectedEventsClient(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	addr := freeAddr(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
-	go func() { errCh <- httpapi.StartServer(ctx, newFailOrch(), nil, addr) }()
+	go func() { errCh <- httpapi.StartServerWith(ctx, newFailOrch(), nil, addr, httpapi.Extras{}) }()
 	waitHTTP(t, "http://"+addr+"/api/health")
 
 	resp, err := http.Get("http://" + addr + "/api/events")

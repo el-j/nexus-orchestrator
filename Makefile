@@ -16,7 +16,7 @@
 #   Install once:  brew install zig   (macOS)  |  apt install zig  (Debian/Ubuntu)
 #
 #   The desktop GUI (main.go) requires Wails and can only be compiled natively.
-#   Run:  wails build   or   go run main.go
+#   Run:  make build-gui   or   go run main.go
 # =============================================================================
 
 BINARY_CLI    := nexus-cli
@@ -76,13 +76,13 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-model build-gui build-gui-windows-amd64 build-all test vet lint clean help \
+.PHONY: contract bench check-node web web-auto help start start-bg stop dogfood status connect init-project build build-model build-gui build-gui-windows-amd64 build-all test vet lint clean help \
         build-linux-amd64 build-linux-arm64 \
         build-darwin-amd64 build-darwin-arm64 \
         build-windows-amd64 \
         mutation build-frontend build-vscode build-dev dev dev-daemon check-air \
         version version-sync release-alpha release-beta release-rc release \
-        docker-build docker-push docker-run \
+        docker-build docker-build-headless docker-push docker-run \
         nice nice-go nice-frontend
 
 # ---------------------------------------------------------------------------
@@ -114,7 +114,7 @@ build-model:
 # ---------------------------------------------------------------------------
 # Use the orchestrator (one daemon for all your projects)
 # ---------------------------------------------------------------------------
-WAILS_GOMOD  := $(shell go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2 2>/dev/null)
+WAILS_VERSION := $(shell go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3 2>/dev/null)
 NEXUS_HOME    ?= $(HOME)/.nexus
 NEXUS_API     ?= http://localhost:63987
 NEXUS_MCP     ?= http://localhost:63988/mcp
@@ -283,32 +283,21 @@ dev-daemon: check-air
 	air
 
 # ---------------------------------------------------------------------------
-# Desktop GUI (Wails — native only, requires wails CLI)
+# Desktop GUI (Wails 3; scripts/build-desktop.sh needs no Wails CLI, except for the Windows icon)
 # ---------------------------------------------------------------------------
 build-gui: build-frontend
-	@echo "Building Wails desktop application..."
+	@echo "Building the desktop application (Wails 3)..."
 	@mkdir -p $(DIST_DESKTOP)
-	@if command -v wails >/dev/null 2>&1; then \
-		set -e; \
-		cli=$$(wails version 2>/dev/null | grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1); \
-		if [ -n "$(WAILS_GOMOD)" ] && [ "$$cli" != "$(WAILS_GOMOD)" ]; then \
-			echo "wails CLI $$cli does not match go.mod $(WAILS_GOMOD): go install github.com/wailsapp/wails/v2/cmd/wails@$(WAILS_GOMOD)"; exit 1; fi; \
-		wails build -clean -ldflags "-s -w -X 'main.version=$(VERSION)' -X 'main.commit=$(GIT_COMMIT)' -X 'main.buildDate=$(BUILD_DATE)'"; \
-		test -d build/bin || { echo "wails produced no build/bin (CLI $$(wails version 2>/dev/null | tail -1) vs go.mod $(WAILS_GOMOD))"; exit 1; }; \
-		cp -r build/bin/* $(DIST_DESKTOP)/; \
-		echo "  → $(DIST_DESKTOP)/"; \
-	else \
-		echo "  ⚠  wails not installed, skipping GUI build"; \
-	fi
-# NOTE: build/bin/ is used by Wails for its raw output; build/desktop/ is the
+	scripts/build-desktop.sh $$(go env GOOS) $$(go env GOARCH) build/bin $(VERSION)
+	cp -R build/bin/. $(DIST_DESKTOP)/
+	@echo "  → $(DIST_DESKTOP)/"
+# NOTE: build/bin/ is where scripts/build-desktop.sh writes; build/desktop/ is the
 # final packaged artifact for distribution.
 
-# Windows GUI build — uses -H windowsgui to suppress the console window.
-# Requires wails CLI and a Windows-capable cross-compilation environment.
-build-gui-windows-amd64:
-	GOOS=windows GOARCH=amd64 \
-		wails build -platform windows/amd64 \
-		-ldflags "-s -w -H windowsgui -X 'main.version=$(VERSION)' -X 'main.commit=$(GIT_COMMIT)' -X 'main.buildDate=$(BUILD_DATE)'"
+# Windows GUI build (run on Windows): adds -H windowsgui and, with the wails3 CLI
+# (go install github.com/wailsapp/wails/v3/cmd/wails3@$(WAILS_VERSION)), the icon and manifest.
+build-gui-windows-amd64: build-frontend
+	scripts/build-desktop.sh windows amd64 build/bin $(VERSION)
 	@echo "Built → build/bin/"
 
 # ---------------------------------------------------------------------------
@@ -473,6 +462,10 @@ mutation:
 	./scripts/mutation.sh
 
 # Local performance check against scripts/bench-baseline.txt (`./scripts/bench.sh --record` rewrites it).
+# Regenerate docs/contract/ from the code. A test fails when the committed files differ (CI runs it).
+contract:
+	CGO_CFLAGS="$(CGO_CFLAGS)" go run ./cmd/nexus-contract
+
 bench:
 	./scripts/bench.sh
 
@@ -505,6 +498,10 @@ nice-frontend: check-node
 	@cd frontend && npm run --silent typecheck
 	@echo "── Frontend: TSDoc ──"
 	@cd frontend && npm run --silent check:docs
+	@echo "── Frontend: duplicated blocks ──"
+	@node scripts/check-ts-duplicates.mjs 10
+	@echo "── Frontend: unused exports ──"
+	@node scripts/check-ts-unused-exports.mjs
 	@echo "── Docs site: type-check ──"
 	@cd docs && npm run --silent type-check
 	@echo "── Prettier ──"
@@ -585,6 +582,16 @@ docker-build:
 		.
 	@echo "Built → $(IMAGE):$(VSIX_VERSION)"
 
+# Headless image: HTTP API, MCP and CLI without the web frontend (no Node build stage).
+docker-build-headless:
+	docker build --build-arg UI=none \
+		--build-arg VERSION=$(VSIX_VERSION) \
+		--build-arg COMMIT=$(GIT_COMMIT) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		-t $(IMAGE):$(VSIX_VERSION)-headless \
+		.
+	@echo "Built → $(IMAGE):$(VSIX_VERSION)-headless"
+
 docker-push:
 	docker push $(IMAGE):$(VSIX_VERSION)
 	docker push $(IMAGE):latest
@@ -634,6 +641,7 @@ help:
 	@echo "  make test                   All tests with -race"
 	@echo "  make test-unit              Core service tests only"
 	@echo "  make test-cover             Tests + HTML coverage report"
+	@echo "  make contract               Regenerate the published service contract (docs/contract/) from the code"
 	@echo "  make vet                    go vet ./..."
 	@echo "  make lint                   golangci-lint run ./..."
 	@echo "  make nice                   Fix + check everything (Go and frontend/docs)"
@@ -649,6 +657,7 @@ help:
 	@echo ""
 	@echo "Docker (ghcr.io/el-j/nexus-orchestrator):"
 	@echo "  make docker-build           Build image locally (nexus-daemon)"
+	@echo "  make docker-build-headless  Build the image without the web frontend (HTTP, MCP, CLI)"
 	@echo "  make docker-push            Push to ghcr.io"
 	@echo "  make docker-run             Run locally on :63987/:63988 with ~/.nexus as /data"
 	@echo "  (CI: .github/workflows/docker.yml auto-builds on every vX.Y.Z tag)"
@@ -656,6 +665,5 @@ help:
 	@echo "Other:"
 	@echo "  make upgrade-latest         Upgrade all Node.js and Go dependencies to latest"
 	@echo "  make clean                  Remove build/ output subdirs"
-	@echo "  wails dev                   Wails hot-reload dev mode"
-	@echo "  wails build                 Production Wails binary"
+	@echo "  make build-gui              Production desktop app (Wails 3)"
 	@echo ""

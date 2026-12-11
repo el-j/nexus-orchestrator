@@ -11,6 +11,7 @@ import type {
 } from './workspaceScanner';
 import { WorkspaceScanner } from './workspaceScanner';
 import type { NexusClient, Task, AIActivity, BrainStatus } from './nexusClient';
+import { taskStatusIcon } from './taskIcons';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -184,7 +185,7 @@ class LiveTaskItem extends vscode.TreeItem {
       vscode.TreeItemCollapsibleState.None,
     );
     this.description = task.status;
-    this.iconPath = liveTaskIcon(task.status);
+    this.iconPath = taskStatusIcon(task.status);
     this.tooltip = `${task.status} · ${task.id.slice(0, 8)} · ${task.projectPath}`;
     this.contextValue = 'nexusLiveTask';
   }
@@ -213,33 +214,6 @@ function taskIcon(status: string): vscode.ThemeIcon {
       return new vscode.ThemeIcon('circle-outline');
     case 'blocked':
       return new vscode.ThemeIcon('error');
-    default:
-      return new vscode.ThemeIcon('question');
-  }
-}
-
-function liveTaskIcon(status: string): vscode.ThemeIcon {
-  switch (status) {
-    case 'QUEUED':
-      return new vscode.ThemeIcon('clock');
-    case 'PROCESSING':
-      return new vscode.ThemeIcon('loading~spin');
-    case 'COMPLETED':
-      return new vscode.ThemeIcon('pass');
-    case 'FAILED':
-      return new vscode.ThemeIcon('error');
-    case 'CANCELLED':
-      return new vscode.ThemeIcon('circle-slash');
-    case 'TOO_LARGE':
-      return new vscode.ThemeIcon('file-binary');
-    case 'WAITING':
-      return new vscode.ThemeIcon('watch');
-    case 'NO_PROVIDER':
-      return new vscode.ThemeIcon('plug');
-    case 'DRAFT':
-      return new vscode.ThemeIcon('edit');
-    case 'BACKLOG':
-      return new vscode.ThemeIcon('checklist');
     default:
       return new vscode.ThemeIcon('question');
   }

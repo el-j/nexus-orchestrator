@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"nexus-orchestrator/internal/core/domain"
 	"nexus-orchestrator/internal/core/ports"
+	"slices"
 	"strings"
 )
 
@@ -29,56 +30,50 @@ func isFastLocalRole(role string) bool {
 	}
 }
 
+// nameHasAny reports whether the provider's name contains any of the lower-case fragments.
+func nameHasAny(p ports.LLMClient, fragments ...string) bool {
+	name := strings.ToLower(p.ProviderName())
+	for _, f := range fragments {
+		if strings.Contains(name, f) {
+			return true
+		}
+	}
+	return false
+}
+
 // isFrontierProvider tests if a provider matches known frontier cloud LLMs.
 func isFrontierProvider(p ports.LLMClient) bool {
-	name := strings.ToLower(p.ProviderName())
-	return strings.Contains(name, "anthropic") ||
-		strings.Contains(name, "gemini") ||
-		strings.Contains(name, "openai") ||
-		strings.Contains(name, "copilot") ||
-		strings.Contains(name, "antigravity") ||
-		strings.Contains(name, "claude")
+	return nameHasAny(p, "anthropic", "gemini", "openai", "copilot", "antigravity", "claude")
 }
 
 // isFlatRateProvider tests if a provider is a plan with a flat fee (a subscription, the Antigravity CLI,
 // the Copilot bridge): the next call costs nothing extra, so routing does not weigh cost for it.
 func isFlatRateProvider(p ports.LLMClient) bool {
-	name := strings.ToLower(p.ProviderName())
-	return strings.Contains(name, "subscription") ||
-		strings.Contains(name, "(agy)") ||
-		strings.Contains(name, "copilot")
+	return nameHasAny(p, "subscription", "(agy)", "copilot")
 }
 
 // isLocalProvider tests if a provider matches known local/on-premise LLMs.
 func isLocalProvider(p ports.LLMClient) bool {
-	name := strings.ToLower(p.ProviderName())
-	return strings.Contains(name, "ollama") ||
-		strings.Contains(name, "lmstudio") ||
-		strings.Contains(name, "lm studio") ||
-		strings.Contains(name, "localai") ||
-		strings.Contains(name, "vllm") ||
-		strings.Contains(name, "local")
+	return nameHasAny(p, "ollama", "lmstudio", "lm studio", "localai", "vllm", "local")
 }
 
 // resolveProviderWithFallback returns an ordered chain of available LLM providers
 // based on task requirements, role-driven routing hints, and health status.
 func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, task domain.Task) ([]ports.LLMClient, error) {
+	// A broken policy file is reported when the rules are applied; here it only means no constraints.
+	policy, _, _ := loadWorkspacePolicy(o.workspaces, task.ProjectPath)
 	// Case 1: Explicit ProviderName specified
 	if task.ProviderName != "" {
-		client, ok := o.discovery.GetClientByName(task.ProviderName)
-		if !ok {
-			return nil, fmt.Errorf("provider %q not found or not active", task.ProviderName)
-		}
-		chain := []ports.LLMClient{client}
-		for _, c := range o.discovery.GetAllClients() {
-			if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) {
-				chain = append(chain, c)
-			}
-		}
-		return chain, nil
+		return o.pinnedChain(ctx, task.ProviderName, policy)
 	}
 
 	all := o.discovery.GetAllClients()
+	if policy.LocalOnly {
+		all = slices.DeleteFunc(all, func(c ports.LLMClient) bool { return !isLocalProvider(c) })
+		if len(all) == 0 {
+			return nil, errors.New("discovery: no local provider available and the project policy sets localOnly")
+		}
+	}
 	if len(all) == 0 {
 		return nil, errors.New("discovery: no active provider available")
 	}
@@ -104,8 +99,30 @@ func (o *OrchestratorService) resolveProviderWithFallback(ctx context.Context, t
 	return dedupeCandidates(preferred, orderByRole(alive, task.Role)), nil // never empty: alive is not, and each of its members is either preferred or the first of its key
 }
 
+// pinnedChain is the chain for a task that names its provider: that provider first, then, unless the
+// policy pins it strictly, every other provider that answers (only local ones under localOnly).
+func (o *OrchestratorService) pinnedChain(ctx context.Context, name string, policy domain.ProjectPolicy) ([]ports.LLMClient, error) {
+	client, ok := o.discovery.GetClientByName(name)
+	if !ok {
+		return nil, fmt.Errorf("provider %q not found or not active", name)
+	}
+	if policy.LocalOnly && !isLocalProvider(client) {
+		return nil, fmt.Errorf("provider %q is not local and the project policy sets localOnly", name)
+	}
+	chain := []ports.LLMClient{client}
+	if policy.PinStrict {
+		return chain, nil
+	}
+	for _, c := range o.discovery.GetAllClients() {
+		if !strings.EqualFold(c.ProviderName(), client.ProviderName()) && c.Ping(ctx) && (!policy.LocalOnly || isLocalProvider(c)) {
+			chain = append(chain, c)
+		}
+	}
+	return chain, nil
+}
+
 // aliveFor keeps the providers that answer a ping and, when the task names a model, offer it.
-func (o *OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
+func (*OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
 	var alive []ports.LLMClient
 	for _, c := range all {
 		if c.Ping(ctx) && offersModel(ctx, c, task.ModelID) {

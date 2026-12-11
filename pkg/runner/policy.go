@@ -169,69 +169,71 @@ func scanFiles(root string, pol Policy) ([]string, error) {
 	return collected, err
 }
 
-// CheckFileSizes validates file line limits against the specified policy.
-func CheckFileSizes(ctx context.Context, root string, pol Policy, filePaths ...string) ([]Violation, error) {
-	var targets []string
+// sizeTargets lists the files to check: the named ones (relative names resolved against root), or every
+// file the policy scans when none is named.
+func sizeTargets(root string, pol Policy, filePaths []string) ([]string, error) {
 	if len(filePaths) == 0 {
-		var err error
-		targets, err = scanFilesFn(root, pol)
+		targets, err := scanFilesFn(root, pol)
 		if err != nil {
 			return nil, fmt.Errorf("scan files in %s: %w", root, err)
 		}
-	} else {
-		for _, fp := range filePaths {
-			abs := fp
-			if !filepath.IsAbs(abs) {
-				abs = filepath.Join(root, fp)
-			}
-			targets = append(targets, abs)
-		}
+		return targets, nil
 	}
+	targets := make([]string, 0, len(filePaths))
+	for _, fp := range filePaths {
+		if !filepath.IsAbs(fp) {
+			fp = filepath.Join(root, fp)
+		}
+		targets = append(targets, fp)
+	}
+	return targets, nil
+}
 
+// sizeViolation reports whether a file of the given length is over the limit for its kind (test or source).
+func sizeViolation(rel, target string, lines int, pol Policy) (Violation, bool) {
+	kind, rule, limit := "source", "max_source_lines", pol.MaxSourceLines
+	if IsTestFile(target) {
+		kind, rule, limit = "test", "max_test_lines", pol.MaxTestLines
+	}
+	if limit <= 0 || lines <= limit {
+		return Violation{}, false
+	}
+	return Violation{
+		File:      rel,
+		Rule:      rule,
+		Details:   fmt.Sprintf("%s file exceeds limit of %d lines (%d lines)", kind, limit, lines),
+		LineCount: lines,
+		Limit:     limit,
+	}, true
+}
+
+// CheckFileSizes validates file line limits against the specified policy.
+func CheckFileSizes(ctx context.Context, root string, pol Policy, filePaths ...string) ([]Violation, error) {
+	targets, err := sizeTargets(root, pol, filePaths)
+	if err != nil {
+		return nil, err
+	}
 	var violations []Violation
 	for _, target := range targets {
 		if ctx.Err() != nil {
 			return violations, ctx.Err()
 		}
-
 		rel, err := filepathRel(root, target)
 		if err != nil {
 			rel = target
 		}
 		rel = filepath.ToSlash(rel)
-
 		if ShouldSkip(rel, pol.SkipPatterns) {
 			continue
 		}
-
 		lines, err := countFileLines(target)
 		if err != nil {
 			continue
 		}
-
-		if IsTestFile(target) {
-			if pol.MaxTestLines > 0 && lines > pol.MaxTestLines {
-				violations = append(violations, Violation{
-					File:      rel,
-					Rule:      "max_test_lines",
-					Details:   fmt.Sprintf("test file exceeds limit of %d lines (%d lines)", pol.MaxTestLines, lines),
-					LineCount: lines,
-					Limit:     pol.MaxTestLines,
-				})
-			}
-		} else {
-			if pol.MaxSourceLines > 0 && lines > pol.MaxSourceLines {
-				violations = append(violations, Violation{
-					File:      rel,
-					Rule:      "max_source_lines",
-					Details:   fmt.Sprintf("source file exceeds limit of %d lines (%d lines)", pol.MaxSourceLines, lines),
-					LineCount: lines,
-					Limit:     pol.MaxSourceLines,
-				})
-			}
+		if v, over := sizeViolation(rel, target, lines, pol); over {
+			violations = append(violations, v)
 		}
 	}
-
 	return violations, nil
 }
 
@@ -276,23 +278,7 @@ func CheckTestFirst(ctx context.Context, root string, files []string) ([]Violati
 		return nil, nil
 	}
 
-	var sourceFiles []string
-	var hasTestModifications bool
-
-	for _, f := range targets {
-		if ShouldSkip(f, DefaultPolicy().SkipPatterns) {
-			continue
-		}
-		if IsTestFile(f) {
-			hasTestModifications = true
-		} else {
-			ext := filepath.Ext(f)
-			if ext == ".go" || ext == ".ts" || ext == ".js" || ext == ".vue" {
-				sourceFiles = append(sourceFiles, f)
-			}
-		}
-	}
-
+	sourceFiles, hasTestModifications := splitChanges(targets)
 	if len(sourceFiles) == 0 || hasTestModifications {
 		return nil, nil
 	}
@@ -300,22 +286,45 @@ func CheckTestFirst(ctx context.Context, root string, files []string) ([]Violati
 	// If source files were touched but no test files were touched, check whether tests exist for them.
 	var violations []Violation
 	for _, sf := range sourceFiles {
-		ext := filepath.Ext(sf)
-		base := strings.TrimSuffix(sf, ext)
-		testCandidate := base + "_test" + ext
-		if ext == ".ts" || ext == ".js" {
-			testCandidate = base + ".test" + ext
-		}
-
-		fullTestPath := filepath.Join(root, testCandidate)
-		if _, err := os.Stat(fullTestPath); os.IsNotExist(err) {
-			violations = append(violations, Violation{
-				File:    sf,
-				Rule:    "test_first_required",
-				Details: fmt.Sprintf("source file modified without corresponding test (%s missing)", testCandidate),
-			})
+		if v, missing := missingTest(root, sf); missing {
+			violations = append(violations, v)
 		}
 	}
 
 	return violations, nil
+}
+
+// splitChanges separates the changed files into source files that need tests and whether any test file changed.
+func splitChanges(targets []string) (sources []string, testsChanged bool) {
+	for _, f := range targets {
+		if ShouldSkip(f, DefaultPolicy().SkipPatterns) {
+			continue
+		}
+		if IsTestFile(f) {
+			testsChanged = true
+			continue
+		}
+		switch filepath.Ext(f) {
+		case ".go", ".ts", ".js", ".vue":
+			sources = append(sources, f)
+		}
+	}
+	return sources, testsChanged
+}
+
+// missingTest reports a violation when the source file has no test file next to it.
+func missingTest(root, sf string) (Violation, bool) {
+	ext := filepath.Ext(sf)
+	candidate := strings.TrimSuffix(sf, ext) + "_test" + ext
+	if ext == ".ts" || ext == ".js" {
+		candidate = strings.TrimSuffix(sf, ext) + ".test" + ext
+	}
+	if _, err := os.Stat(filepath.Join(root, candidate)); !os.IsNotExist(err) {
+		return Violation{}, false
+	}
+	return Violation{
+		File:    sf,
+		Rule:    "test_first_required",
+		Details: fmt.Sprintf("source file modified without corresponding test (%s missing)", candidate),
+	}, true
 }

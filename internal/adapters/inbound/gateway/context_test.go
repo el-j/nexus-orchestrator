@@ -171,7 +171,7 @@ func TestServer_TakesTheProjectFromTheHeader(t *testing.T) {
 func TestServer_RoutesCarryNeitherCORSNorKeyCheck(t *testing.T) {
 	cfg := Config{APIKey: "k"}
 	srv := NewServer(cfg, NewGateway(cfg, services.NewDiscoveryService(newRecording("ok"))))
-	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/models", http.NoBody)
 	w := httptest.NewRecorder()
 	srv.Routes().ServeHTTP(w, req)
 	if w.Code != http.StatusOK || w.Header().Get("Access-Control-Allow-Origin") != "" {

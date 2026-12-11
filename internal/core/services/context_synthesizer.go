@@ -3,8 +3,6 @@ package services
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"sort"
 	"strings"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -15,11 +13,6 @@ import (
 type ContextSynthesizer struct {
 	repo       ports.ProjectKnowledgeRepository
 	workspaces ports.WorkspacePolicy
-}
-
-// NewContextSynthesizer creates a new ContextSynthesizer backed by the given repository.
-func NewContextSynthesizer(repo ports.ProjectKnowledgeRepository) *ContextSynthesizer {
-	return &ContextSynthesizer{repo: repo}
 }
 
 // currentFrontierFamilies are the families of today's large cloud models that the older keyword list
@@ -84,11 +77,6 @@ func ResolveModelTier(modelID string, requestedTier domain.ModelTier) domain.Mod
 	return domain.ModelTierStandard
 }
 
-// CalculateTokenBudget computes the dynamic context budget based on model tier, context window, and project policy.
-func CalculateTokenBudget(modelID string, requestedBudget int, projectPath string) int {
-	return calculateTokenBudget(modelID, requestedBudget, projectPath, nil)
-}
-
 // calculateTokenBudget optionally reads the policy through a confined workspace.
 func calculateTokenBudget(modelID string, requestedBudget int, projectPath string, workspaces ports.WorkspacePolicy) int {
 	tier := ResolveModelTier(modelID, "")
@@ -132,73 +120,72 @@ var fillerPrefixes = []string{
 	"please ensure that ", "remember that ", "please note that ", "this file is responsible for ",
 }
 
+// frontierBulletPrefix is the marker a frontier-tier line gets when it is not already a bullet.
+var frontierBulletPrefix = map[domain.KnowledgeKind]string{
+	domain.KnowledgeConvention:   "* INVARIANT: ",
+	domain.KnowledgeLearning:     "* AVOID: ",
+	domain.KnowledgeArchitecture: "* ARCH: ",
+}
+
+// localTierHeading is the heading a local-tier section starts with, per kind of knowledge.
+var localTierHeading = map[domain.KnowledgeKind]string{
+	domain.KnowledgeConvention:   "[CONVENTION GUIDELINES & STEP-BY-STEP RULES]:\n",
+	domain.KnowledgeArchitecture: "[ARCHITECTURE SPECIFICATION & CONTRACTS]:\n",
+	domain.KnowledgeLearning:     "[KNOWN PITFALLS & MITIGATION STRATEGIES]:\n",
+	domain.KnowledgeFileMap:      "[PROJECT STRUCTURE & FILE DISPATCH MAP]:\n",
+}
+
+// stripFiller removes one leading filler phrase ("please note that ...") from a line.
+func stripFiller(line string) string {
+	lower := strings.ToLower(line)
+	for _, filler := range fillerPrefixes {
+		if strings.HasPrefix(lower, filler) {
+			return line[len(filler):]
+		}
+	}
+	return line
+}
+
+// frontierLine tightens one line for a frontier model: filler removed, and anything that is not a
+// heading, a code fence or a bullet turned into a bullet that says what kind of fact it is.
+func frontierLine(kind domain.KnowledgeKind, line string) string {
+	line = stripFiller(line)
+	if strings.HasPrefix(line, "#") || strings.HasPrefix(line, "```") {
+		return line
+	}
+	if strings.HasPrefix(line, "*") || strings.HasPrefix(line, "-") {
+		return line
+	}
+	prefix, ok := frontierBulletPrefix[kind]
+	if !ok {
+		prefix = "* "
+	}
+	return prefix + line
+}
+
+// tailorFrontier rewrites the content line by line for a frontier model and reports the tokens saved.
+func tailorFrontier(kind domain.KnowledgeKind, content string, origTokens int) (string, int) {
+	var out []string
+	for _, raw := range strings.Split(content, "\n") {
+		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			out = append(out, frontierLine(kind, trimmed))
+		}
+	}
+	tailored := strings.Join(out, "\n")
+	return tailored, max(origTokens-estimateStringTokens(tailored), 0)
+}
+
 // TailorContent adjusts the density and format of knowledge content according to the target model tier.
 func TailorContent(kind domain.KnowledgeKind, content string, tier domain.ModelTier) (string, int) {
-	origTokens := estimateStringTokens(content)
 	switch tier {
 	case domain.ModelTierFrontier:
-		lines := strings.Split(content, "\n")
-		var outLines []string
-		for _, rawLine := range lines {
-			trimmed := strings.TrimSpace(rawLine)
-			if trimmed == "" {
-				continue
-			}
-			lower := strings.ToLower(trimmed)
-			for _, filler := range fillerPrefixes {
-				if strings.HasPrefix(lower, filler) {
-					trimmed = trimmed[len(filler):]
-					break
-				}
-			}
-			if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "```") {
-				outLines = append(outLines, trimmed)
-				continue
-			}
-			switch kind {
-			case domain.KnowledgeConvention:
-				if !strings.HasPrefix(trimmed, "*") && !strings.HasPrefix(trimmed, "-") {
-					trimmed = "* INVARIANT: " + trimmed
-				}
-			case domain.KnowledgeLearning:
-				if !strings.HasPrefix(trimmed, "*") && !strings.HasPrefix(trimmed, "-") {
-					trimmed = "* AVOID: " + trimmed
-				}
-			case domain.KnowledgeArchitecture:
-				if !strings.HasPrefix(trimmed, "*") && !strings.HasPrefix(trimmed, "-") {
-					trimmed = "* ARCH: " + trimmed
-				}
-			default:
-				if !strings.HasPrefix(trimmed, "*") && !strings.HasPrefix(trimmed, "-") {
-					trimmed = "* " + trimmed
-				}
-			}
-			outLines = append(outLines, trimmed)
-		}
-		tailored := strings.Join(outLines, "\n")
-		tailoredTokens := estimateStringTokens(tailored)
-		saved := origTokens - tailoredTokens
-		if saved < 0 {
-			saved = 0
-		}
-		return tailored, saved
-
+		return tailorFrontier(kind, content, estimateStringTokens(content))
 	case domain.ModelTierLocal:
-		var prefix string
-		switch kind {
-		case domain.KnowledgeConvention:
-			prefix = "[CONVENTION GUIDELINES & STEP-BY-STEP RULES]:\n"
-		case domain.KnowledgeArchitecture:
-			prefix = "[ARCHITECTURE SPECIFICATION & CONTRACTS]:\n"
-		case domain.KnowledgeLearning:
-			prefix = "[KNOWN PITFALLS & MITIGATION STRATEGIES]:\n"
-		case domain.KnowledgeFileMap:
-			prefix = "[PROJECT STRUCTURE & FILE DISPATCH MAP]:\n"
-		default:
-			prefix = "[REFERENCE CONTEXT]:\n"
+		heading, ok := localTierHeading[kind]
+		if !ok {
+			heading = "[REFERENCE CONTEXT]:\n"
 		}
-		return prefix + content, 0
-
+		return heading + content, 0
 	default:
 		return content, 0
 	}
@@ -232,66 +219,45 @@ func SynthesizeSections(sections []domain.ContextSection, tier domain.ModelTier,
 	return result, tokensUsed, tokensSaved, truncated
 }
 
+// fetchEntries loads the knowledge a query draws on: the best matches for its question, or everything
+// the project knows when there is no question.
+func (s *ContextSynthesizer) fetchEntries(ctx context.Context, q domain.ContextQuery, cleanPath string) ([]domain.ProjectKnowledge, error) {
+	if q.Question == "" {
+		return s.repo.GetByProject(ctx, cleanPath)
+	}
+	ftsPath := cleanPath
+	if ftsPath == "" {
+		ftsPath = "*"
+	}
+	return s.repo.SearchFTS(ctx, ftsPath, q.Question, 20)
+}
+
 // Synthesize assembles a tailored ContextResponse according to the query's model tier and budget.
 func (s *ContextSynthesizer) Synthesize(ctx context.Context, q domain.ContextQuery) (domain.ContextResponse, error) {
 	tier := ResolveModelTier(q.ModelID, q.ModelTier)
 	budget := calculateTokenBudget(q.ModelID, q.MaxTokens, q.ProjectPath, s.workspaces)
 
-	cleanPath := q.ProjectPath
-	if cleanPath != "" && cleanPath != "*" && cleanPath != "all" {
-		cleanPath = filepath.Clean(cleanPath)
-	}
-
-	var entries []domain.ProjectKnowledge
-	var err error
-	if q.Question != "" {
-		ftsPath := cleanPath
-		if ftsPath == "" {
-			ftsPath = "*"
-		}
-		entries, err = s.repo.SearchFTS(ctx, ftsPath, q.Question, 20)
-	} else {
-		entries, err = s.repo.GetByProject(ctx, cleanPath)
-	}
+	cleanPath := cleanKnowledgePath(q.ProjectPath)
+	entries, err := s.fetchEntries(ctx, q, cleanPath)
 	if err != nil {
 		return domain.ContextResponse{}, fmt.Errorf("context_synthesizer: fetch entries: %w", err)
 	}
 
-	focus := strings.ToLower(q.FocusArea)
 	resp := domain.ContextResponse{
 		ProjectPath: cleanPath,
 		TokenBudget: budget,
 		ModelTier:   tier,
 		Sections:    []domain.ContextSection{},
 	}
-
-	byKind := make(map[domain.KnowledgeKind][]domain.ProjectKnowledge)
-	for _, e := range entries {
-		byKind[e.Kind] = append(byKind[e.Kind], e)
-	}
-	for k := range byKind {
-		sort.Slice(byKind[k], func(i, j int) bool {
-			return byKind[k][i].RelevanceScore > byKind[k][j].RelevanceScore
-		})
-	}
-
+	byKind := groupByKindSorted(entries)
+	focus := strings.ToLower(q.FocusArea)
 	var rawSections []domain.ContextSection
 	for _, kind := range kindPriority {
 		for _, e := range byKind[kind] {
-			if focus != "" && focus != "all" {
-				if kind == domain.KnowledgeConvention || kind == domain.KnowledgeFileMap {
-					if !strings.Contains(strings.ToLower(e.Topic), focus) {
-						continue
-					}
-				}
+			if !matchesFocus(kind, e.Topic, focus) {
+				continue
 			}
-			rawSections = append(rawSections, domain.ContextSection{
-				ProjectPath: e.ProjectPath,
-				Kind:        e.Kind,
-				Topic:       e.Topic,
-				Content:     e.Content,
-				Tokens:      e.TokenCount,
-			})
+			rawSections = append(rawSections, sectionOf(e))
 			if kind == domain.KnowledgeFileMap {
 				resp.SuggestedFiles = append(resp.SuggestedFiles, e.Content)
 			}

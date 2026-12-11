@@ -78,10 +78,7 @@ func (o *OrchestratorService) failCapturedOutput(task domain.Task, err error) {
 // failOutputWrite records that the generated code could not be written and fails the task.
 func (o *OrchestratorService) failOutputWrite(task domain.Task, providerName string, err error) {
 	log.Printf("orchestrator: write file for task %s: %v", task.ID, err)
-	if err2 := o.repo.UpdateLogs(o.dbCtx(), task.ID, fmt.Sprintf("failed writing output via %s: %v", providerName, err)); err2 != nil {
-		log.Printf("orchestrator: update logs for task %s: %v", task.ID, err2)
-	}
-	o.updateStatusAndEmit(task.ID, domain.StatusFailed)
+	o.logAndSetStatus(task.ID, domain.StatusFailed, fmt.Sprintf("failed writing output via %s: %v", providerName, err))
 }
 
 // markCompleted appends the entry to the task log, sets the status to completed and announces it.

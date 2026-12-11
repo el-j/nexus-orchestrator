@@ -1,7 +1,6 @@
 package services
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -40,16 +39,6 @@ type ProviderAffinityScore struct {
 	CapabilityScore float64
 	TotalAffinity   float64
 	RejectionReason string
-}
-
-// SessionAffinityScore represents affinity between a task and a registered external AI session.
-type SessionAffinityScore struct {
-	SessionID       string
-	AgentName       string
-	RoleMatch       bool
-	CapabilityMatch bool
-	ProjectMatch    bool
-	TotalAffinity   float64
 }
 
 // highComplexityKeywords identify tasks demanding frontier model reasoning.
@@ -142,6 +131,79 @@ func modelEfficiencyAdjustment(modelLower string, complexity TaskComplexity) flo
 	return 0
 }
 
+// tierCostScore is how much a call costs relative to the others: frontier 1, standard 0.5, local 0.
+func tierCostScore(tier domain.ModelTier) float64 {
+	switch tier {
+	case domain.ModelTierFrontier:
+		return 1.0
+	case domain.ModelTierStandard:
+		return 0.5
+	default:
+		return 0.0
+	}
+}
+
+// capabilityRow is how well each model tier suits work of one complexity (0 to 1); other covers a tier
+// the router does not know.
+type capabilityRow struct{ frontier, standard, local, other float64 }
+
+// capabilityByComplexity has a row per complexity; any other complexity is scored as medium.
+var capabilityByComplexity = map[TaskComplexity]capabilityRow{
+	ComplexityHigh: {frontier: 0.95, standard: 0.65, local: 0.40, other: 0.40},
+	ComplexityLow:  {frontier: 0.20, standard: 0.80, local: 0.95, other: 0.20},
+}
+
+var mediumCapability = capabilityRow{frontier: 0.90, standard: 0.90, local: 0.80, other: 0.90}
+
+// forTier picks the row's score for a model tier.
+func (r capabilityRow) forTier(tier domain.ModelTier) float64 {
+	switch tier {
+	case domain.ModelTierFrontier:
+		return r.frontier
+	case domain.ModelTierStandard:
+		return r.standard
+	case domain.ModelTierLocal:
+		return r.local
+	default:
+		return r.other
+	}
+}
+
+// capabilityFor scores how well a model suits the task: its tier for the task's complexity, less for a
+// fast model on real work, more for a frontier model on architecture or a local one on linting.
+func capabilityFor(profile TaskAffinityProfile, tier domain.ModelTier, modelID string) float64 {
+	row, ok := capabilityByComplexity[profile.Complexity]
+	if !ok {
+		row = mediumCapability
+	}
+	score := row.forTier(tier)
+	if profile.Complexity != ComplexityLow && isLightweightModel(strings.ToLower(modelID)) {
+		score -= 0.35 // a fast model is for routine work, not the first choice for real work
+	}
+	role := strings.ToLower(profile.RequiredRole)
+	if (role == "architect" || role == "techlead") && tier == domain.ModelTierFrontier {
+		score += 0.1
+	} else if role == "linter" && tier == domain.ModelTierLocal {
+		score += 0.1
+	}
+	return min(score, 1.0)
+}
+
+// affinityWeights are the weights of capability, cost and context headroom for each complexity.
+var affinityWeights = map[TaskComplexity][3]float64{
+	ComplexityHigh: {0.75, 0.10, 0.15},
+	ComplexityLow:  {0.25, 0.60, 0.15},
+}
+
+// totalAffinityScore combines capability, cost, headroom and the model's efficiency adjustment.
+func totalAffinityScore(c TaskComplexity, capability, cost, normHeadroom float64, modelID string) float64 {
+	w, ok := affinityWeights[c]
+	if !ok {
+		w = [3]float64{0.50, 0.30, 0.20}
+	}
+	return capability*w[0] + (1.0-cost)*w[1] + normHeadroom*w[2] + modelEfficiencyAdjustment(strings.ToLower(modelID), c)
+}
+
 // ScoreProviderAffinity evaluates a candidate client against a task's affinity profile.
 func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) ProviderAffinityScore {
 	modelID := c.ActiveModel()
@@ -156,64 +218,11 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 	headroom := contextWindow - profile.EstimatedPromptTokens
 	contextFit := headroom > 0
 
-	var costScore float64
-	switch tier {
-	case domain.ModelTierFrontier:
-		costScore = 1.0
-	case domain.ModelTierStandard:
-		costScore = 0.5
-	default:
-		costScore = 0.0
-	}
-
+	costScore := tierCostScore(tier)
 	if isFlatRateProvider(c) {
 		costScore = 0 // a plan with a flat fee costs nothing per call
 	}
-
-	var capabilityScore float64
-	switch profile.Complexity {
-	case ComplexityHigh:
-		switch tier {
-		case domain.ModelTierFrontier:
-			capabilityScore = 0.95
-		case domain.ModelTierStandard:
-			capabilityScore = 0.65
-		default:
-			capabilityScore = 0.40
-		}
-	case ComplexityLow:
-		switch tier {
-		case domain.ModelTierLocal:
-			capabilityScore = 0.95
-		case domain.ModelTierStandard:
-			capabilityScore = 0.80
-		default:
-			capabilityScore = 0.20
-		}
-	default: // ComplexityMedium
-		switch tier {
-		case domain.ModelTierStandard:
-			capabilityScore = 0.90
-		case domain.ModelTierLocal:
-			capabilityScore = 0.80
-		default:
-			capabilityScore = 0.90
-		}
-	}
-
-	if profile.Complexity != ComplexityLow && isLightweightModel(strings.ToLower(modelID)) {
-		capabilityScore -= 0.35 // a fast model is for routine work, not the first choice for real work
-	}
-
-	roleLower := strings.ToLower(profile.RequiredRole)
-	if (roleLower == "architect" || roleLower == "techlead") && tier == domain.ModelTierFrontier {
-		capabilityScore += 0.1
-	} else if roleLower == "linter" && tier == domain.ModelTierLocal {
-		capabilityScore += 0.1
-	}
-	if capabilityScore > 1.0 {
-		capabilityScore = 1.0
-	}
+	capabilityScore := capabilityFor(profile, tier, modelID)
 
 	var rejectionReason string
 	var totalAffinity float64
@@ -221,17 +230,7 @@ func ScoreProviderAffinity(c ports.LLMClient, profile TaskAffinityProfile) Provi
 		rejectionReason = "prompt exceeds model context window"
 		totalAffinity = -1.0
 	} else {
-		normHeadroom := float64(headroom) / float64(contextWindow)
-		var wCap, wCost, wHead float64
-		switch profile.Complexity {
-		case ComplexityHigh:
-			wCap, wCost, wHead = 0.75, 0.10, 0.15
-		case ComplexityLow:
-			wCap, wCost, wHead = 0.25, 0.60, 0.15
-		default:
-			wCap, wCost, wHead = 0.50, 0.30, 0.20
-		}
-		totalAffinity = (capabilityScore * wCap) + ((1.0 - costScore) * wCost) + (normHeadroom * wHead) + modelEfficiencyAdjustment(strings.ToLower(modelID), profile.Complexity)
+		totalAffinity = totalAffinityScore(profile.Complexity, capabilityScore, costScore, float64(headroom)/float64(contextWindow), modelID)
 	}
 
 	return ProviderAffinityScore{
@@ -292,77 +291,4 @@ func OrderChainByAffinity(chain []ports.LLMClient, task domain.Task, promptToken
 		out[i] = entry.client
 	}
 	return out
-}
-
-// EvaluateSessionAffinity evaluates the matching score between an incoming task and an external AI session.
-func EvaluateSessionAffinity(task domain.Task, session domain.AISession) SessionAffinityScore {
-	cleanTaskProj := filepath.Clean(task.ProjectPath)
-	cleanSessProj := filepath.Clean(session.ProjectPath)
-	projectMatch := session.ProjectPath == "" || cleanTaskProj == cleanSessProj
-
-	if !projectMatch || session.Status.IsTerminal() {
-		return SessionAffinityScore{
-			SessionID:     session.ID,
-			AgentName:     session.AgentName,
-			ProjectMatch:  projectMatch,
-			TotalAffinity: -1.0,
-		}
-	}
-
-	roleLower := strings.ToLower(task.Role)
-	roleMatch := false
-	capMatch := false
-
-	for _, cap := range session.AgentCapabilities {
-		capLower := strings.ToLower(cap)
-		if roleLower != "" && strings.Contains(capLower, roleLower) {
-			roleMatch = true
-		}
-		for _, tag := range task.Tags {
-			if strings.Contains(capLower, strings.ToLower(tag)) {
-				capMatch = true
-			}
-		}
-	}
-
-	affinity := 0.5
-	if session.Status == domain.SessionStatusActive {
-		affinity += 0.2
-	}
-	if roleMatch {
-		affinity += 0.2
-	}
-	if capMatch {
-		affinity += 0.1
-	}
-	if affinity > 1.0 || affinity >= 0.99 {
-		affinity = 1.0
-	}
-
-	return SessionAffinityScore{
-		SessionID:       session.ID,
-		AgentName:       session.AgentName,
-		RoleMatch:       roleMatch,
-		CapabilityMatch: capMatch,
-		ProjectMatch:    true,
-		TotalAffinity:   affinity,
-	}
-}
-
-// FindBestSessionForTask returns the registered AI session with the highest affinity for task.
-func FindBestSessionForTask(task domain.Task, sessions []domain.AISession) (domain.AISession, bool) {
-	var best domain.AISession
-	bestScore := -1.0
-
-	for _, s := range sessions {
-		score := EvaluateSessionAffinity(task, s)
-		if score.TotalAffinity > bestScore && score.TotalAffinity >= 0.5 {
-			bestScore = score.TotalAffinity
-			best = s
-		}
-	}
-	if bestScore >= 0.5 {
-		return best, true
-	}
-	return domain.AISession{}, false
 }

@@ -65,7 +65,7 @@ describe('AgentsView', () => {
   });
 
   it('shows the header with "Agents" title', () => {
-    const wrapper = shallowMount(AgentsView);
+    const wrapper = shallowMount(AgentsView, { global: { stubs: { PageHeader: false } } });
     expect(wrapper.find('header').text()).toContain('Agents');
   });
 
@@ -104,7 +104,7 @@ describe('AgentsView', () => {
   });
 
   it('has a Refresh button', () => {
-    const wrapper = shallowMount(AgentsView);
+    const wrapper = shallowMount(AgentsView, { global: { stubs: { PageHeader: false } } });
     const refreshBtn = wrapper.findAll('button').find((b) => b.text().includes('Refresh'));
     expect(refreshBtn).toBeDefined();
   });

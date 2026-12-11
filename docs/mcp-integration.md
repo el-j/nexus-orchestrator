@@ -71,29 +71,29 @@ Reload the VS Code window after saving the configuration.
 
 ### Tasks (16)
 
-| Tool                   | Description                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Tool                   | Description                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `submit_task`          | Submit a task; optional `idempotencyKey` makes retries safe; `captureOutput: true` opts in to durable single-shot output |
-| `get_task_by_key`      | Resolve a submit or promotion outcome with `idempotencyKey` while the key is retained                    |
-| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                       |
-| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`       |
-| `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`) |
-| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                         |
-| `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                |
-| `cancel_task`          | Cancel a pending task before it is processed (`id`)                                                         |
-| `update_task`          | Update mutable fields on an existing task (instruction, priority, provider, tags, status)                   |
-| `create_draft`         | Create a draft idea for a project without entering the execution queue                                      |
-| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` view and `limit`)       |
-| `promote_task`         | Promote a draft or backlog task (`id`); optional `idempotencyKey` makes retries safe                        |
-| `claim_task`           | Claim a QUEUED task for execution by an external AI session                                                 |
-| `update_task_status`   | Report task completion or failure from the executing AI session                                             |
-| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                     |
-| `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                 |
+| `get_task_by_key`      | Resolve a submit or promotion outcome with `idempotencyKey` while the key is retained                                    |
+| `get_task`             | Retrieve task status and operational logs; it does not include captured result content                                   |
+| `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`                    |
+| `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`)              |
+| `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                                      |
+| `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                             |
+| `cancel_task`          | Cancel a pending task before it is processed (`id`)                                                                      |
+| `update_task`          | Update mutable fields on an existing task (instruction, priority, provider, tags, status)                                |
+| `create_draft`         | Create a draft idea for a project without entering the execution queue                                                   |
+| `get_backlog`          | List draft and backlog items for a project, ordered by priority (supports `compact` view and `limit`)                    |
+| `promote_task`         | Promote a draft or backlog task (`id`); optional `idempotencyKey` makes retries safe                                     |
+| `claim_task`           | Claim a QUEUED task for execution by an external AI session                                                              |
+| `update_task_status`   | Report task completion or failure from the executing AI session                                                          |
+| `heartbeat_task`       | Keep a PROCESSING task alive (prevents watchdog from marking it failed)                                                  |
+| `terminate_ai_session` | Terminate an external AI agent session (SIGTERM or SIGKILL)                                                              |
 
 ### Workspaces (1)
 
-| Tool | Description |
-| ---- | ----------- |
+| Tool              | Description                                |
+| ----------------- | ------------------------------------------ |
 | `list_workspaces` | List daemon roots and stable workspace IDs |
 
 ### AI Sessions (5)
@@ -120,18 +120,21 @@ Reload the VS Code window after saving the configuration.
 
 ### Brain / Knowledge (10)
 
-| Tool                     | Description                                                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                               |
-| `ingest_knowledge`       | Parse and inject knowledge from markdown files into project brain storage                                         |
-| `get_onboarding_context` | Everything an agent needs on arrival: project rules, active plan, open tasks and stack, bounded by a token budget |
-| `get_project_context`    | Obtain macro context (Architectures, Conventions, File Maps) bounded by token budget                              |
-| `get_focused_context`    | Query task-specific micro context (Learning, Definitions, Gotchas) bounded by token budget                        |
-| `search_knowledge`       | Full-text search across the project's knowledge base via FTS5 BM25 matching                                       |
-| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                       |
-| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                    |
-| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                     |
-| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                    |
+| Tool                     | Description                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `get_brain_status`       | Retrieve indexing status and entry count of project knowledge brain                                                               |
+| `ingest_knowledge`       | Parse and inject knowledge from markdown files into project brain storage                                                         |
+| `get_onboarding_context` | Everything an agent needs on arrival: project rules, active plan, open tasks and stack, bounded by a token budget                 |
+| `get_project_context`    | Obtain macro context (Architectures, Conventions, File Maps) bounded by token budget                                              |
+| `get_focused_context`    | Query task-specific micro context (Learning, Definitions, Gotchas) bounded by token budget                                        |
+| `search_knowledge`       | Full-text search across the project's knowledge base via FTS5 BM25 matching                                                       |
+| `init_project`           | Auto-ingest CLAUDE.md and initialize a project's knowledge base in one step                                                       |
+| `list_knowledge`         | List all knowledge documents stored for a project, optionally filtered by kind                                                    |
+| `delete_knowledge`       | Delete a knowledge document by ID from the project repository                                                                     |
+| `get_file_map`           | Retrieve cached file path map knowledge document for a project                                                                    |
+| `export_knowledge`       | Export every knowledge entry of a project with its source and a content hash                                                      |
+| `purge_knowledge`        | Delete the knowledge entries a filter selects (`kind`, `source`, `olderThanDays`) or all of a project                             |
+| `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports |
 
 ### Usage & routing (2)
 
@@ -142,14 +145,16 @@ Reload the VS Code window after saving the configuration.
 
 ### Discovery & System (6)
 
-| Tool                    | Description                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------- |
-| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)    |
-| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                              |
-| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                     |
-| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints |
-| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models            |
-| `health`                | Check if the orchestrator daemon is running and responsive                        |
+| Tool                    | Description                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `get_discovered_agents` | Return AI agent tools detected on the local system (Claude CLI, Copilot, etc.)          |
+| `delegate_to_nexus`     | Delegate an AI agent session to the nexus task queue                                    |
+| `get_discovered_plans`  | Scan for plan/task/orchestration files in a project directory                           |
+| `howto`                 | Return a complete integration guide — all tools, workflow patterns, and endpoints       |
+| `howto_brief`           | Ultra-compact integration guide (~200 tokens) for small-context models                  |
+| `health`                | Check if the orchestrator daemon is running and responsive                              |
+| `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon       |
+| `get_operations`        | Readiness, backlog, recent failures, routing and 24h cost; ingestion with `projectPath` |
 
 ## Usage Examples
 

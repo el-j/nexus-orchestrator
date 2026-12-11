@@ -162,7 +162,7 @@ This section is also decently long to pass the length check.
 main.go is the entrypoint 12345
 cmd/ is commands
 `
-	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(content), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
@@ -240,7 +240,7 @@ All business logic lives in the domain package and is framework-free.
 Follow standard Go naming conventions.
 All errors must be wrapped with fmt.Errorf and a contextual prefix.
 `
-	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filePath, []byte(content), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
@@ -390,7 +390,7 @@ func TestBrainService_GetOnboardingContext_Defaults(t *testing.T) {
 
 func TestBrainService_GetOnboardingContext_WithStackAndKnowledge(t *testing.T) {
 	tmpDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module testmod\n\ngo 1.22\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmpDir, "go.mod"), []byte("module testmod\n\ngo 1.22\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

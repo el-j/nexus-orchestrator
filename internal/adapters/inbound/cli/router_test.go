@@ -260,8 +260,8 @@ func TestRouterCLI_Serve(t *testing.T) {
 func TestRouterCLI_CoverageGaps(t *testing.T) {
 	tmpDir := t.TempDir()
 	nexusDir := filepath.Join(tmpDir, ".nexus")
-	_ = os.MkdirAll(nexusDir, 0755)
-	_ = os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(`{"ladder":{"coder":["Ollama/*"]}}`), 0644)
+	_ = os.MkdirAll(nexusDir, 0o755)
+	_ = os.WriteFile(filepath.Join(nexusDir, "policy.json"), []byte(`{"ladder":{"coder":["Ollama/*"]}}`), 0o644)
 
 	c := &routerTestClient{name: "Ollama", model: "codellama", alive: true}
 	disc := services.NewDiscoveryService(c)

@@ -1,0 +1,287 @@
+{
+  "consumer": "virtual-agency",
+  "source": "virtualAgencyProject packages/shared/src/schemas/nexus-orchestrator.schema.ts and packages/core/src/services/nexus-orchestrator.service.ts (route table R): the requests VA sends and the fields it decodes",
+  "interactions": [
+    {
+      "name": "health check",
+      "steps": [
+        {
+          "call": "GET /api/health",
+          "expect": {
+            "status": 200,
+            "json": {
+              "status": { "equals": "ok" },
+              "service": { "type": "string", "optional": true }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "discover version and capabilities before relying on the daemon",
+      "steps": [
+        {
+          "call": "GET /api/capabilities?clientContract=1.0.0",
+          "expect": {
+            "status": 200,
+            "json": {
+              "apiVersion": { "type": "string", "nonEmpty": true },
+              "build.version": { "type": "string" },
+              "auth.active": { "oneOf": ["none", "bearer"] },
+              "capabilities": {
+                "type": "array",
+                "nonEmpty": true,
+                "items": {
+                  "name": { "type": "string" },
+                  "supported": { "type": "boolean" },
+                  "detail": { "type": "string" }
+                }
+              },
+              "compatibility.compatible": { "equals": true }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "submit a task, poll it, cancel it",
+      "steps": [
+        {
+          "call": "POST /api/tasks",
+          "headers": { "Idempotency-Key": "va-{{key}}" },
+          "body": {
+            "projectPath": "{{project}}",
+            "targetFile": "main.go",
+            "instruction": "write hello world",
+            "command": "plan",
+            "contextFiles": [],
+            "role": "coder",
+            "priority": 2,
+            "tags": ["va"],
+            "agentic": false
+          },
+          "expect": {
+            "status": 201,
+            "json": {
+              "task_id": { "type": "string", "nonEmpty": true },
+              "status": { "equals": "QUEUED" }
+            }
+          },
+          "capture": { "id": "task_id" }
+        },
+        {
+          "call": "POST /api/tasks",
+          "headers": { "Idempotency-Key": "va-{{key}}" },
+          "body": {
+            "projectPath": "{{project}}",
+            "targetFile": "main.go",
+            "instruction": "write hello world",
+            "command": "plan",
+            "contextFiles": [],
+            "role": "coder",
+            "priority": 2,
+            "tags": ["va"],
+            "agentic": false
+          },
+          "expect": { "status": 200, "json": { "task_id": { "equals": "{{id}}" } } }
+        },
+        {
+          "call": "GET /api/tasks/{{id}}",
+          "expect": {
+            "status": 200,
+            "json": {
+              "id": { "type": "string", "nonEmpty": true },
+              "status": {
+                "oneOf": [
+                  "QUEUED",
+                  "PROCESSING",
+                  "WAITING",
+                  "COMPLETED",
+                  "FAILED",
+                  "TOO_LARGE",
+                  "NO_PROVIDER",
+                  "CANCELLED",
+                  "DRAFT",
+                  "BACKLOG"
+                ]
+              },
+              "contextFiles": { "types": ["array", "null"] },
+              "createdAt": { "type": "string", "optional": true },
+              "retryCount": { "type": "integer", "optional": true },
+              "durationMs": { "type": "number", "optional": true }
+            }
+          }
+        },
+        { "call": "DELETE /api/tasks/{{id}}", "expect": { "status": 204 } }
+      ]
+    },
+    {
+      "name": "stage a draft, edit it, promote it, read the backlog",
+      "steps": [
+        {
+          "call": "POST /api/tasks/draft",
+          "body": {
+            "projectPath": "{{project}}",
+            "targetFile": "notes.md",
+            "instruction": "write notes",
+            "priority": 1
+          },
+          "expect": {
+            "status": 201,
+            "json": {
+              "id": { "type": "string", "nonEmpty": true },
+              "status": { "equals": "DRAFT" }
+            }
+          },
+          "capture": { "id": "id" }
+        },
+        {
+          "call": "GET /api/tasks/backlog?project={{project}}",
+          "expect": {
+            "status": 200,
+            "json": {
+              "$": {
+                "type": "array",
+                "nonEmpty": true,
+                "items": { "id": { "type": "string" }, "status": { "oneOf": ["DRAFT", "BACKLOG"] } }
+              }
+            }
+          }
+        },
+        {
+          "call": "PUT /api/tasks/{{id}}",
+          "body": { "instruction": "write better notes", "priority": 3 },
+          "expect": {
+            "status": 200,
+            "json": {
+              "instruction": { "equals": "write better notes" },
+              "priority": { "type": "integer" }
+            }
+          }
+        },
+        {
+          "call": "POST /api/tasks/{{id}}/promote",
+          "expect": { "status": 200 }
+        },
+        { "call": "DELETE /api/tasks/{{id}}", "expect": { "status": 204 } }
+      ]
+    },
+    {
+      "name": "providers and discovery",
+      "steps": [
+        {
+          "call": "GET /api/providers",
+          "expect": {
+            "status": 200,
+            "json": {
+              "$": {
+                "type": "array",
+                "items": { "name": { "type": "string" }, "active": { "type": "boolean" } }
+              }
+            }
+          }
+        },
+        {
+          "call": "GET /api/providers/discovered",
+          "expect": { "status": 200, "json": { "$": { "types": ["array", "null"] } } }
+        },
+        { "call": "POST /api/providers/discovered/scan", "expect": { "status": 200 } }
+      ]
+    },
+    {
+      "name": "an agent session claims a task and reports its result",
+      "steps": [
+        {
+          "call": "POST /api/ai-sessions",
+          "body": { "agentName": "va-agent", "source": "http", "projectPath": "{{project}}" },
+          "expect": {
+            "status": 201,
+            "json": {
+              "id": { "type": "string", "nonEmpty": true },
+              "source": { "equals": "http" },
+              "agentName": { "equals": "va-agent" },
+              "status": { "oneOf": ["active", "idle", "disconnected"] }
+            }
+          },
+          "capture": { "session": "id" }
+        },
+        {
+          "call": "GET /api/ai-sessions",
+          "expect": {
+            "status": 200,
+            "json": {
+              "$": {
+                "type": "array",
+                "nonEmpty": true,
+                "items": {
+                  "id": { "type": "string" },
+                  "agentName": { "type": "string" },
+                  "status": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        { "call": "POST /api/ai-sessions/{{session}}/heartbeat", "expect": { "status": 204 } },
+        {
+          "call": "POST /api/tasks/draft",
+          "body": { "projectPath": "{{project}}", "instruction": "agent work", "role": "coder" },
+          "expect": { "status": 201, "json": { "id": { "type": "string", "nonEmpty": true } } },
+          "capture": { "id": "id" }
+        },
+        { "call": "POST /api/tasks/{{id}}/promote", "expect": { "status": 200 } },
+        {
+          "call": "GET /api/tasks/{{id}}",
+          "pollSeconds": 15,
+          "expect": { "status": 200, "json": { "status": { "equals": "NO_PROVIDER" } } }
+        },
+        {
+          "call": "POST /api/tasks/{{id}}/claim",
+          "body": { "sessionId": "{{session}}" },
+          "expect": { "status": 200, "json": { "status": { "equals": "PROCESSING" } } }
+        },
+        {
+          "call": "POST /api/tasks/{{id}}/heartbeat",
+          "body": { "sessionId": "{{session}}" },
+          "expect": { "status": 204 }
+        },
+        {
+          "call": "PUT /api/tasks/{{id}}/status",
+          "body": {
+            "sessionId": "{{session}}",
+            "status": "COMPLETED",
+            "logs": "done by the agent"
+          },
+          "expect": { "status": 200, "json": { "status": { "equals": "COMPLETED" } } }
+        },
+        {
+          "call": "GET /api/ai-sessions/{{session}}/tasks",
+          "expect": { "status": 200, "json": { "$": { "types": ["array", "null"] } } }
+        },
+        { "call": "DELETE /api/ai-sessions/{{session}}", "expect": { "status": 204 } }
+      ]
+    },
+    {
+      "name": "activities and workspaces",
+      "steps": [
+        {
+          "call": "GET /api/activities",
+          "expect": { "status": 200, "json": { "$": { "types": ["array", "null"] } } }
+        },
+        {
+          "call": "GET /api/workspaces",
+          "expect": { "status": 200, "json": { "$": { "types": ["array", "null"] } } }
+        }
+      ]
+    },
+    {
+      "name": "the event stream resumes from a cursor",
+      "steps": [
+        {
+          "call": "GET /api/events/latest",
+          "expect": { "status": 200, "json": { "id": { "type": "number" } } }
+        }
+      ]
+    }
+  ]
+}

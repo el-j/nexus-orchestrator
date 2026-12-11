@@ -61,13 +61,13 @@ func newWithURLs(lmStudioURL, ollamaURL, antigravityURL string) *NetworkProbeRea
 }
 
 // SourceName implements ports.ActivityReader.
-func (r *NetworkProbeReader) SourceName() string {
+func (*NetworkProbeReader) SourceName() string {
 	return "network-probe"
 }
 
 // ReadActivities probes all configured endpoints concurrently. Unreachable or
 // erroring endpoints are silently skipped — only a nil error is returned.
-func (r *NetworkProbeReader) ReadActivities(ctx context.Context, since time.Time) ([]domain.AIActivity, error) {
+func (r *NetworkProbeReader) ReadActivities(ctx context.Context, _ time.Time) ([]domain.AIActivity, error) {
 	type slot struct{ acts []domain.AIActivity }
 	slots := make([]slot, 3)
 
@@ -126,7 +126,7 @@ func normalizeID(s string) string {
 // probeOpenAIModels calls GET <baseURL>/models and returns one AIActivity per
 // model ID. Probing is best effort: any network or parse failure yields no activities.
 func (r *NetworkProbeReader) probeOpenAIModels(ctx context.Context, baseURL, providerName string) []domain.AIActivity {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/models", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/models", http.NoBody)
 	if err != nil {
 		return nil
 	}
@@ -190,7 +190,7 @@ func modelActivities(ids []string, providerName, baseURL string) []domain.AIActi
 // probeOllamaPS calls GET <baseURL>/api/ps and returns one AIActivity per
 // running model. Probing is best effort: any network or parse failure yields no activities.
 func (r *NetworkProbeReader) probeOllamaPS(ctx context.Context, baseURL string) []domain.AIActivity {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/ps", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/ps", http.NoBody)
 	if err != nil {
 		return nil
 	}

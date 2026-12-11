@@ -136,7 +136,7 @@ func TestResolveDatabasePath_LocalNexusExists(t *testing.T) {
 	_ = os.Chdir(tmp)
 	defer func() { _ = os.Chdir(orig) }()
 
-	_ = os.MkdirAll(".nexus", 0750)
+	_ = os.MkdirAll(".nexus", 0o750)
 	f, _ := os.Create(filepath.Join(".nexus", "brain.db"))
 	_ = f.Close()
 
@@ -156,7 +156,7 @@ func TestResolveDatabasePath_GlobalNexusExists(t *testing.T) {
 	_ = os.Chdir(emptyDir)
 	defer func() { _ = os.Chdir(orig) }()
 
-	_ = os.MkdirAll(filepath.Join(tmp, ".nexus"), 0750)
+	_ = os.MkdirAll(filepath.Join(tmp, ".nexus"), 0o750)
 	f, _ := os.Create(filepath.Join(tmp, ".nexus", "orchestrator.db"))
 	_ = f.Close()
 

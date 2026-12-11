@@ -31,7 +31,7 @@ func (w *stdioResponseWriter) Write(b []byte) (int, error) {
 }
 
 // WriteHeader records the HTTP status code (no-op in stdio transport).
-func (w *stdioResponseWriter) WriteHeader(int) {}
+func (*stdioResponseWriter) WriteHeader(int) {}
 
 // ServeStdio reads JSON-RPC requests from in and writes JSON-RPC responses to out,
 // processing MCP protocol messages line by line until EOF or context cancellation.

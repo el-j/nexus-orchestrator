@@ -373,4 +373,14 @@ func (f *failBrain) GetOnboardingContext(context.Context, string, int) (string, 
 	return "welcome", f.op("GetOnboardingContext")
 }
 
+func (f *failBrain) ExportKnowledge(_ context.Context, p string) (domain.KnowledgeExport, error) {
+	return domain.KnowledgeExport{Version: 1, ProjectPath: p}, f.op("ExportKnowledge")
+}
+func (f *failBrain) PurgeKnowledge(context.Context, domain.KnowledgePurge) (domain.KnowledgePurgeResult, error) {
+	return domain.KnowledgePurgeResult{Deleted: 1}, f.op("PurgeKnowledge")
+}
+func (f *failBrain) RefreshKnowledge(_ context.Context, p string, dryRun bool) (domain.KnowledgeRefresh, error) {
+	return domain.KnowledgeRefresh{ProjectPath: p, DryRun: dryRun}, f.op("RefreshKnowledge")
+}
+
 var _ ports.BrainService = (*failBrain)(nil)
