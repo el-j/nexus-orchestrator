@@ -79,11 +79,24 @@ func TestOrchestrator_CancelTask_RemovesFromQueue(t *testing.T) {
 		t.Fatalf("CancelTask: %v", err)
 	}
 
-	tasks, _ := orch.GetQueue()
-	for _, task := range tasks {
-		if task.ID == id {
-			t.Error("cancelled task still present in queue")
+	// CancelTask returns before the worker settles a task it has already claimed (see its doc), so the
+	// task may be PROCESSING for a moment. Wait for it to leave the queue instead of asserting at once.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		tasks, _ := orch.GetQueue()
+		present := false
+		for _, task := range tasks {
+			if task.ID == id {
+				present = true
+			}
 		}
+		if !present {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("cancelled task still present in queue after 5s")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
