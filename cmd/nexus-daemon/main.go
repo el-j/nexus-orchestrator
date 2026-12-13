@@ -26,13 +26,18 @@ var (
 
 // main runs the daemon and exits with its status.
 func main() {
-	os.Exit(runMain())
+	os.Exit(runMain(os.Args[1:], os.Stdout))
 }
 
-// runMain installs signal handling and the log hub, runs the daemon and
-// returns the process exit code. It is separate from main so deferred cleanup
+// runMain prints the version and returns 0 when args ask for it (--version, -version or
+// version), so the installer can check the binary without starting a daemon. Otherwise it
+// installs signal handling and the log hub, runs the daemon and returns the process exit code. It is separate from main so deferred cleanup
 // (signal.NotifyContext's stop) runs before os.Exit.
-func runMain() int {
+func runMain(args []string, out io.Writer) int {
+	if len(args) > 0 && (args[0] == "--version" || args[0] == "-version" || args[0] == "version") {
+		fmt.Fprintf(out, "nexus-daemon %s (%s %s)\n", version, commit, buildDate)
+		return 0
+	}
 	// Capture log output for SSE streaming before anything logs.
 	logHub := httpapi.NewLogHub()
 	log.SetOutput(logHub)

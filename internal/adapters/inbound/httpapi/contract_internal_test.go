@@ -145,43 +145,20 @@ func TestOperationID(t *testing.T) {
 	}
 }
 
-// untypedReplies are the operations whose JSON reply the contract still describes only as "an object".
-// A consumer with a strict schema cannot check such a reply (Virtual Agency's provider sync broke on one).
-// The list may only shrink: describe the reply with a named type in contract_ops.go and remove the line.
-var untypedReplies = map[string]bool{
-	"get /api/activities/timeline": true, "delete /api/ai-sessions": true, "post /api/ai-sessions/{id}/delegate": true,
-	"post /api/auto/{id}/stop": true, "get /api/brain/file-map": true, "post /api/brain/ingest": true,
-	"post /api/brain/ingest-content": true, "get /api/brain/onboarding": true, "get /api/brain/search": true,
-	"get /api/events/latest": true, "get /api/health": true, "post /api/plans/discovered/scan": true,
-	"get /api/providers/discovered": true, "post /api/providers/discovered/scan": true, "post /api/tasks/draft": true,
-	"get /api/tasks/{id}/output": true, "post /api/tasks/{id}/promote": true, "get /api/usage": true,
-	"post /api/usage": true, "post /api/workspaces/probe": true,
-}
-
-func TestContract_NoNewUntypedJSONReply(t *testing.T) {
-	found := map[string]bool{}
+// Every successful reply with a body names its shape: a handler without a reply type in contract_ops.go leaves
+// the published contract saying nothing about what a consumer receives.
+func TestContract_EverySuccessfulReplyIsDescribed(t *testing.T) {
 	for path, item := range OpenAPI()["paths"].(map[string]any) {
 		for method, op := range item.(map[string]any) {
 			for code, r := range op.(map[string]any)["responses"].(map[string]any) {
-				content, _ := r.(map[string]any)["content"].(map[string]any)
-				body, _ := content["application/json"].(map[string]any)
-				if code[0] != '2' || body == nil {
+				if code[0] != '2' || code == "204" {
 					continue
 				}
-				if s, _ := body["schema"].(map[string]any); len(s) == 1 && s["type"] == "object" {
-					found[method+" "+path] = true
+				content, _ := r.(map[string]any)["content"].(map[string]any)
+				if len(content) == 0 {
+					t.Errorf("%s %s answers %s without describing the reply: give it a reply type (resp: in contract_ops.go)", method, path, code)
 				}
 			}
-		}
-	}
-	for key := range found {
-		if !untypedReplies[key] {
-			t.Errorf("%s answers JSON that the contract does not describe: give it a named reply type (resp: in contract_ops.go)", key)
-		}
-	}
-	for key := range untypedReplies {
-		if !found[key] {
-			t.Errorf("%s is described now: remove it from untypedReplies", key)
 		}
 	}
 }

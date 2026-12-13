@@ -46,7 +46,7 @@ func (s *Server) handleIngestKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]int{"ingestedSections": count})
+	writeJSON(w, http.StatusOK, ingestedReply{IngestedSections: count})
 }
 
 // contentIngester is implemented by brain services that can ingest markdown sent
@@ -97,7 +97,7 @@ func (s *Server) handleIngestContent(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"ingestedSections": count})
+	writeJSON(w, http.StatusOK, ingestedReply{IngestedSections: count})
 }
 
 // handleGetBrainStatus answers GET /api/brain/status: the entry count and last scan of a project's
@@ -212,7 +212,7 @@ func (s *Server) handleSearchKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]interface{}{"results": results})
+	writeJSON(w, http.StatusOK, searchReply{Results: results})
 }
 
 // handleInitProject registers a project and reads its CLAUDE.md into the brain.

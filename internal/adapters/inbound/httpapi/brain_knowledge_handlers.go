@@ -84,7 +84,7 @@ func (s *Server) handleGetFileMap(w http.ResponseWriter, r *http.Request) {
 	if filePaths == nil {
 		filePaths = []string{}
 	}
-	writeJSON(w, http.StatusOK, map[string][]string{"filePaths": filePaths})
+	writeJSON(w, http.StatusOK, fileMapReply{FilePaths: filePaths})
 }
 
 // handleGetOnboardingContext returns the short summary an agent reads before it touches a project.
@@ -117,11 +117,7 @@ func (s *Server) handleGetOnboardingContext(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"projectPath": projectPath,
-		"maxTokens":   maxTokens,
-		"content":     summary,
-	})
+	writeJSON(w, http.StatusOK, onboardingReply{ProjectPath: projectPath, MaxTokens: maxTokens, Content: summary})
 }
 
 // handleUpsertKnowledge serves POST /api/brain/knowledge: it stores one knowledge entry (a lesson, a

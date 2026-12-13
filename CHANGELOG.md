@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
+- The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.
+- The contract described `GET /api/activities/timeline` as an object; it answers an array.
+- `nexus-daemon --version` started the daemon instead of printing the version, so the installer's self-check hung on a clean machine. It prints the version and exits.
+
+### Changed
+
+- Every REST reply has a named type, used by the handler and described in `docs/contract/openapi.json`; a test fails when a new operation answers an undescribed object.
+- Desktop app icons are derived from the project logo instead of the Wails template.
+- `.claude` agent and command docs name the Go and Wails versions in use; a test keeps live docs in step with `go.mod`.
+
+### Added
+
+- End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
+- `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
+- Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
+- `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
+- Windows desktop smoke job in CI: builds the app on `windows-latest`, launches it and probes its API and MCP server.
+
 ## [0.16.0] — 2026-12-11
 
 ### Added

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -25,6 +26,20 @@ func TestDaemon_FormatBanner(t *testing.T) {
 	for _, req := range required {
 		if !strings.Contains(banner, req) {
 			t.Errorf("expected banner to contain %q, got:\n%s", req, banner)
+		}
+	}
+}
+
+// The installer and users run `nexus-daemon --version` to check the binary; it must print the
+// version and exit without binding a port or opening a database.
+func TestRunMain_PrintsTheVersionAndDoesNotStartTheDaemon(t *testing.T) {
+	for _, arg := range []string{"--version", "-version", "version"} {
+		var out bytes.Buffer
+		if code := runMain([]string{arg}, &out); code != 0 {
+			t.Errorf("%s: exit code %d, want 0", arg, code)
+		}
+		if !strings.HasPrefix(out.String(), "nexus-daemon "+version) {
+			t.Errorf("%s: printed %q", arg, out.String())
 		}
 	}
 }

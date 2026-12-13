@@ -57,6 +57,9 @@ func TestDaemonReportsItsCapabilitiesOverRESTMCPAndTheCLI(t *testing.T) {
 	if c, ok := got.Capability("per-client-identity"); !ok || c.Supported || c.Detail == "" {
 		t.Errorf("an unsupported capability is reported with a reason: %+v", c)
 	}
+	if c, ok := got.Capability("artifact-handoff"); !ok || !c.Supported {
+		t.Errorf("artifact handoff ships and must be reported as supported: %+v", c)
+	}
 
 	// An incompatible client is told so, in the reply and not with an error status.
 	code, old := d.capabilities("?clientContract=0.1.0", "")

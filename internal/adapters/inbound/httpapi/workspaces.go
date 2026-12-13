@@ -33,6 +33,17 @@ func (s *Server) writeWorkspaceDenied(w http.ResponseWriter, path string) {
 	s.writeDenial(w, pathDenied(path))
 }
 
+// writeTaskDenied answers 403 when the service refused a task's project path (promote, update, claim). The
+// service error carries no path, so the reply names the one stored on the task.
+func (s *Server) writeTaskDenied(w http.ResponseWriter, id string) {
+	task, err := s.orch.GetTask(id)
+	if err != nil || task.ProjectPath == "" {
+		writeJSONError(w, pathDenied("").message, http.StatusForbidden)
+		return
+	}
+	s.writeWorkspaceDenied(w, task.ProjectPath)
+}
+
 // writeDenial sends a workspace denial; one for a path also lists the roots.
 func (s *Server) writeDenial(w http.ResponseWriter, d *workspaceDenial) {
 	if d.path == "" {
@@ -230,7 +241,7 @@ func (s *Server) handleProbeWorkspace(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "workspace probe failed", http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"matched": true, "writable": true})
+	writeJSON(w, http.StatusOK, probeReply{Matched: true, Writable: true})
 }
 
 // validateTaskWorkspace resolves and validates a task before admission.

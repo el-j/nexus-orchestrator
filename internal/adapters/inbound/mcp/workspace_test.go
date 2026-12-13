@@ -2,6 +2,8 @@ package mcp_test
 
 import (
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"nexus-orchestrator/internal/adapters/inbound/mcp"
@@ -27,6 +29,11 @@ func TestWorkspaceMCPDiscoveryAndAdmission(t *testing.T) {
 		})
 		if response.Error == nil {
 			t.Errorf("%s accepted outside path", name)
+			continue
+		}
+		// The refusal names the reason and the roots, so the caller need not guess.
+		if msg := response.Error.Message; !strings.HasPrefix(msg, "workspace path not allowed: ") || !strings.Contains(msg, "roots: ") || !strings.Contains(msg, filepath.Base(root)) {
+			t.Errorf("%s: message %q lacks the reason or the roots", name, msg)
 		}
 	}
 }

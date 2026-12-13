@@ -343,7 +343,7 @@ jobs:
       - name: Install Linux dependencies
         run: |
           sudo apt-get update || true # a third-party runner source can answer 403; the install is the real check
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config xvfb
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config xvfb x11-utils imagemagick dbus-x11
 
       - name: Build the frontend the desktop app embeds
         run: cd frontend && npm ci && npm run build
@@ -367,6 +367,74 @@ jobs:
           curl -sf -X POST -H 'Content-Type: application/json' \
             -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:63988/mcp | grep -q submit_task
           kill "$APP" || true
+          sleep 3 # let the port go before the next step starts the app again
+
+      # The API answering does not show that the WebView works. This opens the window on a virtual display,
+      # waits for the embedded frontend to draw and fails when the screenshot is nearly empty. Verified
+      # without the flag in an Ubuntu 24.04 VM; a runner restricts user namespaces, which stops WebKit's
+      # bubblewrap sandbox, so the flag is set here for this throw-away run only.
+      - name: Open the window and check that it shows the frontend
+        env:
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+        run: scripts/desktop-window-check.sh build/bin/nexusOrchestrator desktop-window.png
+
+      - name: Keep the window screenshot
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-window-screenshot
+          path: desktop-window.png
+          if-no-files-found: ignore
+
+      - name: Show the app log on failure
+        if: failure()
+        run: cat app.log
+
+  # The Windows build ships to users but was only ever built at release time. This builds it on every
+  # run, launches it (WebView2 is preinstalled on the runner) and probes the embedded daemon.
+  # It does not look at the window: there is no screenshot tool on the runner that this repository
+  # has verified, so only the process and its API are checked.
+  desktop-smoke-windows:
+    name: Desktop (Wails) Smoke, Windows
+    needs: [test, frontend-test]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          check-latest: true
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend the desktop app embeds
+        run: cd frontend && npm ci && npm run build
+
+      - name: Install the wails3 CLI (icon and manifest resource)
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+      - name: Build the desktop app
+        run: scripts/build-desktop.sh windows amd64 build/bin
+
+      - name: Launch the app and probe its API
+        run: |
+          export HOME="$(mktemp -d)" USERPROFILE="$(cygpath -w "$(mktemp -d)")"
+          "$GITHUB_WORKSPACE/build/bin/nexusOrchestrator.exe" > app.log 2>&1 &
+          curl -sf --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:63987/api/health
+          curl -sf -i -H 'Origin: http://wails.localhost' http://127.0.0.1:63987/api/providers | grep -qi 'Access-Control-Allow-Origin: http://wails.localhost'
+          curl -sf -X POST -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:63988/mcp | grep -q submit_task
+          tasklist | grep -i nexusOrchestrator.exe
+          taskkill //F //IM nexusOrchestrator.exe
 
       - name: Show the app log on failure
         if: failure()

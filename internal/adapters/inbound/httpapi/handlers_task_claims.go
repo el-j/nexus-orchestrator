@@ -22,7 +22,7 @@ func (s *Server) handleClaimTask(w http.ResponseWriter, r *http.Request) {
 	task, err := s.orch.ClaimTask(r.Context(), id, body.SessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeTaskDenied(w, id)
 			return
 		}
 		if errors.Is(err, domain.ErrNotFound) {

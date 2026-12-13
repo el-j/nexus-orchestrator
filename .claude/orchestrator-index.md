@@ -6,14 +6,14 @@ Full history of completed plans for the nexusOrchestrator project.
 
 ## Project
 
-**nexusOrchestrator** is a Go 1.26 application (module: `nexus-orchestrator`) with hexagonal architecture.
+**nexusOrchestrator** is a Go 1.27 application (module: `nexus-orchestrator`) with hexagonal architecture.
 
 | Property         | Value                                        |
 | ---------------- | -------------------------------------------- |
-| Language         | Go 1.26, CGO required (`mattn/go-sqlite3`)   |
+| Language         | Go 1.27, CGO required (`mattn/go-sqlite3`)   |
 | HTTP API         | `github.com/go-chi/chi/v5` on `:63987`       |
 | MCP server       | JSON-RPC 2.0 inbound adapter on `:63988`     |
-| GUI              | Wails v2 desktop app                         |
+| GUI              | Wails 3 desktop app                          |
 | CLI              | Cobra-based thin HTTP client                 |
 | Build            | `CGO_ENABLED=1 go build ./...`               |
 | Test             | `CGO_ENABLED=1 go test -race -count=1 ./...` |

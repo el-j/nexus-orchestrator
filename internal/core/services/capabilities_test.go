@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"nexus-orchestrator/internal/core/domain"
@@ -81,15 +82,19 @@ func TestCapabilityService_AuthModeFollowsTheTokens(t *testing.T) {
 func TestCapabilityService_SupportedAndUnsupported(t *testing.T) {
 	t.Setenv("NEXUS_API_TOKEN", "")
 	got := report(t, NewCapabilityService(domain.BuildInfo{}, nil, fakeWorkspaces{2}, true), "")
-	for _, name := range []string{"idempotent-submit", "event-replay", "captured-output", "task-claims", "project-brain", "workspaces"} {
+	for _, name := range []string{"idempotent-submit", "event-replay", "captured-output", "task-claims", "project-brain", "workspaces", "artifact-handoff"} {
 		if c, ok := got.Capability(name); !ok || !c.Supported || c.Detail == "" {
 			t.Errorf("%s = %+v, %v; want supported with a detail", name, c, ok)
 		}
 	}
-	for _, name := range []string{"per-client-identity", "artifact-handoff"} {
-		if c, ok := got.Capability(name); !ok || c.Supported || c.Detail == "" {
-			t.Errorf("%s = %+v, %v; want reported as unsupported with a reason", name, c, ok)
-		}
+	// Scoped service tokens ship, but they are only in force when configured.
+	if c, ok := got.Capability("per-client-identity"); !ok || c.Supported || !strings.Contains(c.Detail, "NEXUS_SERVICE_TOKENS") {
+		t.Errorf("per-client-identity without tokens = %+v, %v; want unsupported, naming NEXUS_SERVICE_TOKENS", c, ok)
+	}
+	t.Setenv("NEXUS_SERVICE_TOKENS", `[{"name":"va","token":"tok-va-123456","scopes":["read"]}]`)
+	got = report(t, NewCapabilityService(domain.BuildInfo{}, nil, fakeWorkspaces{2}, true), "")
+	if c, ok := got.Capability("per-client-identity"); !ok || !c.Supported || c.Detail == "" {
+		t.Errorf("per-client-identity with tokens = %+v, %v; want supported", c, ok)
 	}
 	seen := map[string]bool{}
 	for _, c := range got.Capabilities {
