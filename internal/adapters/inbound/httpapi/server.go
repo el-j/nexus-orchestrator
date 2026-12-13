@@ -284,10 +284,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // handleHealth answers the liveness probe with the service name.
 func (*Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"status":  "ok",
-		"service": "nexus-orchestrator",
-	})
+	writeJSON(w, http.StatusOK, healthReply{Status: "ok", Service: "nexus-orchestrator"})
 }
 
 // handleGetLogs returns a JSON array of buffered log entries from the ring buffer.
@@ -312,7 +309,5 @@ func (s *Server) handleLatestEventID(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "could not read latest task event ID", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		ID int64 `json:"id"`
-	}{ID: id})
+	writeJSON(w, http.StatusOK, latestEventReply{ID: id})
 }

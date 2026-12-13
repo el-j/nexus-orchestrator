@@ -583,7 +583,7 @@ Public, like the health check: a client can ask before it authenticates. It answ
     {
       "name": "per-client-identity",
       "supported": false,
-      "detail": "all callers share one token; ..."
+      "detail": "no service tokens are configured, so all callers share one token; ..."
     }
   ],
   "compatibility": { "clientContract": "1.0.0", "compatible": true }
@@ -593,6 +593,7 @@ Public, like the health check: a client can ask before it authenticates. It answ
 - `apiVersion` is the version of the published contract (`docs/contract/`). A client built against another **major** version, or against a newer **minor** version than the daemon serves, is reported as `"compatible": false` with a `reason`; the reply is still `200`, because the report is what was asked for. An older client of the same major always works.
 - `compatibility` appears only when `clientContract` is sent.
 - `auth.active` is `bearer` when an API token is set (environment or settings) and `none` otherwise.
+- `per-client-identity` is `supported` only while `NEXUS_SERVICE_TOKENS` is set ([scoped access](scoped-access.md)); `artifact-handoff` is always supported ([artifact handoff](artifact-handoff.md)).
 - Capabilities the daemon does not offer are listed with `"supported": false` and the reason. Names today: `idempotent-submit`, `event-replay`, `captured-output`, `task-claims`, `project-brain`, `workspaces`, `per-client-identity`, `artifact-handoff`.
 - The same report is the MCP tool `get_capabilities`, `nexus capabilities` on the CLI, and `GetCapabilities` in the desktop app.
 

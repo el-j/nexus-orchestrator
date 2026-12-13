@@ -512,6 +512,54 @@
         },
         "type": "object"
       },
+      "DiscoveredProvider": {
+        "properties": {
+          "activeModels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "cliPath": {
+            "type": "string"
+          },
+          "generating": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastSeen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "processName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ErrorSummary": {
         "properties": {
           "failed": {
@@ -849,6 +897,17 @@
         },
         "type": "object"
       },
+      "PromoteResult": {
+        "properties": {
+          "promoted": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ProviderBudget": {
         "properties": {
           "dailyTokens": {
@@ -1170,6 +1229,62 @@
         },
         "type": "object"
       },
+      "TaskOutput": {
+        "properties": {
+          "byteLength": {
+            "type": "integer"
+          },
+          "capturedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "UsageSummary": {
+        "properties": {
+          "cachedTokens": {
+            "type": "integer"
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "costUSD": {
+            "type": "number"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Workspace": {
         "properties": {
           "exists": {
@@ -1187,6 +1302,17 @@
         },
         "type": "object"
       },
+      "autoStoppedReply": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stopped": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "claimRequest": {
         "properties": {
           "sessionId": {
@@ -1195,9 +1321,53 @@
         },
         "type": "object"
       },
+      "delegateReply": {
+        "properties": {
+          "instruction": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "draftCreatedReply": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "errorBody": {
         "properties": {
           "error": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "fileMapReply": {
+        "properties": {
+          "filePaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "healthReply": {
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "status": {
             "type": "string"
           }
         },
@@ -1339,6 +1509,14 @@
         },
         "type": "object"
       },
+      "ingestedReply": {
+        "properties": {
+          "ingestedSections": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "initProjectRequest": {
         "properties": {
           "claudeMDPath": {
@@ -1346,6 +1524,14 @@
           },
           "projectPath": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "latestEventReply": {
+        "properties": {
+          "id": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1410,6 +1596,28 @@
         },
         "type": "object"
       },
+      "okReply": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "onboardingReply": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "maxTokens": {
+            "type": "integer"
+          },
+          "projectPath": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "policyReply": {
         "properties": {
           "found": {
@@ -1421,6 +1629,17 @@
         },
         "type": "object"
       },
+      "probeReply": {
+        "properties": {
+          "matched": {
+            "type": "boolean"
+          },
+          "writable": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "providerRegisteredReply": {
         "properties": {
           "kind": {
@@ -1428,6 +1647,14 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "purgedReply": {
+        "properties": {
+          "deleted": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1497,6 +1724,17 @@
           },
           "queueCap": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "searchReply": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSection"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1637,6 +1875,27 @@
           }
         },
         "type": "object"
+      },
+      "usageReply": {
+        "properties": {
+          "projectPath": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageSummary"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/UsageSummary"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1764,7 +2023,6 @@
     },
     "/api/activities/timeline": {
       "get": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "get_api_activities_timeline",
         "parameters": [
           {
@@ -1787,7 +2045,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "items": {
+                    "$ref": "#/components/schemas/AIActivity"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -1817,14 +2078,13 @@
     },
     "/api/ai-sessions": {
       "delete": {
-        "description": "Reply: {deleted: number}.",
         "operationId": "delete_api_ai_sessions",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/purgedReply"
                 }
               }
             },
@@ -2013,7 +2273,6 @@
     },
     "/api/ai-sessions/{id}/delegate": {
       "post": {
-        "description": "Reply: {instruction, sessionId}.",
         "operationId": "post_api_ai_sessions_by_id_delegate",
         "parameters": [
           {
@@ -2030,7 +2289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/delegateReply"
                 }
               }
             },
@@ -2337,7 +2596,6 @@
     },
     "/api/auto/{id}/stop": {
       "post": {
-        "description": "Reply: {id, stopped: true}.",
         "operationId": "post_api_auto_by_id_stop",
         "parameters": [
           {
@@ -2354,7 +2612,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/autoStoppedReply"
                 }
               }
             },
@@ -2475,7 +2733,6 @@
     },
     "/api/brain/file-map": {
       "get": {
-        "description": "Reply: {filePaths: string[]}.",
         "operationId": "get_api_brain_file_map",
         "parameters": [
           {
@@ -2498,7 +2755,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/fileMapReply"
                 }
               }
             },
@@ -2574,7 +2831,6 @@
     },
     "/api/brain/ingest": {
       "post": {
-        "description": "Reply: {ingestedSections: number}.",
         "operationId": "post_api_brain_ingest",
         "requestBody": {
           "content": {
@@ -2591,7 +2847,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ingestedReply"
                 }
               }
             },
@@ -2621,7 +2877,6 @@
     },
     "/api/brain/ingest-content": {
       "post": {
-        "description": "Reply: {ingestedSections: number}.",
         "operationId": "post_api_brain_ingest_content",
         "requestBody": {
           "content": {
@@ -2638,7 +2893,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ingestedReply"
                 }
               }
             },
@@ -2898,7 +3153,6 @@
     },
     "/api/brain/onboarding": {
       "get": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "get_api_brain_onboarding",
         "parameters": [
           {
@@ -2921,7 +3175,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/onboardingReply"
                 }
               }
             },
@@ -2997,7 +3251,6 @@
     },
     "/api/brain/search": {
       "get": {
-        "description": "Reply: {results: ContextSection[]}.",
         "operationId": "get_api_brain_search",
         "parameters": [
           {
@@ -3027,7 +3280,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/searchReply"
                 }
               }
             },
@@ -3262,14 +3515,13 @@
     },
     "/api/events/latest": {
       "get": {
-        "description": "Reply: {id: number}.",
         "operationId": "get_api_events_latest",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/latestEventReply"
                 }
               }
             },
@@ -3299,14 +3551,13 @@
     },
     "/api/health": {
       "get": {
-        "description": "Reply: {status: ok, service}.",
         "operationId": "get_api_health",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/healthReply"
                 }
               }
             },
@@ -3497,14 +3748,16 @@
     },
     "/api/plans/discovered/scan": {
       "post": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "post_api_plans_discovered_scan",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredPlanFile"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -3894,14 +4147,16 @@
     },
     "/api/providers/discovered": {
       "get": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "get_api_providers_discovered",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredProvider"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -3931,14 +4186,16 @@
     },
     "/api/providers/discovered/scan": {
       "post": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "post_api_providers_discovered_scan",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredProvider"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -4382,7 +4639,6 @@
     },
     "/api/tasks/draft": {
       "post": {
-        "description": "Reply: {id, status: DRAFT}.",
         "operationId": "post_api_tasks_draft",
         "requestBody": {
           "content": {
@@ -4399,7 +4655,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/draftCreatedReply"
                 }
               }
             },
@@ -4671,7 +4927,6 @@
     },
     "/api/tasks/{id}/output": {
       "get": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "get_api_tasks_by_id_output",
         "parameters": [
           {
@@ -4688,7 +4943,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/TaskOutput"
                 }
               }
             },
@@ -4718,7 +4973,6 @@
     },
     "/api/tasks/{id}/promote": {
       "post": {
-        "description": "JSON object; fields are listed in docs/api-reference.md.",
         "operationId": "post_api_tasks_by_id_promote",
         "parameters": [
           {
@@ -4735,7 +4989,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/PromoteResult"
                 }
               }
             },
@@ -4821,7 +5075,6 @@
     },
     "/api/usage": {
       "get": {
-        "description": "Reply: {since, totals, usage[]}.",
         "operationId": "get_api_usage",
         "parameters": [
           {
@@ -4844,7 +5097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/usageReply"
                 }
               }
             },
@@ -4872,14 +5125,13 @@
         ]
       },
       "post": {
-        "description": "Reply: {ok: true}.",
         "operationId": "post_api_usage",
         "responses": {
           "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/okReply"
                 }
               }
             },
@@ -4948,14 +5200,13 @@
     },
     "/api/workspaces/probe": {
       "post": {
-        "description": "Reply: {matched, writable}.",
         "operationId": "post_api_workspaces_probe",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/probeReply"
                 }
               }
             },

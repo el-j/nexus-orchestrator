@@ -71,9 +71,18 @@ func (s *CapabilityService) capabilityList() []domain.Capability {
 		{Name: "task-claims", Supported: true, Detail: "claim and heartbeat endpoints so several agents share one backlog"},
 		s.brainCapability(),
 		s.workspaceCapability(),
-		{Name: "per-client-identity", Supported: false, Detail: "all callers share one token; per-client identities and scopes are not implemented"},
-		{Name: "artifact-handoff", Supported: false, Detail: "task results are not yet handed over as signed artifacts; planned for v0.16.0"},
+		identityCapability(),
+		{Name: "artifact-handoff", Supported: true, Detail: "the task log carries a context manifest (size, sha256, delivery) and the captured result is the result side; see docs/artifact-handoff.md"},
 	}
+}
+
+// identityCapability reports whether scoped service tokens are in force. The feature ships with the daemon but
+// does nothing until NEXUS_SERVICE_TOKENS is set, so the report follows the environment.
+func identityCapability() domain.Capability {
+	if os.Getenv("NEXUS_SERVICE_TOKENS") != "" {
+		return domain.Capability{Name: "per-client-identity", Supported: true, Detail: "scoped service tokens (read, submit, admin) are in force; see docs/scoped-access.md"}
+	}
+	return domain.Capability{Name: "per-client-identity", Supported: false, Detail: "no service tokens are configured, so all callers share one token; set NEXUS_SERVICE_TOKENS for scoped identities"}
 }
 
 // brainCapability reports whether the project brain is wired in.

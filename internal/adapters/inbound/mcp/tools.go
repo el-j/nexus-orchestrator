@@ -37,7 +37,7 @@ func (s *Server) handleToolCall(w http.ResponseWriter, r *http.Request, req rpcR
 	if s.workspaces != nil {
 		args, err := s.validateWorkspaceArguments(p.Name, p.Arguments)
 		if err != nil {
-			writeError(w, req.ID, codeInvalidParams, "workspace path not allowed")
+			writeError(w, req.ID, codeInvalidParams, s.workspaceDenial(err))
 			return
 		}
 		p.Arguments = args

@@ -142,8 +142,6 @@ func operationOf(reg *schema.Registry, rt Route, errRef map[string]any) map[stri
 		op["x-stream"] = true
 	case m.resp != nil:
 		ok["content"] = map[string]any{"application/json": map[string]any{"schema": reg.Of(m.resp)}}
-	case status != http.StatusNoContent:
-		ok["content"] = map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object"}}}
 	}
 	op["responses"] = map[string]any{
 		fmt.Sprint(status): ok,

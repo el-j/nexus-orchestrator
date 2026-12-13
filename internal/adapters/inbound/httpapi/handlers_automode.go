@@ -77,5 +77,5 @@ func (s *Server) handleStopAutoMode(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "stopped": true})
+	writeJSON(w, http.StatusOK, autoStoppedReply{ID: id, Stopped: true})
 }
