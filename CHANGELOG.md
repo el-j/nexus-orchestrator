@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
+- `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
 - Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
 - `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
 

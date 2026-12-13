@@ -343,7 +343,7 @@ jobs:
       - name: Install Linux dependencies
         run: |
           sudo apt-get update || true # a third-party runner source can answer 403; the install is the real check
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config xvfb
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev pkg-config xvfb x11-utils imagemagick dbus-x11
 
       - name: Build the frontend the desktop app embeds
         run: cd frontend && npm ci && npm run build
@@ -367,6 +367,24 @@ jobs:
           curl -sf -X POST -H 'Content-Type: application/json' \
             -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:63988/mcp | grep -q submit_task
           kill "$APP" || true
+          sleep 3 # let the port go before the next step starts the app again
+
+      # The API answering does not show that the WebView works. This opens the window on a virtual display,
+      # waits for the embedded frontend to draw and fails when the screenshot is nearly empty. Verified
+      # without the flag in an Ubuntu 24.04 VM; a runner restricts user namespaces, which stops WebKit's
+      # bubblewrap sandbox, so the flag is set here for this throw-away run only.
+      - name: Open the window and check that it shows the frontend
+        env:
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+        run: scripts/desktop-window-check.sh build/bin/nexusOrchestrator desktop-window.png
+
+      - name: Keep the window screenshot
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-window-screenshot
+          path: desktop-window.png
+          if-no-files-found: ignore
 
       - name: Show the app log on failure
         if: failure()
