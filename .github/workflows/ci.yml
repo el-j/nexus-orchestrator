@@ -389,3 +389,53 @@ jobs:
       - name: Show the app log on failure
         if: failure()
         run: cat app.log
+
+  # The Windows build ships to users but was only ever built at release time. This builds it on every
+  # run, launches it (WebView2 is preinstalled on the runner) and probes the embedded daemon.
+  # It does not look at the window: there is no screenshot tool on the runner that this repository
+  # has verified, so only the process and its API are checked.
+  desktop-smoke-windows:
+    name: Desktop (Wails) Smoke, Windows
+    needs: [test, frontend-test]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          check-latest: true
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the frontend the desktop app embeds
+        run: cd frontend && npm ci && npm run build
+
+      - name: Install the wails3 CLI (icon and manifest resource)
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+      - name: Build the desktop app
+        run: scripts/build-desktop.sh windows amd64 build/bin
+
+      - name: Launch the app and probe its API
+        run: |
+          export HOME="$(mktemp -d)" USERPROFILE="$(cygpath -w "$(mktemp -d)")"
+          "$GITHUB_WORKSPACE/build/bin/nexusOrchestrator.exe" > app.log 2>&1 &
+          curl -sf --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:63987/api/health
+          curl -sf -i -H 'Origin: http://wails.localhost' http://127.0.0.1:63987/api/providers | grep -qi 'Access-Control-Allow-Origin: http://wails.localhost'
+          curl -sf -X POST -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:63988/mcp | grep -q submit_task
+          tasklist | grep -i nexusOrchestrator.exe
+          taskkill //F //IM nexusOrchestrator.exe
+
+      - name: Show the app log on failure
+        if: failure()
+        run: cat app.log
