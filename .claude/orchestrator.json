@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 720,
-    "nextPlanId": 88
+    "nextTaskId": 723,
+    "nextPlanId": 89
   },
-  "activePlanId": "PLAN-087",
+  "activePlanId": "PLAN-088",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -102,6 +102,12 @@
       "title": "Close the definition-of-done gaps (after the v0.16.0 audit)",
       "status": "active",
       "tasks": ["TASK-715", "TASK-716", "TASK-717", "TASK-718", "TASK-719"]
+    },
+    "PLAN-088": {
+      "id": "PLAN-088",
+      "title": "Reach Nexus by a name: nexus.localhost and <vm>.orb.local",
+      "status": "active",
+      "tasks": ["TASK-720", "TASK-721", "TASK-722"]
     }
   },
   "tasks": {
