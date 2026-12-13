@@ -53,9 +53,10 @@ Measured with `--integration --timeout-coefficient 10` on 2026-11-07. A full run
 hours, so the table holds what has been measured; run the rest with the commands above and add the
 number here.
 
-| Package                | Killed | Lived | Efficacy | Notes                                                                                                                                                                                                                      |
-| ---------------------- | -----: | ----: | -------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `internal/core/domain` |     81 |     3 |   96.4 % | Was 85.4 % (13 lived); `boundaries_test.go` tests every limit on both sides. The 3 left are equivalent: the `i+1` of a rule number in an error message, and a `key != ""` guard whose empty case finds nothing either way. |
+| Package                                | Killed | Lived | Efficacy | Notes                                                                                                                                                                                                                      |
+| -------------------------------------- | -----: | ----: | -------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `internal/core/domain`                 |     81 |     3 |   96.4 % | Was 85.4 % (13 lived); `boundaries_test.go` tests every limit on both sides. The 3 left are equivalent: the `i+1` of a rule number in an error message, and a `key != ""` guard whose empty case finds nothing either way. |
+| `internal/adapters/outbound/fs_writer` |     73 |     9 |   89.0 % | Measured 2026-12-13 with `MUTATION_TIMEOUT_COEFF=15` (5 more timed out). At the default coefficient of 3 every one of its 87 mutants timed out and nothing was measured. The 9 that lived are not yet analysed.            |
 
 gremlins also reports 26 mutants as "not covered" in `domain`; its coverage run looks at the package's own
 tests, while the lines are exercised by the integration run, so treat that count as noise.
@@ -65,3 +66,12 @@ mutants sat in four files that are only data (`architecture.ts`, `downloads.ts`,
 `mcpIntegration.ts`: page text and tables whose changes a unit test cannot meaningfully "kill"; the
 docscheck drift tests compare them with the daemon). They are excluded; the logic that remains (router,
 markdown rendering, guides, scroll) scores 94.3 %, and the break threshold is 90.
+
+### Not measurable yet (2026-12-13, coefficient 15)
+
+gremlins could not give a result for these, so no efficacy is claimed:
+
+- `httperr` (3 mutants) and `sse` (1): reported as "not covered" because gremlins' coverage run looks at the package's own tests, while their behaviour is tested from other packages. They need a unit test inside the package, or a different run.
+- `sse` also had 3 mutants time out.
+- `llm_cli`: 103 mutants timed out and 17 were not covered. Its tests start real processes, so a mutant that changes a wait or a pipe hangs until the timeout. Run it with a much larger coefficient.
+- `usagebox`: the run produced no result.
