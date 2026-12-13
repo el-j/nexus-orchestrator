@@ -13,8 +13,17 @@ Project MCP server `nexus` is declared in `.mcp.json` (http://localhost:63988/mc
    `get_focused_context` / `search_knowledge` for the area you touch instead of scanning the tree.
 2. Plans live in `.claude/plans/PLAN-NNN.md`, tasks in `.claude/tasks/TASK-NNN.md`, counters in
    `.claude/orchestrator.json`. Write the plan and its tasks before code; one task = one small change.
-3. Hand code-generation tasks to the orchestrator with `submit_task` (set `verificationCommand`),
-   or `create_draft` then `promote_task`. `/execute-via-nexus` pushes a whole plan.
+3. **Code is written by the orchestrator, not by hand.** Every code change (Go, TypeScript, Vue,
+   scripts, workflows) is a task file that the daemon runs; you plan, submit, review and merge.
+   The fastest way is the CLI, which reads the task file itself:
+   `nexus-submit --task-file .claude/tasks/TASK-NNN.md --agentic --verify '<command>' --wait`
+   (add `--role coder|tester|linter`, `--target <file>`, `--context a.go,b.go`; the daemon is on
+   `127.0.0.1:63987`). A whole plan: `/execute-via-nexus`. With MCP only: `submit_task`, or
+   `create_draft` then `promote_task`. Always set a verification command. Check on it with
+   `nexus-cli queue`, `get_task` or `wait_for_task`. Do not edit source files yourself; when a
+   result is wrong, `update_task` the task and resubmit. Editing by hand is allowed only for what
+   the orchestrator cannot do (the plan and task files themselves, `CLAUDE.md`, merging, releases)
+   or when the daemon is down and the user has said so.
 4. The rules for this project are in `.nexus/policy.json` (see `docs/rulebased-workflow.md`); the
    onboarding states them. The orchestrator enforces them on its own runs and records each finished
    task, so do not re-derive them. Record other lessons with `ingest_knowledge` (kind `learning`).
