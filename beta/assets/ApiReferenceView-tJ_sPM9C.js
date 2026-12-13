@@ -1,4 +1,4 @@
-import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-Bfo5_yGG.js";import{t as u}from"./DocPage-H7QZ-NxV.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-C2VIFnuJ.js";import{t as u}from"./DocPage-uewaqHO9.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -694,7 +694,7 @@ status history; chunks and restarts remain lossy. After a replay gap, re-read ta
     {
       &quot;name&quot;: &quot;per-client-identity&quot;,
       &quot;supported&quot;: false,
-      &quot;detail&quot;: &quot;all callers share one token; ...&quot;
+      &quot;detail&quot;: &quot;no service tokens are configured, so all callers share one token; ...&quot;
     }
   ],
   &quot;compatibility&quot;: { &quot;clientContract&quot;: &quot;1.0.0&quot;, &quot;compatible&quot;: true }
@@ -704,6 +704,7 @@ status history; chunks and restarts remain lossy. After a replay gap, re-read ta
 <li><code>apiVersion</code> is the version of the published contract (<code>docs/contract/</code>). A client built against another <strong>major</strong> version, or against a newer <strong>minor</strong> version than the daemon serves, is reported as <code>&quot;compatible&quot;: false</code> with a <code>reason</code>; the reply is still <code>200</code>, because the report is what was asked for. An older client of the same major always works.</li>
 <li><code>compatibility</code> appears only when <code>clientContract</code> is sent.</li>
 <li><code>auth.active</code> is <code>bearer</code> when an API token is set (environment or settings) and <code>none</code> otherwise.</li>
+<li><code>per-client-identity</code> is <code>supported</code> only while <code>NEXUS_SERVICE_TOKENS</code> is set (<a href="scoped-access.md">scoped access</a>); <code>artifact-handoff</code> is always supported (<a href="artifact-handoff.md">artifact handoff</a>).</li>
 <li>Capabilities the daemon does not offer are listed with <code>&quot;supported&quot;: false</code> and the reason. Names today: <code>idempotent-submit</code>, <code>event-replay</code>, <code>captured-output</code>, <code>task-claims</code>, <code>project-brain</code>, <code>workspaces</code>, <code>per-client-identity</code>, <code>artifact-handoff</code>.</li>
 <li>The same report is the MCP tool <code>get_capabilities</code>, <code>nexus capabilities</code> on the CLI, and <code>GetCapabilities</code> in the desktop app.</li>
 </ul>
