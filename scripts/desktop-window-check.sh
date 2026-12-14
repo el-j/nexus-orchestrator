@@ -13,7 +13,7 @@
 # run in that case. It is only ever set by the caller, never by this script.
 set -euo pipefail
 
-app="${1:?usage: desktop-window-check.sh <path to nexusOrchestrator> [screenshot.png]}"
+app="$(cd "$(dirname "${1:?usage: desktop-window-check.sh <path to nexusOrchestrator> [screenshot.png]}")" && pwd)/$(basename "$1")"
 shot="${2:-desktop-window.png}"
 min_colours="${MIN_COLOURS:-300}"
 
