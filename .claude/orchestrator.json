@@ -2,7 +2,7 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 727,
+    "nextTaskId": 728,
     "nextPlanId": 90
   },
   "activePlanId": "PLAN-088",
@@ -113,7 +113,7 @@
       "id": "PLAN-089",
       "title": "Choose the provider per agent session; make unpinned routing predictable",
       "status": "active",
-      "tasks": ["TASK-724", "TASK-725", "TASK-726"]
+      "tasks": ["TASK-724", "TASK-725", "TASK-726", "TASK-727"]
     }
   },
   "tasks": {
