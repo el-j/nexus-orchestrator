@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Mission Control hid work that ran under another project path (a git worktree or another checkout) while one project was selected: the status bar said "0 Processing" and Active Work "No active tasks" while the daemon was busy. The Queued and Processing counts are now daemon-wide, and a "Running in other projects" list names each hidden task, its project and its provider, with a button for All Projects.
 - `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
 - The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.
 - The contract described `GET /api/activities/timeline` as an object; it answers an array.

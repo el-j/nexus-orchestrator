@@ -18,17 +18,28 @@ export interface WorkTasks {
   workFilter: Ref<WorkFilterValue>;
   /** Queue tasks and recent history in status order, narrowed by the filter. */
   filteredWorkTasks: ComputedRef<Task[]>;
-  /** Tasks that are queued or waiting for a quota reset. */
+  /** Tasks of every project that are queued or waiting for a quota reset. */
   queuedCount: ComputedRef<number>;
-  /** Tasks that a provider is working on now. */
+  /** Tasks of every project that a provider is working on now. */
   processingCount: ComputedRef<number>;
+  /** Active tasks (queued, waiting or processing) of the projects that the sidebar filter hides. */
+  elsewhere: ComputedRef<Task[]>;
 }
+
+/** The statuses of a task that is waiting for or getting work done. */
+const ACTIVE = new Set(['QUEUED', 'WAITING', 'PROCESSING']);
 
 /**
  * The Active Work list of Mission Control: the queue plus what finished recently, ordered by status
- * priority (a queued task is never listed twice), and the counts of the status bar.
+ * priority (a queued task is never listed twice), and the counts of the status bar. `tasks` and `recent`
+ * belong to the project chosen in the sidebar; `everything` holds the tasks of every project, so the
+ * counts are daemon-wide and `elsewhere` lists the active work that the filter hides.
  */
-export function useWorkTasks(tasks: Ref<Task[]>, recent: ComputedRef<Task[]>): WorkTasks {
+export function useWorkTasks(
+  tasks: Ref<Task[]>,
+  recent: ComputedRef<Task[]>,
+  everything: Ref<Task[]>,
+): WorkTasks {
   const workFilter = ref<WorkFilterValue>('all');
 
   const sortedTasks = computed(() => {
@@ -52,11 +63,15 @@ export function useWorkTasks(tasks: Ref<Task[]>, recent: ComputedRef<Task[]>): W
   });
 
   const queuedCount = computed(
-    () => tasks.value.filter((t) => t.status === 'QUEUED' || t.status === 'WAITING').length,
+    () => everything.value.filter((t) => t.status === 'QUEUED' || t.status === 'WAITING').length,
   );
   const processingCount = computed(
-    () => tasks.value.filter((t) => t.status === 'PROCESSING').length,
+    () => everything.value.filter((t) => t.status === 'PROCESSING').length,
   );
+  const elsewhere = computed(() => {
+    const shown = new Set(tasks.value.map((t) => t.id));
+    return everything.value.filter((t) => ACTIVE.has(t.status) && !shown.has(t.id));
+  });
 
-  return { workFilter, filteredWorkTasks, queuedCount, processingCount };
+  return { workFilter, filteredWorkTasks, queuedCount, processingCount, elsewhere };
 }

@@ -332,4 +332,31 @@ describe('MissionControlView — interactions', () => {
     // With only a QUEUED task, drafts view shows empty state
     expect(wrapper.html()).toMatch(/No draft\/backlog|No active/i);
   });
+
+  it('shows work that runs in another project while one project is selected', async () => {
+    const state = await import('../composables/useProjectState');
+    (state.currentProject as { value: string | null }).value = '/somewhere-else';
+    try {
+      const wrapper = shallowMount(MissionControlView, {
+        global: {
+          stubs: {
+            UiSkeleton: true,
+            TaskStatusBadge: true,
+            TaskDetailDrawer: true,
+            TaskSubmitForm: true,
+          },
+        },
+      });
+      await flushPromises();
+      // The only queued task belongs to /test, which the sidebar filter hides ...
+      expect(wrapper.text()).toContain('No active tasks');
+      // ... but the status bar counts it and the other-projects list names it.
+      expect(wrapper.find('header').text()).toMatch(/1\s*Queued/);
+      const other = wrapper.findComponent({ name: 'OtherProjectsWork' });
+      expect(other.exists()).toBe(true);
+      expect((other.props('tasks') as { id: string }[]).map((t) => t.id)).toEqual(['T-q']);
+    } finally {
+      (state.currentProject as { value: string | null }).value = null;
+    }
+  });
 });
