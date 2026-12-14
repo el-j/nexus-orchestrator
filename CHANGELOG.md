@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A task cancelled while the worker was choosing a provider ended as NO_PROVIDER instead of CANCELLED; this also made `TestOrchestrator_CancelTask_RemovesFromQueue` flaky under load.
 - `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
 - The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.
 - The contract described `GET /api/activities/timeline` as an object; it answers an array.
