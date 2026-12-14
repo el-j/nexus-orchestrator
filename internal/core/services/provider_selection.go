@@ -129,8 +129,15 @@ func (o *OrchestratorService) pinnedChain(ctx context.Context, name string, poli
 func (o *OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
 	var alive []ports.LLMClient
 	for _, c := range all {
-		if o.discovery.cachedHealth(c).alive && offersModel(ctx, c, task.ModelID) {
-			alive = append(alive, c)
+		h := make(chan *providerHealth, 1)
+		go func() { h <- o.discovery.cachedHealth(c) }()
+		select {
+		case <-ctx.Done():
+			return nil // a cancel or shutdown while a provider is probed: the caller settles the task
+		case health := <-h:
+			if health.alive && offersModel(ctx, c, task.ModelID) {
+				alive = append(alive, c)
+			}
 		}
 	}
 	return alive
