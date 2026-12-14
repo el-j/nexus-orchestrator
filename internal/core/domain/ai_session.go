@@ -60,6 +60,10 @@ type AISession struct {
 	TokensUsed int64 `json:"tokensUsed,omitempty"`
 	// LastMessage is a truncated summary of the most recent message (max 100 chars).
 	LastMessage string `json:"lastMessage,omitempty"`
+	// PreferredProvider and PreferredModel are the operator's choice of who does this session's work: a task
+	// that carries the session's id and names no provider of its own runs on them. Empty means no preference.
+	PreferredProvider string `json:"preferredProvider,omitempty"`
+	PreferredModel    string `json:"preferredModel,omitempty"`
 }
 
 // AISessionEvent is emitted by OrchestratorService when an AI agent session

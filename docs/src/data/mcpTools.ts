@@ -104,6 +104,11 @@ export const tools = [
   },
   {
     category: 'AI Sessions',
+    name: 'set_ai_session_preference',
+    desc: "Choose the provider and model that do an AI session's work (empty provider clears it)",
+  },
+  {
+    category: 'AI Sessions',
     name: 'purge_disconnected_sessions',
     desc: 'Delete all AI sessions with status "disconnected" inactive for more than 2 hours',
   },

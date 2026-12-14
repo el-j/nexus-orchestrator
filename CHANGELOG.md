@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`.
+
 ### Fixed
 
+- The routing preview and the run judge provider liveness from the same health cache, so the provider the preview names first is the one the run starts on, and the task log names the provider chosen first and why.
+- A failed verification is no longer corrected by a weaker or a dead model: a task that pins its provider stays on it, and without a model ladder the step goes to the next candidate that answers (it used to move from an Opus model to a Haiku model, and to a provider whose model id the CLI rejected).
 - Mission Control hid work that ran under another project path (a git worktree or another checkout) while one project was selected: the status bar said "0 Processing" and Active Work "No active tasks" while the daemon was busy. The Queued and Processing counts are now daemon-wide, and a "Running in other projects" list names each hidden task, its project and its provider, with a button for All Projects.
 - `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
 - The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.

@@ -221,7 +221,7 @@ func TestEveryMCPToolBelongsToTheMatrix(t *testing.T) {
 	siblings := []string{"get_ai_sessions", "deregister_ai_session", "heartbeat_ai_session", "terminate_ai_session",
 		"purge_disconnected_sessions", "heartbeat_task", "promote_provider", "list_provider_configs",
 		"update_provider_config", "remove_provider_config", "get_onboarding_context", "list_knowledge",
-		"get_discovered_agents", "howto", "howto_brief", "health"}
+		"get_discovered_agents", "set_ai_session_preference", "howto", "howto_brief", "health"}
 	for _, name := range mcpToolNames(t) {
 		if !strings.Contains(covered.String(), "'"+name+"'") && !contains(siblings, name) {
 			t.Errorf("MCP tool %q is in no matrix row; add a row or list it as a sibling", name)
@@ -252,7 +252,7 @@ func mcpToolNames(t *testing.T) []string {
 	return out
 }
 
-var routeDecl = regexp.MustCompile(`r\.(Get|Post|Put|Delete)\("(/api/[^"]+)"`)
+var routeDecl = regexp.MustCompile(`r\.(Get|Post|Put|Patch|Delete)\("(/api/[^"]+)"`)
 
 // The REST reference must document every registered route.
 func TestAPIReferenceDocumentsEveryRoute(t *testing.T) {

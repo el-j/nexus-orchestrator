@@ -55,6 +55,13 @@ type terminateRequest struct {
 	Force bool `json:"force"`
 }
 
+// sessionPreferenceRequest is the body of PATCH /api/ai-sessions/{id}: the provider and model that do the
+// session's work. Both empty clears the choice.
+type sessionPreferenceRequest struct {
+	PreferredProvider string `json:"preferredProvider"`
+	PreferredModel    string `json:"preferredModel"`
+}
+
 // taskAcceptedReply is the reply to POST /api/tasks: the id of the task and its status.
 type taskAcceptedReply struct {
 	TaskID string `json:"task_id"`

@@ -47,6 +47,8 @@ type mockOrchestrator struct {
 	promoteProviderErr        error
 
 	terminateAISessionErr error
+	setPreferenceErr      error
+	lastPreference        [3]string
 
 	heartbeatAISessionErr error
 
@@ -194,6 +196,11 @@ func (m *mockOrchestrator) ListAISessions(_ context.Context) ([]domain.AISession
 
 func (m *mockOrchestrator) DeregisterAISession(_ context.Context, _ string) error {
 	return nil
+}
+
+func (m *mockOrchestrator) SetAISessionPreference(_ context.Context, id, provider, model string) (domain.AISession, error) {
+	m.lastPreference = [3]string{id, provider, model}
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, m.setPreferenceErr
 }
 
 func (m *mockOrchestrator) HeartbeatAISession(_ context.Context, _ string) error {

@@ -37,6 +37,7 @@ func (o *OrchestratorService) SubmitTask(task domain.Task) (string, error) {
 		return "", fmt.Errorf("orchestrator: submit task: %w", err)
 	}
 
+	o.applySessionPreference(o.dbCtx(), &task)
 	task.ID = uuid.NewString()
 	task.Status = domain.StatusQueued
 	task.CreatedAt = time.Now()

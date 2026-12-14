@@ -67,6 +67,7 @@ var toolHandlers = map[string]toolHandler{
 	"terminate_ai_session":        ctxArgs((*Server).toolTerminateAISession),
 	"deregister_ai_session":       ctxArgs((*Server).toolDeregisterAISession),
 	"heartbeat_ai_session":        ctxArgs((*Server).toolHeartbeatAISession),
+	"set_ai_session_preference":   ctxArgs((*Server).toolSetAISessionPreference),
 	"purge_disconnected_sessions": ctxOnly((*Server).toolPurgeDisconnectedSessions),
 	"get_discovered_agents":       ctxOnly((*Server).toolGetDiscoveredAgents),
 	"get_discovered_plans":        ctxArgs((*Server).toolGetDiscoveredPlans),

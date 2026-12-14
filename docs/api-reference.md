@@ -1002,6 +1002,7 @@ Each takes the agent's `sessionId` (see _AI sessions_ below).
 | `GET /api/ai-sessions`                 | List registered sessions.                                                                                                                        |
 | `DELETE /api/ai-sessions`              | Purge sessions that are disconnected; returns `{"deleted": n}`.                                                                                  |
 | `GET /api/ai-sessions/discovered`      | Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.                                                         |
+| `PATCH /api/ai-sessions/{id}`          | Choose the provider and model that do a session's work. Body `{"preferredProvider": "...", "preferredModel": "..."}`; both empty clears it. A task that carries the session's `aiSessionId` and names no provider runs on the choice; an explicit `providerName` on the task wins. `400` when the provider is not registered, `404` for an unknown session. |
 | `DELETE /api/ai-sessions/{id}`         | Deregister a session.                                                                                                                            |
 | `POST /api/ai-sessions/{id}/heartbeat` | Keep a session alive; sessions silent for five minutes are marked disconnected.                                                                  |
 | `POST /api/ai-sessions/{id}/terminate` | Disconnect a session and stop its agent process when Nexus discovered it. Body `{"force": true}` sends SIGKILL instead of SIGTERM.               |
@@ -1144,7 +1145,7 @@ token or the header the reply is plain JSON after the task ended. The stdio prox
 `/sse` transport return the final result only. `timeoutSeconds` defaults to 300 (max 3600); on a
 timeout the task comes back as it is with `"timedOut": true`.
 
-#### AI Sessions (5)
+#### AI Sessions (6)
 
 | Tool                          | Description                                                                            | Parameters                                    |
 | ----------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -1152,6 +1153,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `get_ai_sessions`             | Return all external AI agent sessions registered with this daemon (supports `compact`) | `compact?`                                    |
 | `deregister_ai_session`       | Soft-disconnect an AI agent session without killing process                            | `session_id`                                  |
 | `heartbeat_ai_session`        | Refresh last-activity timestamp of an AI session to keep it alive                      | `session_id`                                  |
+| `set_ai_session_preference`   | Choose the provider and model that do an AI session's work (empty provider clears it) | `session_id`, `provider?`, `model?`           |
 | `purge_disconnected_sessions` | Delete all disconnected AI sessions inactive for > 2 hours                             | —                                             |
 
 #### Providers (7)
