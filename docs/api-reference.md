@@ -19,7 +19,7 @@ By default the daemon trusts local callers. Three layers protect it:
   `curl` send no `Origin` and are unaffected. Add trusted origins with `NEXUS_ALLOWED_ORIGINS`
   (comma-separated, e.g. `https://dash.example.com`).
 - **Host check (loopback binds).** When `NEXUS_LISTEN_ADDR` is a loopback address, the `Host` header must be
-  `localhost` or an IP literal, which defeats DNS-rebinding. Add host names with `NEXUS_ALLOWED_HOSTS`. A
+  `localhost` or an IP literal, which defeats DNS-rebinding. `*.localhost` names (for example `nexus.localhost`) are also accepted. Add host names with `NEXUS_ALLOWED_HOSTS`; an entry such as `*.orb.local` matches real subdomains only. A
   daemon deliberately bound to all interfaces (containers, LAN) skips the Host check - set `NEXUS_API_TOKEN` there.
 
 ### Discovery
@@ -1290,7 +1290,7 @@ A task moves through these states:
 | `NEXUS_VERIFY_ALLOW`        | — (no restriction)           | Programs a verification command may start with, comma-separated; see [execution policy](execution-policy.md) |
 | `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API                                                               |
 | `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated)                                                              |
-| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds                                                                 |
+| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds; `*.suffix` matches subdomains                                  |
 | `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from                                                              |
 | `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)                                                                      |
 | `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`                                                                |

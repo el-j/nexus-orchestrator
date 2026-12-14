@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Host and Origin guard accepts `localhost` and any `*.localhost` name on a loopback bind, and `NEXUS_ALLOWED_HOSTS` / `NEXUS_ALLOWED_ORIGINS` entries starting with `*.` match real subdomains only (`*.orb.local` matches `vm.orb.local`, not `orb.local`).
 - End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
 - `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
 - Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
