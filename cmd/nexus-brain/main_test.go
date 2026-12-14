@@ -130,7 +130,15 @@ func TestNexusBrain_OpenDatabaseFailsOnDirectory(t *testing.T) {
 	}
 }
 
+// clearDBEnv keeps the path tests independent of a NEXUS_DB_PATH / NEXUS_BRAIN_DB set in the shell.
+func clearDBEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("NEXUS_BRAIN_DB", "")
+	t.Setenv("NEXUS_DB_PATH", "")
+}
+
 func TestResolveDatabasePath_LocalNexusExists(t *testing.T) {
+	clearDBEnv(t)
 	tmp := t.TempDir()
 	orig, _ := os.Getwd()
 	_ = os.Chdir(tmp)
@@ -146,6 +154,7 @@ func TestResolveDatabasePath_LocalNexusExists(t *testing.T) {
 }
 
 func TestResolveDatabasePath_GlobalNexusExists(t *testing.T) {
+	clearDBEnv(t)
 	tmp := t.TempDir()
 	origHome := userHomeDir
 	userHomeDir = func() (string, error) { return tmp, nil }
@@ -166,6 +175,7 @@ func TestResolveDatabasePath_GlobalNexusExists(t *testing.T) {
 }
 
 func TestResolveDatabasePath_FallbackToLocalWhenHomeFails(t *testing.T) {
+	clearDBEnv(t)
 	origHome := userHomeDir
 	userHomeDir = func() (string, error) { return "", fmt.Errorf("no home") }
 	defer func() { userHomeDir = origHome }()
