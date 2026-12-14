@@ -69,6 +69,7 @@ func (s *Server) routeSessions(r chi.Router) {
 	r.Delete("/api/ai-sessions", s.handlePurgeDisconnectedSessions)
 	r.Get("/api/ai-sessions/discovered", s.handleGetDiscoveredAgents)
 	r.Delete("/api/ai-sessions/{id}", s.handleDeregisterAISession)
+	r.Patch("/api/ai-sessions/{id}", s.handleSetAISessionPreference)
 	r.Post("/api/ai-sessions/{id}/heartbeat", s.handleHeartbeatAISession)
 	r.Post("/api/ai-sessions/{id}/terminate", s.handleTerminateAISession)
 	r.Get("/api/ai-sessions/{id}/tasks", s.handleGetSessionTasks)

@@ -286,7 +286,7 @@
     </div>
 
     <!-- SUBMIT FORM (pinned bottom) -->
-    <TaskSubmitForm class="shrink-0" @submitted="handleSubmitted" />
+    <TaskSubmitForm class="shrink-0" :preferred="preferred" @submitted="handleSubmitted" />
 
     <!-- DETAIL DRAWER -->
     <TaskDetailDrawer
@@ -308,6 +308,7 @@ import { useAISessions } from '../composables/useAISessions';
 import { currentProject } from '../composables/useProjectState';
 import { useMissionHistory } from '../composables/useMissionHistory';
 import { useWorkTasks, WORK_FILTERS } from '../composables/useWorkTasks';
+import { useSessionPreference } from '../composables/useSessionPreference';
 import { baseName as basename } from '../utils/path';
 import {
   formatContextLimit,
@@ -335,6 +336,7 @@ const inProject = <T extends { projectPath?: string }>(list: T[]): T[] =>
   currentProject.value === null ? list : list.filter((x) => x.projectPath === currentProject.value);
 const tasks = computed(() => inProject(allTasks.value));
 const sessions = computed(() => inProject(allSessions.value));
+const preferred = useSessionPreference(sessions);
 
 // --- Work filter (Active Work section) ---
 const workFilters = WORK_FILTERS;

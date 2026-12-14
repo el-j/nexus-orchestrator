@@ -529,6 +529,20 @@ describe('getRouting, delegateToNexus, terminateAISession', () => {
   });
 });
 
+describe('setAISessionPreference', () => {
+  it('calls PATCH /api/ai-sessions/{id} with the provider and model', async () => {
+    fetchMock.mockImplementationOnce(() => reply(200, { id: 's 1', preferredProvider: 'Ollama' }));
+    expect(await api.setAISessionPreference('s 1', 'Ollama', 'qwen')).toMatchObject({
+      preferredProvider: 'Ollama',
+    });
+    expect(lastCall()).toMatchObject({
+      method: 'PATCH',
+      path: '/api/ai-sessions/s%201',
+      body: { preferredProvider: 'Ollama', preferredModel: 'qwen' },
+    });
+  });
+});
+
 describe('getPolicy and setPolicy', () => {
   it('reads GET /api/policy and writes PUT /api/policy for the project', async () => {
     const reply1 = { found: true, policy: { quotaThreshold: 0.8 } };

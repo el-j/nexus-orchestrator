@@ -32,6 +32,8 @@ var addedColumns = []addedColumn{
 	{"ai_sessions", "tokens_used", "INTEGER NOT NULL DEFAULT 0"},
 	{"ai_sessions", "last_message", "TEXT NOT NULL DEFAULT ''"},
 	{"ai_sessions", "pid", "INTEGER NOT NULL DEFAULT 0"},
+	{"ai_sessions", "preferred_provider", "TEXT NOT NULL DEFAULT ''"},
+	{"ai_sessions", "preferred_model", "TEXT NOT NULL DEFAULT ''"},
 	{"discovered_agents", "pid", "INTEGER NOT NULL DEFAULT 0"},
 	{"llm_usage", "project_path", "TEXT NOT NULL DEFAULT ''"},
 }

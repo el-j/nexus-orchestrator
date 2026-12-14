@@ -96,7 +96,7 @@ Reload the VS Code window after saving the configuration.
 | ----------------- | ------------------------------------------ |
 | `list_workspaces` | List daemon roots and stable workspace IDs |
 
-### AI Sessions (5)
+### AI Sessions (6)
 
 | Tool                          | Description                                                            |
 | ----------------------------- | ---------------------------------------------------------------------- |
@@ -104,6 +104,7 @@ Reload the VS Code window after saving the configuration.
 | `get_ai_sessions`             | Return all external AI agent sessions registered with this daemon      |
 | `deregister_ai_session`       | Soft-disconnect an AI agent session without killing process            |
 | `heartbeat_ai_session`        | Refresh last-activity timestamp of an AI session to keep it alive      |
+| `set_ai_session_preference`   | Choose the provider and model that do an AI session's work (empty provider clears it) |
 | `purge_disconnected_sessions` | Delete all disconnected AI sessions inactive for > 2 hours             |
 
 ### Providers (7)

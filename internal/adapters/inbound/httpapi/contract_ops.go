@@ -55,6 +55,7 @@ var operationMeta = map[string]opMeta{
 	"GET /api/ai-sessions":                 {summary: "List agent sessions", tag: "agents", resp: []domain.AISession{}},
 	"DELETE /api/ai-sessions":              {summary: "Purge sessions that have been disconnected for a long time", tag: "agents", resp: purgedReply{}},
 	"GET /api/ai-sessions/discovered":      {summary: "List agent tools found on this machine", tag: "agents", resp: []domain.DiscoveredAgent{}},
+	"PATCH /api/ai-sessions/{id}":          {summary: "Choose the provider and model that do a session's work", tag: "agents", req: sessionPreferenceRequest{}, resp: domain.AISession{}},
 	"DELETE /api/ai-sessions/{id}":         {summary: "Deregister a session", tag: "agents", status: http.StatusNoContent},
 	"POST /api/ai-sessions/{id}/heartbeat": {summary: "Keep a session alive", tag: "agents", status: http.StatusNoContent},
 	"POST /api/ai-sessions/{id}/terminate": {summary: "End a session; force kills a process that does not stop", tag: "agents", status: http.StatusNoContent, req: terminateRequest{}},

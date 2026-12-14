@@ -54,8 +54,13 @@ func (o *OrchestratorService) routeChain(chain []ports.LLMClient, task domain.Ta
 
 // stepUp returns the provider that should correct a failed verification instead of cur: the nearest
 // rung above cur's that is not cooling down. Without a ladder it is the next candidate of the chain
-// (see nextCandidate). It returns cur when cur is not on the ladder or already on its top rung.
+// (see nextCandidate). It returns cur when cur is not on the ladder or already on its top rung, and
+// always when the task pinned its provider: the operator chose who does the work, and the chain behind
+// a pinned provider holds whatever else answers, which may be a weaker model.
 func (o *OrchestratorService) stepUp(run *runHandle, cur ports.LLMClient) ports.LLMClient {
+	if run.pinned {
+		return cur
+	}
 	if len(run.ladder) == 0 {
 		return o.nextCandidate(run, cur)
 	}
@@ -71,7 +76,7 @@ func (o *OrchestratorService) stepUp(run *runHandle, cur ports.LLMClient) ports.
 		if r <= here || r >= bestRung {
 			continue
 		}
-		if _, cooling := o.discovery.Cooldown(c, now); cooling {
+		if _, cooling := o.discovery.Cooldown(c, now); cooling || !o.discovery.cachedHealth(c).alive {
 			continue
 		}
 		best, bestRung = c, r
@@ -83,12 +88,13 @@ func (o *OrchestratorService) stepUp(run *runHandle, cur ports.LLMClient) ports.
 }
 
 // nextCandidate returns the candidate after cur in the task's chain that is not cooling down, so that a
-// failed verification is not corrected by the very model that just failed; cur when there is none.
+// failed verification is not corrected by the very model that just failed or by one that does not answer;
+// cur when there is none.
 func (o *OrchestratorService) nextCandidate(run *runHandle, cur ports.LLMClient) ports.LLMClient {
 	at := slices.IndexFunc(run.chain, func(c ports.LLMClient) bool { return cooldownKey(c) == cooldownKey(cur) })
 	now := time.Now()
 	for _, c := range run.chain[at+1:] { // cur always comes from the chain; were it not, the whole chain is the candidates
-		if _, cooling := o.discovery.Cooldown(c, now); !cooling {
+		if _, cooling := o.discovery.Cooldown(c, now); !cooling && o.discovery.cachedHealth(c).alive {
 			return c
 		}
 	}

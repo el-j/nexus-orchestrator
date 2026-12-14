@@ -212,6 +212,10 @@ export interface AISession {
   createdAt: string;
   updatedAt: string;
   modelId?: string;
+  /** The provider that does this session's work; its tasks that name no provider run on it. */
+  preferredProvider?: string;
+  /** The model of the preferred provider. */
+  preferredModel?: string;
 }
 
 /** An agent found on the machine by the system scanner. */

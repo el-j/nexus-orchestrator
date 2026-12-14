@@ -133,6 +133,7 @@ func (o *OrchestratorService) processNext() bool {
 	var ladder []string
 	chain, ladder = o.routeChain(chain, task)
 	run.setRoute(chain, ladder)
+	run.pinned = task.ProviderName != ""
 	o.emit(task.ID, domain.StatusProcessing)
 
 	prompt, sessionHistory, err := o.prepareChatPrompt(task)

@@ -1,7 +1,8 @@
 <!--
   Collapsible form to submit a task, save it as a draft or add it to the backlog. Covers project,
   target file, instruction, command, provider/model routing, priority, tags and agentic mode.
-  Emits: submitted(id) after a task has been accepted by the daemon.
+  Props: preferred (the provider and model of an agent session, preselected until the operator picks
+  something else). Emits: submitted(id) after a task has been accepted by the daemon.
 -->
 <template>
   <div class="border-t border-white/5 bg-[#0a0a10] p-4">
@@ -71,14 +72,14 @@
         <div class="grid grid-cols-2 gap-2">
           <UiSelect
             v-model="form.ProviderName"
-            :options="providerOptions"
+            :options="providerChoices"
             label="Provider"
             placeholder="Auto (best available)"
             class="text-xs"
           />
           <UiSelect
             v-model="form.ModelID"
-            :options="modelOptions"
+            :options="modelChoices"
             label="Model"
             placeholder="Default model"
             :disabled="!form.ProviderName"
@@ -199,13 +200,15 @@
 
 <script setup lang="ts">
 import UiIcon from '../ui/UiIcon.vue';
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { providerOptions, modelOptions } from '../utils/providerOptions';
 import UiButton from '../ui/UiButton.vue';
 import UiSelect from '../ui/UiSelect.vue';
 import { useToast } from '../composables/useToast';
 import { submitTask, createDraft } from '../types/wails';
 import { useProviders } from '../composables/useProviders';
 
+const props = defineProps<{ preferred?: { provider: string; model: string } }>();
 const emit = defineEmits<{ submitted: [id: string] }>();
 
 const toast = useToast();
@@ -232,18 +235,8 @@ const priorityOptions = [
   { label: '🟢 Low', value: 3 },
 ];
 
-const providerOptions = computed(() => [
-  { label: 'Auto (best available)', value: '' },
-  ...providers.value.map((p) => ({ label: p.name, value: p.name })),
-]);
-
-const modelOptions = computed(() => {
-  const selected = providers.value.find((p) => p.name === form.ProviderName);
-  return [
-    { label: 'Default model', value: '' },
-    ...(selected?.models ?? []).map((m) => ({ label: m, value: m })),
-  ];
-});
+const providerChoices = computed(() => providerOptions(providers.value));
+const modelChoices = computed(() => modelOptions(providers.value, form.ProviderName));
 
 // --- Form state ---
 
@@ -259,27 +252,38 @@ interface FormState {
   Agentic: boolean;
 }
 
-function defaultForm(): FormState {
+function defaultForm(preferred?: { provider: string; model: string }): FormState {
   return {
     ProjectPath: '',
     TargetFile: '',
     Instruction: '',
     Command: 'auto',
-    ProviderName: '',
-    ModelID: '',
+    ProviderName: preferred?.provider ?? '',
+    ModelID: preferred?.model ?? '',
     Priority: 2,
     Tags: [],
     Agentic: false,
   };
 }
 
-const form = reactive<FormState>(defaultForm());
+const form = reactive<FormState>(defaultForm(props.preferred));
+
+// A new preference replaces the provider and model unless the operator has picked others meanwhile.
+watch(
+  () => props.preferred,
+  (next, prev) => {
+    if (form.ProviderName === (prev?.provider ?? '') && form.ModelID === (prev?.model ?? '')) {
+      form.ProviderName = next?.provider ?? '';
+      form.ModelID = next?.model ?? '';
+    }
+  },
+);
 
 function resetForm() {
   submitted.value = false;
   tagInput.value = '';
   splitOpen.value = false;
-  Object.assign(form, defaultForm());
+  Object.assign(form, defaultForm(props.preferred));
 }
 
 // --- Tag helpers ---

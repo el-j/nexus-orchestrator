@@ -107,6 +107,9 @@ type runHandle struct {
 	// (nil without one); a failed verification steps up the ladder (see stepUp).
 	chain  []ports.LLMClient
 	ladder []string
+	// pinned is true when the task names its provider: a failed verification is then corrected by that
+	// provider again, never by another one.
+	pinned bool
 	// routeMu guards chain and ladder: the worker sets them while Auto-Mode reads the chain.
 	routeMu sync.Mutex
 }

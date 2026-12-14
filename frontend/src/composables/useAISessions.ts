@@ -6,11 +6,14 @@ import {
   purgeDisconnectedSessions,
   delegateToNexus,
   terminateAISession,
+  setAISessionPreference,
 } from '../types/wails';
 import { usePolledLoad } from './usePolledLoad';
+import { useToast } from './useToast';
 
 /** Reactive list of AI sessions with register/deregister/purge actions, refreshed on SSE events. */
 export function useAISessions() {
+  const toast = useToast();
   const sessions = ref<AISession[]>([]);
   const error = ref<string | null>(null);
   async function refresh() {
@@ -40,6 +43,23 @@ export function useAISessions() {
     await refresh();
   }
 
+  /**
+   * Chooses the provider and model that do a session's work (empty provider = Auto) and refreshes the
+   * list. A refusal, for example a provider that is not registered, is shown as a toast.
+   */
+  async function setPreference(id: string, provider: string, model: string) {
+    try {
+      await setAISessionPreference(id, provider, model);
+    } catch (e) {
+      toast.add({
+        severity: 'error',
+        summary: 'Could not save the provider',
+        detail: e instanceof Error ? e.message : undefined,
+      });
+    }
+    await refresh();
+  }
+
   async function purgeDisconnected() {
     await purgeDisconnectedSessions();
     await refresh();
@@ -47,5 +67,15 @@ export function useAISessions() {
 
   const { loading } = usePolledLoad(refresh, 'ai_session_changed');
 
-  return { sessions, loading, error, refresh, deregister, delegate, terminate, purgeDisconnected };
+  return {
+    sessions,
+    loading,
+    error,
+    refresh,
+    deregister,
+    delegate,
+    terminate,
+    setPreference,
+    purgeDisconnected,
+  };
 }

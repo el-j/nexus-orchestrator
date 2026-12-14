@@ -461,6 +461,26 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "sessions",
+      "summary": "List agent sessions and choose the provider that does their work"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "sessions list",
+      "summary": "List the agent sessions with their preferred provider and model"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "sessions set",
+      "summary": "Choose the provider (and model) whose tasks of this session run on; tasks that name a provider keep it",
+      "flags": [
+        "clear",
+        "model",
+        "provider"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
       "command": "update",
       "summary": "Update mutable fields on an existing task",
       "flags": [
@@ -838,6 +858,10 @@
     {
       "id": "nexus.sendCurrentContext",
       "title": "Nexus: Send Current Context To Queue"
+    },
+    {
+      "id": "nexus.setSessionProvider",
+      "title": "Choose Provider for this Agent"
     },
     {
       "id": "nexus.showActivityLog",

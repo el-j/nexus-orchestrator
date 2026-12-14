@@ -754,6 +754,31 @@
       "brainServer": false
     },
     {
+      "name": "set_ai_session_preference",
+      "description": "Choose the provider and model that do the work of an AI session: its tasks that name no provider run on them. Omit provider to clear the choice.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Model of that provider (optional; needs provider)."
+          },
+          "provider": {
+            "type": "string",
+            "description": "Name of a registered provider (see get_providers); empty clears the choice."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "ID of the AI session."
+          }
+        },
+        "required": [
+          "session_id"
+        ]
+      },
+      "brainServer": false
+    },
+    {
       "name": "purge_disconnected_sessions",
       "description": "Delete all AI sessions with status 'disconnected' that have been inactive for more than 2 hours. Returns the number purged.",
       "inputSchema": {

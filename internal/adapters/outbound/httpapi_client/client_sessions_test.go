@@ -201,3 +201,24 @@ func TestClient_DelegateToNexus(t *testing.T) {
 		t.Error("expected error on 500, got nil")
 	}
 }
+
+func TestClient_SetAISessionPreference(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPatch || r.URL.Path != "/api/ai-sessions/s%201" && r.URL.EscapedPath() != "/api/ai-sessions/s%201" {
+			http.Error(w, "wrong request", http.StatusNotFound)
+			return
+		}
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["preferredProvider"] != "Ollama" || body["preferredModel"] != "qwen" {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(domain.AISession{ID: "s 1", PreferredProvider: "Ollama", PreferredModel: "qwen"}) //nolint:errcheck
+	}))
+	defer srv.Close()
+	got, err := httpapi_client.NewClient(srv.URL).SetAISessionPreference(context.Background(), "s 1", "Ollama", "qwen")
+	if err != nil || got.PreferredProvider != "Ollama" || got.PreferredModel != "qwen" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
