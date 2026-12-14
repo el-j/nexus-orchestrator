@@ -168,20 +168,10 @@ func TestHoldReleased_AWaitingTaskWhoseProvidersCannotBeResolvedStaysPut(t *test
 	}
 }
 
-// flipLLM answers the first liveness probe and then goes down, as a provider that stops between the
-// router's cached check and the moment the engine asks.
-type flipLLM struct {
-	*scriptLLM
-	pings int
-}
-
-func (f *flipLLM) Ping(context.Context) bool {
-	f.pings++
-	return f.pings == 1
-}
-
+// The router and the engine read the same health cache (see aliveFor), so a provider cannot be alive for
+// one and down for the other; a model whose only provider is down is reported by name.
 func TestResolveChain_NamesTheModelWhenTheOnlyProviderServingItWentDown(t *testing.T) {
-	llm := &flipLLM{scriptLLM: &scriptLLM{name: "p", alive: true, model: "big", models: []string{"big"}}}
+	llm := &scriptLLM{name: "p", alive: false, model: "big", models: []string{"big"}}
 	orch := services.NewOrchestrator(services.NewDiscoveryService(llm), newFaultyRepo(), &noopWriter{}, nil, services.WithDisableBackgroundWorkers())
 	t.Cleanup(orch.Stop)
 	_, err := orch.ResolveChain(domain.Task{ModelID: "big"})
