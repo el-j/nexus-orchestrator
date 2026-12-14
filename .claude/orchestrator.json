@@ -2,8 +2,8 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 724,
-    "nextPlanId": 89
+    "nextTaskId": 727,
+    "nextPlanId": 90
   },
   "activePlanId": "PLAN-088",
   "plans": {
@@ -108,6 +108,12 @@
       "title": "Reach Nexus by a name: nexus.localhost and <vm>.orb.local",
       "status": "active",
       "tasks": ["TASK-720", "TASK-721", "TASK-722", "TASK-723"]
+    },
+    "PLAN-089": {
+      "id": "PLAN-089",
+      "title": "Choose the provider per agent session; make unpinned routing predictable",
+      "status": "active",
+      "tasks": ["TASK-724", "TASK-725", "TASK-726"]
     }
   },
   "tasks": {
