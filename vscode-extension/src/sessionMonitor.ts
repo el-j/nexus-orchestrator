@@ -5,7 +5,7 @@
 
 import * as vscode from 'vscode';
 import { NexusClient } from './nexusClient';
-import { getNexusActivityChannel, logNexusActivity } from './activityLog';
+import { logNexusActivity } from './activityLog';
 
 /** Registers this window as an AI session and keeps it alive with heartbeats, re-registering if the daemon forgot it. */
 export class SessionMonitor {
@@ -15,14 +15,11 @@ export class SessionMonitor {
   private heartbeatTimer: NodeJS.Timeout | undefined;
   private claimTimer: NodeJS.Timeout | undefined;
   private modelChangeListener: vscode.Disposable | undefined;
-  private readonly outputChannel: vscode.OutputChannel;
 
   constructor(
     private readonly client: NexusClient,
     private readonly context: vscode.ExtensionContext,
-  ) {
-    this.outputChannel = getNexusActivityChannel();
-  }
+  ) {}
 
   async start(): Promise<void> {
     if (this.started) {

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Node packages (frontend, docs, vscode-extension, github-action) are linted with oxlint instead of ESLint: one `.oxlintrc.json` per package with the rules the ESLint configs enforced (no `any`, no unused code, `@ts-ignore` banned, the Vue rules), the same ignore lists, and a lint that runs in about a quarter of a second. `make nice` now runs it too, and `scripts/check-oxlint-rules.sh` (also a CI step) proves that each package still reports a seeded `any` and an unused variable. oxlint found two unused class members in the extension, which are removed. Rules without an oxlint equivalent (`eslint-plugin-vue` style checks beyond its correctness set) are no longer enforced; the type-check still covers unused locals and parameters.
 - Every REST reply has a named type, used by the handler and described in `docs/contract/openapi.json`; a test fails when a new operation answers an undescribed object.
 - Desktop app icons are derived from the project logo instead of the Wails template.
 - `.claude` agent and command docs name the Go and Wails versions in use; a test keeps live docs in step with `go.mod`.

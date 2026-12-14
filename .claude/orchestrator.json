@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 728,
-    "nextPlanId": 90
+    "nextTaskId": 729,
+    "nextPlanId": 91
   },
-  "activePlanId": "PLAN-088",
+  "activePlanId": "PLAN-090",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -114,6 +114,12 @@
       "title": "Choose the provider per agent session; make unpinned routing predictable",
       "status": "active",
       "tasks": ["TASK-724", "TASK-725", "TASK-726", "TASK-727"]
+    },
+    "PLAN-090": {
+      "id": "PLAN-090",
+      "title": "Replace ESLint with oxlint",
+      "status": "active",
+      "tasks": ["TASK-728"]
     }
   },
   "tasks": {
