@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 729,
-    "nextPlanId": 91
+    "nextTaskId": 735,
+    "nextPlanId": 92
   },
-  "activePlanId": "PLAN-090",
+  "activePlanId": "PLAN-091",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -120,6 +120,12 @@
       "title": "Replace ESLint with oxlint",
       "status": "active",
       "tasks": ["TASK-728"]
+    },
+    "PLAN-091": {
+      "id": "PLAN-091",
+      "title": "Redesign Mission Control: a live overview of the missions being worked on right now",
+      "status": "active",
+      "tasks": ["TASK-729", "TASK-730", "TASK-731", "TASK-732", "TASK-733", "TASK-734"]
     }
   },
   "tasks": {
