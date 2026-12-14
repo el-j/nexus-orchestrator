@@ -197,6 +197,15 @@ export class NexusClient extends NexusTransport {
     return true;
   }
 
+  /**
+   * Choose the provider and model that do a session's work (an empty provider clears the choice).
+   * Rejects with the daemon's reason, for example when the provider is not registered.
+   */
+  async setSessionPreference(id: string, provider: string, model: string): Promise<AISession> {
+    const body = { preferredProvider: provider, preferredModel: model };
+    return this.patch(`/api/ai-sessions/${encodeURIComponent(id)}`, body, AISessionSchema);
+  }
+
   /** Return all registered AI sessions. */
   async getAISessions(): Promise<AISession[]> {
     return this.get('/api/ai-sessions', z.array(AISessionSchema));

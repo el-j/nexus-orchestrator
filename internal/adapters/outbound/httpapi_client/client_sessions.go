@@ -32,7 +32,7 @@ func (r *Client) DeregisterAISession(ctx context.Context, id string) error {
 // SetAISessionPreference sets the provider and model that do a session's work; empty values clear it.
 func (r *Client) SetAISessionPreference(ctx context.Context, id, provider, model string) (domain.AISession, error) {
 	body := map[string]string{"preferredProvider": provider, "preferredModel": model}
-	return fetch[domain.AISession](ctx, r, call{op: "set ai session preference", method: http.MethodPatch, path: "/api/ai-sessions/" + esc(id), body: body})
+	return fetch[domain.AISession](ctx, r, call{op: "set ai session preference", method: http.MethodPatch, path: "/api/ai-sessions/" + esc(id), body: body, notFound: true})
 }
 
 // TerminateAISession asks the daemon to stop the agent process behind a session.

@@ -92,18 +92,19 @@ func TestNotFoundIsMappedToErrNotFoundWhereCallersRely_OnIt(t *testing.T) {
 	ctx := context.Background()
 
 	checks := map[string]func() error{
-		"GetTask":              func() error { _, err := c.GetTask("x"); return err },
-		"CancelTask":           func() error { return c.CancelTask("x") },
-		"PromoteTask":          func() error { _, err := c.PromoteTask("x"); return err },
-		"UpdateTask":           func() error { _, err := c.UpdateTask("x", domain.Task{}); return err },
-		"PromoteProvider":      func() error { return c.PromoteProvider(ctx, "x") },
-		"ClaimTask":            func() error { _, err := c.ClaimTask(ctx, "x", "s"); return err },
-		"HeartbeatTask":        func() error { return c.HeartbeatTask(ctx, "x", "s") },
-		"UpdateTaskStatus":     func() error { _, err := c.UpdateTaskStatus(ctx, "x", "s", domain.StatusCompleted, ""); return err },
-		"DelegateToNexus":      func() error { _, err := c.DelegateToNexus(ctx, "x"); return err },
-		"RemoveProvider":       func() error { return c.RemoveProvider("x") },
-		"RemoveProviderConfig": func() error { return c.RemoveProviderConfig(ctx, "x") },
-		"DeregisterAISession":  func() error { return c.DeregisterAISession(ctx, "x") },
+		"GetTask":                func() error { _, err := c.GetTask("x"); return err },
+		"CancelTask":             func() error { return c.CancelTask("x") },
+		"PromoteTask":            func() error { _, err := c.PromoteTask("x"); return err },
+		"UpdateTask":             func() error { _, err := c.UpdateTask("x", domain.Task{}); return err },
+		"PromoteProvider":        func() error { return c.PromoteProvider(ctx, "x") },
+		"ClaimTask":              func() error { _, err := c.ClaimTask(ctx, "x", "s"); return err },
+		"HeartbeatTask":          func() error { return c.HeartbeatTask(ctx, "x", "s") },
+		"UpdateTaskStatus":       func() error { _, err := c.UpdateTaskStatus(ctx, "x", "s", domain.StatusCompleted, ""); return err },
+		"DelegateToNexus":        func() error { _, err := c.DelegateToNexus(ctx, "x"); return err },
+		"RemoveProvider":         func() error { return c.RemoveProvider("x") },
+		"RemoveProviderConfig":   func() error { return c.RemoveProviderConfig(ctx, "x") },
+		"DeregisterAISession":    func() error { return c.DeregisterAISession(ctx, "x") },
+		"SetAISessionPreference": func() error { _, err := c.SetAISessionPreference(ctx, "x", "p", ""); return err },
 	}
 	for name, call := range checks {
 		if err := call(); !errors.Is(err, domain.ErrNotFound) {

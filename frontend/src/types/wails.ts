@@ -193,6 +193,18 @@ export async function delegateToNexus(
   );
 }
 
+/** Chooses the provider and model that do a session's work; an empty provider clears the choice. */
+export async function setAISessionPreference(
+  id: string,
+  preferredProvider: string,
+  preferredModel: string,
+): Promise<AISession> {
+  return request<AISession>('PATCH', `/api/ai-sessions/${q(id)}`, {
+    preferredProvider,
+    preferredModel,
+  });
+}
+
 /** Terminates an external AI session process. */
 export async function terminateAISession(id: string, force = false): Promise<void> {
   await request('POST', `/api/ai-sessions/${q(id)}/terminate`, { force });

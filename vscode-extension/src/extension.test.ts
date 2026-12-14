@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionProviderCommand } from './commands/setSessionProvider';
 
 const h = vi.hoisted(() => {
   const commands = new Map<string, (...a: unknown[]) => unknown>();
@@ -8,8 +9,7 @@ const h = vi.hoisted(() => {
     commands,
     treeProviders: new Map<string, unknown>(),
     configListener: undefined as
-      | undefined
-      | ((e: { affectsConfiguration(k: string): boolean }) => void),
+      undefined | ((e: { affectsConfiguration(k: string): boolean }) => void),
     config: {} as Record<string, unknown>,
     folders: [{ uri: { fsPath: '/workspace' } }] as Array<{ uri: { fsPath: string } }> | undefined,
     ui: {
@@ -211,6 +211,7 @@ vi.mock('./commands', () => ({
 }));
 vi.mock('./commands/capabilities', () => ({ showCapabilitiesCommand: h.fns.showCapabilities }));
 vi.mock('./commands/delegateToNexus', () => ({ delegateToNexusCommand: h.fns.delegate }));
+vi.mock('./commands/setSessionProvider', () => ({ setSessionProviderCommand: vi.fn() }));
 
 type Ctx = { subscriptions: Array<{ dispose(): void }> };
 let ctx: Ctx;
@@ -552,6 +553,8 @@ describe('delegation commands', () => {
     const item = {};
     call('nexus.delegateToNexus', item);
     expect(h.fns.delegate).toHaveBeenCalledWith(C('client'), item);
+    call('nexus.setSessionProvider', item);
+    expect(setSessionProviderCommand).toHaveBeenCalledWith(C('client'), item);
   });
 
   it('delegateAll delegates every active, not-yet-delegated session', async () => {

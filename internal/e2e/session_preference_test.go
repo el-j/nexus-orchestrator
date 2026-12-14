@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -85,6 +86,15 @@ func TestDaemonRunsTasksOfASessionOnItsPreferredProvider(t *testing.T) {
 	if p, _ := providerOf(second, draft(second, nil)); p != provider {
 		t.Errorf("the preference did not survive a restart: %q", p)
 	}
+
+	// The MCP tool and the command line set and show the same choice.
+	if got := second.mustTool("set_ai_session_preference", map[string]any{"session_id": session.ID, "provider": provider, "model": "fake-coder"}); got["preferredModel"] != "fake-coder" {
+		t.Errorf("set_ai_session_preference = %v", got)
+	}
+	if out := runCLI(t, "nexus-cli", second.http, "sessions", "list"); !strings.Contains(out, provider+" / fake-coder") {
+		t.Errorf("nexus-cli sessions list does not show the choice:\n%s", out)
+	}
+	runCLI(t, "nexus-cli", second.http, "sessions", "set", session.ID, "--clear")
 
 	var cleared struct {
 		PreferredProvider string `json:"preferredProvider"`

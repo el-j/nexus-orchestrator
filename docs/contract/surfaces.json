@@ -860,6 +860,10 @@
       "title": "Nexus: Send Current Context To Queue"
     },
     {
+      "id": "nexus.setSessionProvider",
+      "title": "Choose Provider for this Agent"
+    },
+    {
       "id": "nexus.showActivityLog",
       "title": "Nexus: Show Activity Log"
     },

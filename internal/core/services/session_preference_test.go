@@ -5,7 +5,11 @@ import (
 	"errors"
 	"testing"
 
+	"nexus-orchestrator/internal/adapters/outbound/fs_writer"
+	"nexus-orchestrator/internal/adapters/outbound/repo_sqlite"
 	"nexus-orchestrator/internal/core/domain"
+	"nexus-orchestrator/internal/core/ports"
+	"nexus-orchestrator/internal/core/services"
 )
 
 // registerSession registers an agent session and returns it.
@@ -141,6 +145,59 @@ func TestTaskInheritsSessionPreference(t *testing.T) {
 		got := submit(t, "no-such-session", "")
 		if got.ProviderName != "" {
 			t.Fatalf("provider %q", got.ProviderName)
+		}
+	})
+}
+
+// saveFailsRepo is a session store that knows one session and refuses to save.
+type saveFailsRepo struct {
+	ports.AISessionRepository
+}
+
+func (saveFailsRepo) GetAISessionByID(context.Context, string) (domain.AISession, error) {
+	return domain.AISession{ID: "s1", PreferredProvider: "MockLLM"}, nil
+}
+func (saveFailsRepo) SaveAISession(context.Context, domain.AISession) error {
+	return errors.New("disk full")
+}
+
+func TestSessionPreferenceNeedsAStore(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	newBare := func() *services.OrchestratorService {
+		repo, err := repo_sqlite.New(":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = repo.Close() })
+		orch := services.NewOrchestrator(services.NewDiscoveryService(&mockLLM{}), repo, fs_writer.New(), repo_sqlite.NewSessionRepo(repo))
+		t.Cleanup(orch.Stop)
+		return orch
+	}
+
+	t.Run("setting a preference without a session store fails", func(t *testing.T) {
+		t.Parallel()
+		if _, err := newBare().SetAISessionPreference(ctx, "s1", "MockLLM", ""); err == nil {
+			t.Fatal("want an error")
+		}
+	})
+	t.Run("a task of a session is submitted unchanged without a session store", func(t *testing.T) {
+		t.Parallel()
+		orch := newBare()
+		id, err := orch.SubmitTask(domain.Task{TargetFile: "a.txt", Instruction: "x", ProjectPath: t.TempDir(), AISessionID: "s1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := orch.GetTask(id); got.ProviderName != "" {
+			t.Fatalf("provider %q", got.ProviderName)
+		}
+	})
+	t.Run("a store that cannot save fails the call", func(t *testing.T) {
+		t.Parallel()
+		orch := newTestOrchestratorWithAISessionRepo(t)
+		orch.SetAISessionRepo(saveFailsRepo{})
+		if _, err := orch.SetAISessionPreference(ctx, "s1", "MockLLM", ""); err == nil {
+			t.Fatal("want the save error")
 		}
 	})
 }

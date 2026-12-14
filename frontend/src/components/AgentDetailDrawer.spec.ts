@@ -155,4 +155,17 @@ describe('AgentDetailDrawer', () => {
     h.rows.value = [act({ tokensIn: undefined, tokensOut: undefined }), act()];
     expect(mountDrawer().text()).toContain('15');
   });
+
+  it('lets the operator choose the provider of the agent when it has a session', async () => {
+    const providers = [{ name: 'Ollama', active: true, activeModel: '', models: [] }];
+    const session = { id: 's1', agentName: 'claude', preferredProvider: 'Ollama' };
+    const w = mount(AgentDetailDrawer, {
+      props: { agentName: 'claude', modelVisible: true, session: session as never, providers },
+      global: { stubs: { Teleport: true, Transition: false } },
+    });
+    expect(w.text()).toContain('Provider');
+    await w.find('select[aria-label="Model"]').setValue('0');
+    expect(w.emitted('provider')).toEqual([['Ollama', '']]);
+    expect(mountDrawer().find('select').exists()).toBe(false);
+  });
 });

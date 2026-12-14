@@ -121,6 +121,11 @@
         "icon": "$(arrow-up)"
       },
       {
+        "command": "nexus.setSessionProvider",
+        "title": "Choose Provider for this Agent",
+        "icon": "$(settings-gear)"
+      },
+      {
         "command": "nexus.delegateAllSessions",
         "title": "Delegate All Active Agents"
       },
@@ -206,6 +211,11 @@
         },
         {
           "command": "nexus.delegateToNexus",
+          "when": "view == nexus.aiSessions && viewItem == aiSession",
+          "group": "inline"
+        },
+        {
+          "command": "nexus.setSessionProvider",
           "when": "view == nexus.aiSessions && viewItem == aiSession",
           "group": "inline"
         },

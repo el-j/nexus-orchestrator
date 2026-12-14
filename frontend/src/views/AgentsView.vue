@@ -143,7 +143,9 @@
                 v-for="s in filteredSessions"
                 :key="s.id"
                 :session="s"
+                :providers="providers"
                 @open="openDrawer(s.agentName)"
+                @provider="(p, m) => setPreference(s.id, p, m)"
                 @disconnect="deregister(s.id)"
                 @delegate="onDelegate(s.id)"
                 @terminate="terminate(s.id)"
@@ -249,6 +251,9 @@
   <AgentDetailDrawer
     :agent-name="selectedAgent"
     :model-visible="drawerOpen"
+    :session="selectedSession"
+    :providers="providers"
+    @provider="(p, m) => selectedSession && setPreference(selectedSession.id, p, m)"
     @update:model-visible="drawerOpen = $event"
   />
 </template>
@@ -259,6 +264,7 @@ import UiErrorNotice from '../ui/UiErrorNotice.vue';
 import PageHeader from '../components/PageHeader.vue';
 import { ref, computed } from 'vue';
 import { useAISessions } from '../composables/useAISessions';
+import { useProviders } from '../composables/useProviders';
 import AgentDetailDrawer from '../components/AgentDetailDrawer.vue';
 import AgentActivityTab from '../components/AgentActivityTab.vue';
 import SessionCard from '../components/SessionCard.vue';
@@ -267,8 +273,18 @@ import { shortPath as shortWorkingDir } from '../utils/path';
 import { relativeTime } from '../utils/time';
 import { currentProject } from '../composables/useProjectState';
 
-const { sessions, loading, error, refresh, deregister, delegate, terminate, purgeDisconnected } =
-  useAISessions();
+const {
+  sessions,
+  loading,
+  error,
+  refresh,
+  deregister,
+  delegate,
+  terminate,
+  setPreference,
+  purgeDisconnected,
+} = useAISessions();
+const { providers } = useProviders();
 
 const delegationInstruction = ref('');
 
@@ -359,6 +375,9 @@ function shortModelName(id: string): string {
 }
 
 const selectedAgent = ref('');
+const selectedSession = computed(() =>
+  sessions.value.find((s) => s.agentName === selectedAgent.value),
+);
 const drawerOpen = ref(false);
 function openDrawer(agentName: string) {
   selectedAgent.value = agentName;

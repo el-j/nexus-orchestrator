@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`.
+- An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`. The Agents page chooses it from the session card and the agent drawer (Auto first, naming the provider Auto would pick now), the task form preselects the choice of the most recently active session of the project, and the VS Code extension has `Choose Provider for this Agent` on each session of the AI Sessions view.
 
 ### Fixed
 

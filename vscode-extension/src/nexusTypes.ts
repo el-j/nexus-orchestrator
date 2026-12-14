@@ -115,6 +115,9 @@ export interface AISession {
   delegationTimestamp?: string;
   agentCapabilities?: string[];
   detectionMethod?: string;
+  /** The provider (and model) that do this session's work; its tasks that name none run on them. */
+  preferredProvider?: string;
+  preferredModel?: string;
 }
 
 /** An agent found on the machine by the daemon's system scanner. */
@@ -275,11 +278,7 @@ export interface KnowledgePurgeResult {
 
 /** What a refresh found for one source of knowledge. */
 export type KnowledgeRefreshStatus =
-  | 'unchanged'
-  | 'changed'
-  | 'missing'
-  | 'failed'
-  | 'not-refreshable';
+  'unchanged' | 'changed' | 'missing' | 'failed' | 'not-refreshable';
 
 /** The state of one source in a refresh. */
 export interface KnowledgeSourceReport {

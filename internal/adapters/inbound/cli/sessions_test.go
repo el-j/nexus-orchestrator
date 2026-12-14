@@ -31,12 +31,13 @@ func TestSessionsList(t *testing.T) {
 	orch := &sessionsOrch{list: []domain.AISession{
 		{ID: "s1", AgentName: "Copilot", Status: domain.SessionStatusActive, PreferredProvider: "Claude", PreferredModel: "opus"},
 		{ID: "s2", AgentName: "Cursor", Status: domain.SessionStatusActive},
+		{ID: "s3", AgentName: "Zed", Status: domain.SessionStatusIdle, PreferredProvider: "Ollama"},
 	}}
 	out, err := execute(orch, nil, "sessions", "list")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"s1", "Copilot", "Claude / opus", "s2", "Cursor", "—"} {
+	for _, want := range []string{"s1", "Copilot", "Claude / opus", "s2", "Cursor", "—", "s3", "Zed", "Ollama"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list output misses %q:\n%s", want, out)
 		}
