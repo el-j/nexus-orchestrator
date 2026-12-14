@@ -200,6 +200,9 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: The lint of every Node package still reports a seeded mistake
+        run: scripts/check-oxlint-rules.sh
+
       - name: Exported declarations are documented
         working-directory: frontend
         run: npm run check:docs

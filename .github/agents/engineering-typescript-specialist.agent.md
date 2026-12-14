@@ -156,7 +156,7 @@ describe('loadConfig', () => {
 3. **Named exports** for libraries — default exports only for framework components (Vue SFCs)
 4. **`.js` extensions in imports** (ESM): `import { foo } from './bar.js'`
 5. **Vitest, not Jest** — `vi.fn()`, not `jest.fn()`
-6. **Biome or ESLint must pass** before committing
+6. **oxlint must pass** (`npm run lint`) before committing
 7. **`npm ci`** — never `npm install` in CI
 
 ## 🛠️ Implementation Process

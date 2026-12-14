@@ -49,7 +49,7 @@ Dark mode: `dark:` prefix — always include it when using light-specific colors
 4. **Accessible markup** — semantic HTML, ARIA where needed, keyboard navigation
 5. **`v-for` requires `:key`** — always use a stable, unique key
 6. **`v-if` beats `v-show`** for conditionally mounted content; `v-show` for frequently toggled content
-7. **Lint before commit**: `npm run lint` (Biome or ESLint)
+7. **Lint before commit**: `npm run lint` (oxlint)
 8. **Test coverage** for business logic and complex computed properties
 
 ## 🛠️ Implementation Process
