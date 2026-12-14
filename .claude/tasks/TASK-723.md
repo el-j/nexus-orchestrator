@@ -24,6 +24,10 @@ Part of PLAN-088. With TASK-720 the daemon answers at http://nexus.localhost:639
 - Tests first: choosing the port (80 free, 80 busy, all of 8080-8099 busy, explicit port busy), routing of /mcp vs REST, SSE streaming through the proxy, Host/Origin pass-through (a foreign Host is still 403), shutdown. An e2e test starts the real daemon with `NEXUS_PROXY=auto` and calls /api/health through the reported port.
 - Docs: add a section to docs/reach-by-name.md (written by TASK-722) and a row to the env tables; CHANGELOG.
 
+## Also in this task (doc facts, checked by hand on 2026-12-14)
+
+In docs/reach-by-name.md replace the sentence that says the VM URL result is not recorded with this result: a daemon built from this branch ran in the OrbStack VM `nexus-desktop-qa` with `NEXUS_LISTEN_ADDR=0.0.0.0:64987`, both tokens set and `NEXUS_ALLOWED_HOSTS`/`NEXUS_ALLOWED_ORIGINS=*.orb.local`. From the Mac: `http://nexus-desktop-qa.orb.local:64987/api/health` answered 200 (health is open by design), `/api/providers` answered 401 without the token and 200 with it, an `Origin` of `http://evil.example` got 403 and an `Origin` of `http://nexus-desktop-qa.orb.local:64987` got 200. Use ports other than 63987/63988 in the VM: OrbStack forwards a VM's localhost ports to the Mac, so a VM daemon on the default ports can clash with a daemon on the Mac. Remove the sentence that says a URL without a port is not built once the proxy exists.
+
 ## Acceptance criteria
 
 - [ ] With `NEXUS_PROXY=auto`, `curl -H 'Host: nexus.localhost' http://127.0.0.1:<reported port>/api/health` answers 200 and the reported port is the one listening.

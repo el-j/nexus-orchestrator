@@ -15,7 +15,7 @@ Part of PLAN-089: the operator must be able to choose which provider does the wo
 
 ## Scope
 
-- Reproduce: `nexus-cli routing --project <p> --role coder` lists vscode-copilot-claude-sonnet-5.5 first and the project policy has ladder coder=vscode-copilot-claude-sonnet-5.5/\*, yet a task submitted with `nexus-submit --agentic --role coder` and no --provider ran on LM Studio (qwen/qwen3.8-27b). Find why the run and the preview disagree (provider chain in resolveProviderWithFallback, agentic path, liveness check of the vscode-copilot bridge providers), write a failing test, fix it so the preview and the run use the same order, and show the chosen provider and the reason in the task log.
+- Reproduce: `nexus-cli routing --project <p> --role coder` lists vscode-copilot-claude-sonnet-5.5 first and the project policy has ladder coder=vscode-copilot-claude-sonnet-5.5/\*, yet a task submitted with `nexus-submit --agentic --role coder` and no --provider ran on LM Studio (qwen/qwen3.8-27b). Lead from the first attempt: `resolveProviderWithFallback` (internal/core/services/provider_selection.go) drops every provider that fails `aliveFor` (a live Ping), while `PreviewRouting` may report cached `ready` state; a vscode-copilot bridge provider that does not answer a Ping in time would then leave LM Studio as the only live provider. A unit test with fakes that always answer Ping cannot show this: make the fake fail Ping or answer slowly. Find why the run and the preview disagree (provider chain in resolveProviderWithFallback, agentic path, liveness check of the vscode-copilot bridge providers), write a failing test, fix it so the preview and the run use the same order, and show the chosen provider and the reason in the task log.
 
 ## Acceptance criteria
 

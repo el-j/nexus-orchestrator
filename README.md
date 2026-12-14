@@ -173,7 +173,7 @@ Nexus is developed with itself: `make dogfood` starts the daemon and loads this 
 
 ## Documentation
 
-[How work reaches Nexus](docs/how-work-reaches-nexus.md) · [Using Nexus](docs/using-nexus.md) · [Delegating to your subscriptions](docs/delegating-subscriptions.md) · [VS Code model bridge](docs/vscode-model-bridge.md) · [Live output](docs/streaming.md) · [Rule-based workflow](docs/rulebased-workflow.md) · [Plan files](docs/plan-files.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+[How work reaches Nexus](docs/how-work-reaches-nexus.md) · [Using Nexus](docs/using-nexus.md) · [Delegating to your subscriptions](docs/delegating-subscriptions.md) · [VS Code model bridge](docs/vscode-model-bridge.md) · [Live output](docs/streaming.md) · [Reach Nexus by name](docs/reach-by-name.md) · [Rule-based workflow](docs/rulebased-workflow.md) · [Plan files](docs/plan-files.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
