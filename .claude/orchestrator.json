@@ -2,7 +2,7 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 723,
+    "nextTaskId": 724,
     "nextPlanId": 89
   },
   "activePlanId": "PLAN-088",
@@ -107,7 +107,7 @@
       "id": "PLAN-088",
       "title": "Reach Nexus by a name: nexus.localhost and <vm>.orb.local",
       "status": "active",
-      "tasks": ["TASK-720", "TASK-721", "TASK-722"]
+      "tasks": ["TASK-720", "TASK-721", "TASK-722", "TASK-723"]
     }
   },
   "tasks": {

@@ -3,7 +3,7 @@ id: PLAN-088
 title: 'Reach Nexus by a name: nexus.localhost and <vm>.orb.local'
 status: active
 createdAt: 2026-12-14
-tasks: [TASK-720, TASK-721, TASK-722]
+tasks: [TASK-720, TASK-721, TASK-722, TASK-723]
 ---
 
 ## Goal
