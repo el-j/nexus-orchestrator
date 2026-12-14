@@ -75,7 +75,7 @@ func run(ctx context.Context, cfg bootstrap.Config, logHub *httpapi.LogHub, out 
 	// Print a human- and AI-readable ready banner once both servers are about to start.
 	go func() {
 		time.Sleep(50 * time.Millisecond)
-		fmt.Fprint(out, formatBanner(version, rt.Config.ListenAddr, rt.Config.MCPAddr, splitHosts(os.Getenv("NEXUS_ALLOWED_HOSTS"))))
+		fmt.Fprint(out, formatBanner(version, rt.Config.ListenAddr, rt.Config.MCPAddr, splitHosts(os.Getenv("NEXUS_ALLOWED_HOSTS")), rt.ProxyURL, rt.ProxyNote))
 	}()
 
 	select {
@@ -113,11 +113,12 @@ func reachableNames(addr string, allowedHosts []string) []string {
 }
 
 // formatBanner builds the human- and AI-readable startup banner box. It is pure: allowedHosts is
-// the NEXUS_ALLOWED_HOSTS list, passed in rather than read from the environment.
-func formatBanner(ver, addr, mcpAddr string, allowedHosts []string) string {
+// the NEXUS_ALLOWED_HOSTS list, passed in rather than read from the environment. proxyURL is where the
+// optional reverse proxy answers ("" when it is off) and proxyNote says why it is not on port 80.
+func formatBanner(ver, addr, mcpAddr string, allowedHosts []string, proxyURL, proxyNote string) string {
 	banner := bootstrap.FormatBanner(ver+" — ready", addr, mcpAddr)
 	names := reachableNames(addr, allowedHosts)
-	if len(names) == 0 {
+	if len(names) == 0 && proxyURL == "" {
 		return banner
 	}
 	port := ""
@@ -128,6 +129,13 @@ func formatBanner(ver, addr, mcpAddr string, allowedHosts []string) string {
 	b.WriteString(strings.TrimSuffix(banner, "\n"))
 	for _, n := range names {
 		fmt.Fprintf(&b, "  Also at    →  http://%s%s\n", n, port)
+	}
+	if proxyURL != "" {
+		fmt.Fprintf(&b, "  Proxy      →  %s", proxyURL)
+		if proxyNote != "" {
+			fmt.Fprintf(&b, "  (%s)", proxyNote)
+		}
+		b.WriteString("\n")
 	}
 	b.WriteString("\n")
 	return b.String()

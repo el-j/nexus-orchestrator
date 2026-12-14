@@ -267,3 +267,30 @@ func TestWellKnownNexus_OmitsEndpointWhenUnknownOrInvalid(t *testing.T) {
 		}
 	}
 }
+
+func proxyURLFor(t *testing.T, proxy string) string {
+	t.Helper()
+	srv := httpapi.NewServer(&mockOrchestrator{}, nil, httpapi.NewHub()).WithProxyURL(proxy)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	resp, err := http.Get(ts.URL + "/.well-known/nexus.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var doc map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := doc["proxy_url"].(string)
+	return got
+}
+
+func TestWellKnownNexus_AdvertisesTheProxyOnlyWhenOneRuns(t *testing.T) {
+	if got := proxyURLFor(t, "http://nexus.localhost"); got != "http://nexus.localhost" {
+		t.Errorf("proxy_url = %q", got)
+	}
+	if got := proxyURLFor(t, ""); got != "" {
+		t.Errorf("proxy_url = %q, want it omitted", got)
+	}
+}

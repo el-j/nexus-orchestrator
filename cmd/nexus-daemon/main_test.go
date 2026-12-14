@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	"nexus-orchestrator/internal/adapters/inbound/httpguard"
+	"nexus-orchestrator/internal/bootstrap"
 )
 
 func TestDaemon_FormatBanner(t *testing.T) {
-	banner := formatBanner("v0.10.0", "127.0.0.1:63987", "127.0.0.1:63988", nil)
+	banner := formatBanner("v0.10.0", "127.0.0.1:63987", "127.0.0.1:63988", nil, "", "")
 	required := []string{
 		"nexusOrchestrator",
 		"v0.10.0",
@@ -51,7 +52,7 @@ func bannerHosts(t *testing.T, banner string) []string {
 }
 
 func TestFormatBanner_LoopbackBindListsNexusLocalhost(t *testing.T) {
-	banner := formatBanner("v1", "127.0.0.1:63987", "127.0.0.1:63988", []string{"vm.orb.local"})
+	banner := formatBanner("v1", "127.0.0.1:63987", "127.0.0.1:63988", []string{"vm.orb.local"}, "", "")
 	if !strings.Contains(banner, "http://nexus.localhost:63987") {
 		t.Errorf("missing nexus.localhost URL:\n%s", banner)
 	}
@@ -61,7 +62,7 @@ func TestFormatBanner_LoopbackBindListsNexusLocalhost(t *testing.T) {
 }
 
 func TestFormatBanner_NonLoopbackListsExactAllowedHostsOnly(t *testing.T) {
-	banner := formatBanner("v1", "0.0.0.0:63987", "0.0.0.0:63988", []string{"vm.orb.local", "*.orb.local", "VM.orb.local", " "})
+	banner := formatBanner("v1", "0.0.0.0:63987", "0.0.0.0:63988", []string{"vm.orb.local", "*.orb.local", "VM.orb.local", " "}, "", "")
 	if !strings.Contains(banner, "http://vm.orb.local:63987") {
 		t.Errorf("missing exact host URL:\n%s", banner)
 	}
@@ -90,7 +91,7 @@ func TestFormatBanner_NeverListsAHostTheGuardRefuses(t *testing.T) {
 		t.Setenv("NEXUS_ALLOWED_HOSTS", strings.Join(c.hosts, ","))
 		t.Setenv("NEXUS_ALLOWED_ORIGINS", "")
 		policy := httpguard.New(c.addr)
-		banner := formatBanner("v1", c.addr, "127.0.0.1:63988", c.hosts)
+		banner := formatBanner("v1", c.addr, "127.0.0.1:63988", c.hosts, "", "")
 		for _, h := range bannerHosts(t, banner) {
 			if !policy.HostAllowed(h) {
 				t.Errorf("bind %s: banner lists %q, guard refuses it", c.addr, h)
@@ -110,5 +111,31 @@ func TestRunMain_PrintsTheVersionAndDoesNotStartTheDaemon(t *testing.T) {
 		if !strings.HasPrefix(out.String(), "nexus-daemon "+version) {
 			t.Errorf("%s: printed %q", arg, out.String())
 		}
+	}
+}
+
+func TestFormatBanner_NamesTheProxyAndWhyItIsNotOnPort80(t *testing.T) {
+	plain := formatBanner("v1", "127.0.0.1:63987", "127.0.0.1:63988", nil, "http://nexus.localhost", "")
+	if !strings.Contains(plain, "Proxy      →  http://nexus.localhost") || strings.Contains(plain, "(") {
+		t.Errorf("banner with the proxy on port 80:\n%s", plain)
+	}
+	moved := formatBanner("v1", "127.0.0.1:63987", "127.0.0.1:63988", nil, "http://nexus.localhost:8080", "port 80 is in use or not allowed")
+	if !strings.Contains(moved, "http://nexus.localhost:8080  (port 80 is in use or not allowed)") {
+		t.Errorf("banner with the proxy on another port:\n%s", moved)
+	}
+	if none := formatBanner("v1", "127.0.0.1:63987", "127.0.0.1:63988", nil, "", ""); strings.Contains(none, "Proxy") {
+		t.Errorf("a banner without a proxy mentions one:\n%s", none)
+	}
+	for _, h := range bannerHosts(t, moved) {
+		if !httpguard.New("127.0.0.1:63987").HostAllowed(h) {
+			t.Errorf("the banner lists %q, which the guard refuses", h)
+		}
+	}
+}
+
+func TestFormatBanner_IsThePlainBannerWhenThereIsNothingToAdd(t *testing.T) {
+	plain := bootstrap.FormatBanner("v1 — ready", "0.0.0.0:63987", "0.0.0.0:63988")
+	if got := formatBanner("v1", "0.0.0.0:63987", "0.0.0.0:63988", nil, "", ""); got != plain {
+		t.Errorf("a non-loopback bind with no allowed names and no proxy must print the plain banner:\n%s", got)
 	}
 }

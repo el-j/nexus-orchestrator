@@ -82,6 +82,7 @@ type Extras struct {
 	LogHub       *LogHub                  // log capture for /api/logs; nil disables it
 	Gateway      http.Handler             // OpenAI-compatible gateway mounted under /v1; nil disables it
 	MCPAddr      string                   // companion MCP server address, advertised by /.well-known/nexus.json
+	ProxyURL     string                   // address of the optional reverse proxy, advertised by /.well-known/nexus.json
 	Workspaces   ports.WorkspacePolicy    // configured workspace roots, nil for legacy behavior
 	Capabilities ports.CapabilityReporter // answers /api/capabilities; nil reports a "dev" build
 }
@@ -100,7 +101,7 @@ func StartServerWith(ctx context.Context, orch ports.Orchestrator, brain ports.B
 			abs.SetBroadcaster(hub)
 		}
 	}
-	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr)
+	s := NewServer(orch, brain, hub).WithGuard(httpguard.New(addr)).WithUI(webui.Embedded("/app/")).WithMCPAddr(extras.MCPAddr).WithProxyURL(extras.ProxyURL)
 	s.WithWorkspaces(extras.Workspaces)
 	if extras.Capabilities != nil {
 		s.WithCapabilities(extras.Capabilities)

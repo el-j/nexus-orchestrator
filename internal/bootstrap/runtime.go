@@ -41,6 +41,9 @@ type Runtime struct {
 	Capabilities *services.CapabilityService
 	// Watcher is nil when the filesystem watcher could not be created.
 	Watcher *fs_watcher.Watcher
+	// ProxyURL is where the optional reverse proxy (Config.Proxy) answers, "" when it is off. ProxyNote says
+	// why it is not on port 80 when "auto" had to take another port.
+	ProxyURL, ProxyNote string
 
 	repo      *repo_sqlite.Repository
 	cancel    context.CancelFunc
@@ -115,19 +118,7 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	rt.Brain = brain
 
-	// Real-time workspace change invalidation.
-	if w, err := newWatcher(fs_watcher.WithBrain(rt.Brain)); err != nil {
-		log.Printf("startup: create fs watcher: %v", err)
-	} else {
-		rt.Watcher = w
-		if cwd, err := os.Getwd(); err == nil && isProjectDir(cwd) {
-			if err := w.Watch(cwd); err != nil {
-				log.Printf("startup: watch workspace %s: %v", cwd, err)
-			} else {
-				log.Printf("startup: watching workspace %s for changes", cwd)
-			}
-		}
-	}
+	rt.watchWorkspace()
 
 	// Activity observatory.
 	rt.Activity = services.NewActivityService(repo_sqlite.NewActivityRepo(repo), aiSessionRepo, activityReaders()...)
@@ -144,11 +135,17 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 
 	registerPersistedProviders(runCtx, providerConfigRepo, orch)
 
+	if err := rt.startProxy(runCtx); err != nil {
+		rt.Close()
+		return nil, err
+	}
+
 	rt.goRun(func() {
 		if err := httpapi.StartServerWith(runCtx, orch, rt.Brain, cfg.ListenAddr, httpapi.Extras{
 			Activity:     rt.Activity,
 			LogHub:       logHub,
 			MCPAddr:      cfg.MCPAddr,
+			ProxyURL:     rt.ProxyURL,
 			Workspaces:   workspacePolicy,
 			Capabilities: rt.Capabilities,
 			Gateway:      gatewayHandler(discoverySvc, rt.Brain, orch, workspacePolicy),
@@ -165,6 +162,23 @@ func Start(ctx context.Context, cfg Config, logHub *httpapi.LogHub) (*Runtime, e
 	})
 	rt.goRun(func() { rt.scanLoop(runCtx) })
 	return rt, nil
+}
+
+// watchWorkspace starts the real-time workspace change invalidation: it watches the working directory
+// when that is a project. Failures are logged; the daemon runs without a watcher.
+func (r *Runtime) watchWorkspace() {
+	if w, err := newWatcher(fs_watcher.WithBrain(r.Brain)); err != nil {
+		log.Printf("startup: create fs watcher: %v", err)
+	} else {
+		r.Watcher = w
+		if cwd, err := os.Getwd(); err == nil && isProjectDir(cwd) {
+			if err := w.Watch(cwd); err != nil {
+				log.Printf("startup: watch workspace %s: %v", cwd, err)
+			} else {
+				log.Printf("startup: watching workspace %s for changes", cwd)
+			}
+		}
+	}
 }
 
 // configureWorkspaces builds the workspace policy and the file writer confined to it.
