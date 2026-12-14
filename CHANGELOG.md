@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A task cancelled while the worker was choosing a provider ended as NO_PROVIDER instead of CANCELLED; this also made `TestOrchestrator_CancelTask_RemovesFromQueue` flaky under load.
 - The routing preview and the run judge provider liveness from the same health cache, so the provider the preview names first is the one the run starts on, and the task log names the provider chosen first and why.
 - A failed verification is no longer corrected by a weaker or a dead model: a task that pins its provider stays on it, and without a model ladder the step goes to the next candidate that answers (it used to move from an Opus model to a Haiku model, and to a provider whose model id the CLI rejected).
 - Mission Control hid work that ran under another project path (a git worktree or another checkout) while one project was selected: the status bar said "0 Processing" and Active Work "No active tasks" while the daemon was busy. The Queued and Processing counts are now daemon-wide, and a "Running in other projects" list names each hidden task, its project and its provider, with a button for All Projects.

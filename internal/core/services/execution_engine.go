@@ -121,6 +121,11 @@ func (o *OrchestratorService) processNext() bool {
 	}
 
 	chain, err := o.resolveProviderWithFallback(run.ctx, task)
+	if run.ctx.Err() != nil {
+		// Aborted (user cancel or shutdown) while resolving: settle it instead of reporting NO_PROVIDER.
+		o.finishInterrupted(task, run)
+		return true
+	}
 	if err != nil || len(chain) == 0 {
 		logMsg := "no provider available"
 		if err != nil {
