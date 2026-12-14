@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 715,
-    "nextPlanId": 87
+    "nextTaskId": 720,
+    "nextPlanId": 88
   },
-  "activePlanId": "PLAN-086",
+  "activePlanId": "PLAN-087",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -61,7 +61,7 @@
     "PLAN-086": {
       "id": "PLAN-086",
       "title": "Agency infrastructure transition (v0.16.0)",
-      "status": "active",
+      "status": "completed",
       "tasks": [
         "TASK-683",
         "TASK-684",
@@ -96,6 +96,12 @@
         "TASK-713",
         "TASK-714"
       ]
+    },
+    "PLAN-087": {
+      "id": "PLAN-087",
+      "title": "Close the definition-of-done gaps (after the v0.16.0 audit)",
+      "status": "active",
+      "tasks": ["TASK-715", "TASK-716", "TASK-717", "TASK-718", "TASK-719"]
     }
   },
   "tasks": {
