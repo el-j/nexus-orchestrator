@@ -16,10 +16,15 @@ Project MCP server `nexus` is declared in `.mcp.json` (http://localhost:63988/mc
 3. **Code is written by the orchestrator, not by hand.** Every code change (Go, TypeScript, Vue,
    scripts, workflows) is a task file that the daemon runs; you plan, submit, review and merge.
    The fastest way is the CLI, which reads the task file itself:
-   `nexus-submit --task-file .claude/tasks/TASK-NNN.md --agentic --verify '<command>' --wait`
+   `nexus-submit --task-file .claude/tasks/TASK-NNN.md --agentic --max-agent-turns 40 --turns 3 --provider vscode-copilot-claude-sonnet-5.5 --model claude-sonnet-5.5 --verify '<command>' --wait`
    (add `--role coder|tester|linter`, `--target <file>`, `--context a.go,b.go`; the daemon is on
    `127.0.0.1:63987`). A whole plan: `/execute-via-nexus`. With MCP only: `submit_task`, or
-   `create_draft` then `promote_task`. Always set a verification command. Check on it with
+   `create_draft` then `promote_task`. Always set a verification command and always pin a hosted model with `--provider`/`--model`: unpinned,
+   the daemon can pick LM Studio's local model, which is too slow and too weak for this work. Use a
+   stronger hosted model (`vscode-copilot-claude-opus-5.5`) for design-heavy tasks; `nexus-cli routing
+--project <path> --role coder` lists the providers. Watch a run in the dashboard
+   (`http://127.0.0.1:63987/ui`), with `nexus-cli queue`, or read `logs` and `providerName` of
+   `GET /api/tasks/<id>`. Check on it with
    `nexus-cli queue`, `get_task` or `wait_for_task`. Do not edit source files yourself; when a
    result is wrong, `update_task` the task and resubmit. Editing by hand is allowed only for what
    the orchestrator cannot do (the plan and task files themselves, `CLAUDE.md`, merging, releases)
