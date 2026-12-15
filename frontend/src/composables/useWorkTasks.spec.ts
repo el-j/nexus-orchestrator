@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { useWorkTasks } from './useWorkTasks';
 import type { Task } from '../types/domain';
 
@@ -15,11 +15,7 @@ describe('useWorkTasks', () => {
       task('t3', 'WAITING', '/b'),
       task('t4', 'COMPLETED', '/b'),
     ]);
-    const w = useWorkTasks(
-      inProject,
-      computed(() => []),
-      everything,
-    );
+    const w = useWorkTasks(inProject, everything);
     expect(w.queuedCount.value).toBe(2);
     expect(w.processingCount.value).toBe(1);
   });
@@ -33,32 +29,13 @@ describe('useWorkTasks', () => {
       task('t4', 'FAILED', '/b'),
       task('t5', 'DRAFT', '/b'),
     ]);
-    const w = useWorkTasks(
-      inProject,
-      computed(() => []),
-      everything,
-    );
+    const w = useWorkTasks(inProject, everything);
     expect(w.elsewhere.value.map((t) => t.id)).toEqual(['t2', 't3']);
   });
 
   it('has nothing elsewhere when every project is shown', () => {
     const all = ref([task('t1', 'PROCESSING', '/a'), task('t2', 'QUEUED', '/b')]);
-    const w = useWorkTasks(
-      all,
-      computed(() => []),
-      all,
-    );
+    const w = useWorkTasks(all, all);
     expect(w.elsewhere.value).toEqual([]);
-  });
-
-  it('keeps the work list of the selected project in status order without listing a task twice', () => {
-    const inProject = ref([task('t1', 'QUEUED'), task('t2', 'PROCESSING')]);
-    const recent = computed(() => [task('t2', 'PROCESSING'), task('t3', 'COMPLETED')]);
-    const w = useWorkTasks(inProject, recent, inProject);
-    expect(w.filteredWorkTasks.value.map((t) => t.id)).toEqual(['t2', 't1', 't3']);
-    w.workFilter.value = 'active';
-    expect(w.filteredWorkTasks.value.map((t) => t.id)).toEqual(['t2', 't1']);
-    w.workFilter.value = 'drafts';
-    expect(w.filteredWorkTasks.value).toEqual([]);
   });
 });

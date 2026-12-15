@@ -39,6 +39,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('Task submit form', () => {
   test('every control has an accessible name and a keyboard path', async ({ page }) => {
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     for (const name of ['Command', 'Priority', 'Provider', 'Model']) {
       await expect(page.getByRole('combobox', { name })).toBeVisible();
     }
@@ -49,6 +50,7 @@ test.describe('Task submit form', () => {
 
   test('flags a missing instruction with aria-invalid', async ({ page }) => {
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     const instruction = page.getByRole('textbox', { name: 'Instruction' });
     await expect(instruction).not.toHaveAttribute('aria-invalid', 'true');
     await page.getByRole('button', { name: 'Submit to Queue' }).click();
@@ -58,6 +60,7 @@ test.describe('Task submit form', () => {
 
   test('a priority picked with the keyboard is kept', async ({ page }) => {
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     const priority = page.getByRole('combobox', { name: 'Priority' });
     await priority.selectOption({ label: '🔴 High' });
     await expect(priority.locator('option:checked')).toHaveText('🔴 High');
@@ -67,6 +70,7 @@ test.describe('Task submit form', () => {
 test.describe('Toasts', () => {
   test('a submitted task raises a status toast that can be dismissed', async ({ page }) => {
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     await page.getByRole('textbox', { name: 'Instruction' }).fill('Add retries');
     await page.getByRole('button', { name: 'Submit to Queue' }).click();
     const toast = page.getByRole('status').filter({ hasText: 'Task submitted' });
@@ -77,6 +81,7 @@ test.describe('Toasts', () => {
 
   test('a toast leaves on its own', async ({ page }) => {
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     await page.getByRole('textbox', { name: 'Instruction' }).fill('x');
     await page.getByRole('button', { name: 'Submit to Queue' }).click();
     const toast = page.getByRole('status').filter({ hasText: 'Task submitted' });
@@ -162,6 +167,7 @@ test.describe('Motion policy', () => {
   test('reduced motion removes transitions', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
+    await page.getByTestId('new-task').click();
     const duration = await page
       .getByRole('button', { name: 'Submit to Queue' })
       .evaluate((el) => getComputedStyle(el).transitionDuration);

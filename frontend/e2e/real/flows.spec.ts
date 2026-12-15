@@ -39,6 +39,7 @@ test.describe('against a real daemon', () => {
   }) => {
     const project = mkdtempSync(join(tmpdir(), 'pw-project-'));
     await page.goto('/');
+    await page.getByTestId('new-task').click();
 
     await page.getByPlaceholder(/what should the ai do/i).fill('write FUNC_FromUi');
     await page.getByPlaceholder(/project path/i).fill(project);

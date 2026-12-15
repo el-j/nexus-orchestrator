@@ -16,11 +16,6 @@ export function formatDuration(ms?: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-/** A context window in tokens as "8k ctx". */
-export function formatContextLimit(limit: number): string {
-  return `${Math.round(limit / 1024)}k ctx`;
-}
-
 /** The session state for a badge: "active", "disconnected", or how long an idle one has been quiet. */
 export function formatSessionStatus(session: AISession): string {
   if (session.status === 'active') return 'active';
