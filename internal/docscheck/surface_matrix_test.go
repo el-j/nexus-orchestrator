@@ -151,7 +151,7 @@ var matrix = []row{
 		has("setAISessionPreference"), has("setSessionPreference")},
 	{"missions (live progress of the running tasks)", has(`Get("/api/missions"`), has("'get_missions'"), has("newMissionsCmd"),
 		without("served over HTTP by the same daemon; the desktop UI reaches it through the REST client"),
-		without("the Mission Control page reads missions in the next change of PLAN-091 (TASK-731); the endpoint exists now"),
+		has("getMissions"),
 		without("the extension shows the same counts from the task list; missions arrive in TASK-734 of PLAN-091")},
 	{"delegate sessions", has(`"/api/ai-sessions/{id}/delegate"`), has("'delegate_to_nexus'"), noCLI, noWails, without("reached through the REST client"), has("delegateToNexus")},
 	{"runtime config", has(`"/api/config"`), without("config is changed by operators, not by agents"), noCLI, has("UpdateRuntimeConfig("), has("updateRuntimeConfig"), noExt},

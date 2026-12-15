@@ -4,7 +4,7 @@ title: 'Frontend data layer: useMissions with SSE merge, elapsed ticker and stal
 role: frontend
 planId: PLAN-091
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-730]
 createdAt: 2026-12-14T00:00:00Z
 ---
