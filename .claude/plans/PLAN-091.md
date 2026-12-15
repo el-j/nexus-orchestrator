@@ -1,7 +1,7 @@
 ---
 id: PLAN-091
 title: 'Redesign Mission Control: a live overview of the missions being worked on right now'
-status: active
+status: completed
 createdAt: 2026-12-14
 tasks: [TASK-729, TASK-730, TASK-731, TASK-732, TASK-733, TASK-734]
 ---

@@ -16,6 +16,15 @@ make status     # in another terminal: is it up, and which LLM providers does it
   active (`nvm use`); without Node it serves only the light dashboard at <http://localhost:63987/ui>
   (queue and providers, nothing about agents or history). `make web` rebuilds the embedded UI by hand.
   MCP endpoint: <http://localhost:63988/mcp>.
+- **Mission Control** answers "what is going on right now". The strip on top counts what runs, what is
+  queued, what waits for a provider to recover (with the time) and what needs you. Below it, one card per
+  task that is being worked on: its project, a running timer, the provider and why it was chosen, the agent
+  turn, the latest step, the verification state and the last lines of the model's output (it holds still
+  while the pointer is over it). A card turns amber after three minutes without activity. Switch to compact
+  rows with **Rows** (remembered). **Next up** says why each queued task is not running, **Needs you**
+  lists failures of the last day with Retry, and **All history** opens the full list. Press **n** (or
+  **New task**) to submit a task. The same data is `GET /api/missions`, the MCP tool `get_missions` and
+  `nexus-cli missions`.
 - The same UI is the desktop app (`make build-gui`); the desktop app starts its own daemon, so do not run
   it next to `make start`.
 - Every way of starting Nexus (`make start`, a bare `nexus-daemon`, the desktop app) now uses the

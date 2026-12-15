@@ -4,7 +4,7 @@ title: 'Polish: accessibility, performance, light theme, extension parity, docs'
 role: frontend
 planId: PLAN-091
 phase: 6
-status: todo
+status: done
 dependencies: [TASK-733]
 createdAt: 2026-12-14T00:00:00Z
 ---
