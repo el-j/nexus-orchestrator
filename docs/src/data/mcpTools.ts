@@ -34,6 +34,7 @@ export const tools = [
     name: 'wait_for_task',
     desc: 'Wait until a task has finished and return its status; live progress is lossy and is not the durable output',
   },
+  { category: 'Tasks', name: 'get_missions', desc: 'Live progress of the tasks being worked on now' },
   { category: 'Tasks', name: 'get_queue', desc: 'List all tasks currently in the queue' },
   {
     category: 'Tasks',

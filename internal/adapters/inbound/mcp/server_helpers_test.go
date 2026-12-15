@@ -238,3 +238,5 @@ func newServer(t *testing.T, orch *mockOrch) *httptest.Server {
 	t.Cleanup(srv.Close)
 	return srv
 }
+
+func (m *mockOrch) Missions(_ context.Context) ([]domain.Mission, error) { return nil, nil }

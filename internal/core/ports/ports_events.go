@@ -28,6 +28,9 @@ const (
 	// EventTaskRestart tells subscribers to discard the text received so far: a new attempt
 	// (retry, next provider, next agent turn) starts.
 	EventTaskRestart EventType = "task.restart"
+	// EventMissionProgress tells subscribers that the live snapshot of a running task changed (a new turn,
+	// step, provider or verification state); they read it again from the missions list.
+	EventMissionProgress EventType = "mission.progress"
 )
 
 // TaskEvent is emitted by OrchestratorService on task lifecycle changes.

@@ -51,6 +51,7 @@ var operationMeta = map[string]opMeta{
 	"PUT /api/providers/config/{id}":      {summary: "Change a stored provider configuration", tag: "providers", req: domain.ProviderConfig{}, resp: domain.ProviderConfig{}},
 	"DELETE /api/providers/config/{id}":   {summary: "Delete a stored provider configuration", tag: "providers", status: http.StatusNoContent},
 	// Agent sessions.
+	"GET /api/missions":                    {summary: "List the tasks being worked on now, with their live progress", tag: "tasks", resp: []domain.Mission{}},
 	"POST /api/ai-sessions":                {summary: "Register an agent session", tag: "agents", status: http.StatusCreated, req: domain.AISession{}, resp: domain.AISession{}},
 	"GET /api/ai-sessions":                 {summary: "List agent sessions", tag: "agents", resp: []domain.AISession{}},
 	"DELETE /api/ai-sessions":              {summary: "Purge sessions that have been disconnected for a long time", tag: "agents", resp: purgedReply{}},

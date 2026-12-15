@@ -43,6 +43,7 @@ var toolHandlers = map[string]toolHandler{
 	"get_task":                    argsOnly((*Server).toolGetTask),
 	"get_task_output":             argsOnly((*Server).toolGetTaskOutput),
 	"get_queue":                   argsOnly((*Server).toolGetQueue),
+	"get_missions":                ctxOnly((*Server).toolGetMissions),
 	"get_all_tasks":               argsOnly((*Server).toolGetAllTasks),
 	"cancel_task":                 argsOnly((*Server).toolCancelTask),
 	"create_draft":                argsOnly((*Server).toolCreateDraft),

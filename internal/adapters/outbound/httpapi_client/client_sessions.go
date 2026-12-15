@@ -35,6 +35,11 @@ func (r *Client) SetAISessionPreference(ctx context.Context, id, provider, model
 	return fetch[domain.AISession](ctx, r, call{op: "set ai session preference", method: http.MethodPatch, path: "/api/ai-sessions/" + esc(id), body: body, notFound: true})
 }
 
+// Missions returns the live snapshot of every task being worked on now.
+func (r *Client) Missions(ctx context.Context) ([]domain.Mission, error) {
+	return fetch[[]domain.Mission](ctx, r, call{op: "list missions", method: http.MethodGet, path: "/api/missions"})
+}
+
 // TerminateAISession asks the daemon to stop the agent process behind a session.
 func (r *Client) TerminateAISession(ctx context.Context, id string, force bool) error {
 	return r.send(ctx, call{op: "terminate ai session", method: http.MethodPost, path: "/api/ai-sessions/" + esc(id) + "/terminate", body: terminateAISessionRequest{Force: force}, ok: statusOKOrNil, notFound: true}, nil)

@@ -164,6 +164,15 @@
       "brainServer": false
     },
     {
+      "name": "get_missions",
+      "description": "List the tasks being worked on right now with their live progress: provider and why, agent turn, latest step, verification state and the tail of the output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "brainServer": false
+    },
+    {
       "name": "get_all_tasks",
       "description": "Return every task regardless of status, optionally filtered by project.",
       "inputSchema": {

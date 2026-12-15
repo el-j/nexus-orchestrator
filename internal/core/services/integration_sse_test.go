@@ -131,8 +131,8 @@ collect:
 	for {
 		select {
 		case ev := <-events:
-			// Live-text events interleave with the lifecycle; this test is about the lifecycle.
-			if ev.TaskID == created.TaskID && ev.Type != "task.chunk" && ev.Type != "task.restart" {
+			// Live-text and progress events interleave with the lifecycle; this test is about the lifecycle.
+			if ev.TaskID == created.TaskID && ev.Type != "task.chunk" && ev.Type != "task.restart" && ev.Type != "mission.progress" {
 				collected = append(collected, ev.Type)
 			}
 			if len(collected) >= len(wanted) {

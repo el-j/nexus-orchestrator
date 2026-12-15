@@ -445,3 +445,5 @@ func TestUpdate_TargetProviderHintAndStatus(t *testing.T) {
 		t.Errorf("updateArg = %+v, want target=cmd/main.go providerHint=Ollama status=BACKLOG", mock.updateArg)
 	}
 }
+
+func (m *mockOrchestrator) Missions(_ context.Context) ([]domain.Mission, error) { return nil, nil }

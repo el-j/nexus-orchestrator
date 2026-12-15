@@ -72,3 +72,38 @@ func TestSessionsSet(t *testing.T) {
 		t.Fatal("a failing set must fail the command")
 	}
 }
+
+// missionsOrch scripts the one call the `missions` command makes.
+type missionsOrch struct {
+	mockOrchestrator
+	list []domain.Mission
+	err  error
+}
+
+func (m *missionsOrch) Missions(context.Context) ([]domain.Mission, error) { return m.list, m.err }
+
+func TestMissionsCommand(t *testing.T) {
+	orch := &missionsOrch{list: []domain.Mission{{
+		TaskID: "t1", Title: "Add the select", Provider: "Claude", Model: "opus", Turn: 3, MaxTurns: 40,
+		Verify: domain.VerifyRunning, Step: "edit_file a.go", Tail: []string{"1", "2", "3", "4"},
+	}, {TaskID: "t2", Title: "quiet", Tail: []string{"only"}}}}
+	out, err := execute(orch, nil, "missions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"t1", "Add the select", "Claude / opus", "turn 3/40", "verify: running", "step: edit_file a.go", "| 4", "t2"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "| 1\n") {
+		t.Errorf("only the last three lines of output belong in the summary:\n%s", out)
+	}
+
+	if out, _ := execute(&missionsOrch{}, nil, "missions"); !strings.Contains(out, "Nothing is being worked on.") {
+		t.Errorf("empty output = %q", out)
+	}
+	if _, err := execute(&missionsOrch{err: errors.New("down")}, nil, "missions"); err == nil || !strings.Contains(err.Error(), "down") {
+		t.Errorf("error = %v", err)
+	}
+}

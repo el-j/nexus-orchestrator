@@ -391,3 +391,10 @@ func (f *failBrain) RefreshKnowledge(_ context.Context, p string, dryRun bool) (
 }
 
 var _ ports.BrainService = (*failBrain)(nil)
+
+func (f *failOrch) Missions(ctx context.Context) ([]domain.Mission, error) {
+	if err := f.op("Missions"); err != nil {
+		return nil, err
+	}
+	return []domain.Mission{{TaskID: "m1", Title: "mission one", Provider: "Claude"}}, nil
+}

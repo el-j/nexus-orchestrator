@@ -152,6 +152,7 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 	}
 	limit := agentTurnLimit(task)
 	for turn := 1; turn <= limit; turn++ {
+		o.missionChanged(task.ID, func(m *domain.Mission) { m.Turn, m.MaxTurns = turn, limit })
 		// No check of run.ctx here: every tool call is followed by one, and a cancel that lands later
 		// makes the next model call fail at once, which is checked right after it.
 		o.enforceBudgets(chain, policy)
@@ -275,6 +276,7 @@ func (a *agentRun) runReply(turn int, reply string) (results []string, settled b
 			return nil, true
 		}
 		o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: %s", turn, c.Tool+" "+c.Path))
+		o.missionChanged(task.ID, func(m *domain.Mission) { m.Step = strings.TrimSpace(c.Tool + " " + c.Path) })
 		if done {
 			a.persist()
 			o.appendTaskLog(task.ID, fmt.Sprintf("%s — completed via %s after %d turn(s), %d file(s) written at %s",
@@ -300,6 +302,9 @@ func (a *agentRun) stepUpProvider(turn int) {
 			a.o.appendTaskLog(a.task.ID, fmt.Sprintf("agent turn %d: verification failed on %s/%s: asking %s/%s (next rung up)",
 				turn, cur.ProviderName(), cur.ActiveModel(), next.ProviderName(), next.ActiveModel()))
 			a.provider = idx
+			a.o.missionChanged(a.task.ID, func(m *domain.Mission) {
+				m.Provider, m.Model, m.Reason = next.ProviderName(), next.ActiveModel(), "stepped up after a failed verification"
+			})
 			return
 		}
 	}

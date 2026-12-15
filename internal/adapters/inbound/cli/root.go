@@ -32,6 +32,7 @@ func NewRootCmd(orch ports.Orchestrator, brain ports.BrainService) *cobra.Comman
 	root.AddCommand(newUsageCmd(orch))
 	root.AddCommand(newRoutingCmd(orch))
 	root.AddCommand(newSessionsCmd(orch))
+	root.AddCommand(newMissionsCmd(orch))
 	root.AddCommand(newPolicyCmd(orch))
 	root.AddCommand(newRunnerVerifyCmd(""))
 	root.AddCommand(newRunnerExecuteCmd(nil, ""))

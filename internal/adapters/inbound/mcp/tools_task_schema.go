@@ -68,6 +68,11 @@ func taskToolDefs() []toolDef {
 			},
 		},
 		{
+			Name:        "get_missions",
+			Description: "List the tasks being worked on right now with their live progress: provider and why, agent turn, latest step, verification state and the tail of the output.",
+			InputSchema: inputSchema{Type: "object", Properties: map[string]property{}},
+		},
+		{
 			Name:        "get_all_tasks",
 			Description: "Return every task regardless of status, optionally filtered by project.",
 			InputSchema: inputSchema{

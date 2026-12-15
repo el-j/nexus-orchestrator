@@ -78,6 +78,7 @@ Reload the VS Code window after saving the configuration.
 | `get_task`             | Retrieve task status and operational logs; it does not include captured result content                                   |
 | `get_task_output`      | Read output metadata; explicitly request content with `includeContent: true` and a bounded `maxBytes`                    |
 | `wait_for_task`        | Wait until a task has finished and return it; streams the reply as progress notifications when asked (`id`)              |
+| `get_missions`         | Live progress of the tasks being worked on now (provider and why, turn, step, verification, output tail)                 |
 | `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` view and `limit`)                                      |
 | `get_all_tasks`        | Return every task regardless of status (supports `compact` view and `limit`)                                             |
 | `cancel_task`          | Cancel a pending task before it is processed (`id`)                                                                      |
