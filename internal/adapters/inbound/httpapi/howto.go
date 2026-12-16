@@ -53,6 +53,8 @@ type nexusDiscoveryDoc struct {
 	API           nexusDiscoveryAPI `json:"api"`
 	MCP           nexusDiscoveryMCP `json:"mcp"`
 	Capabilities  []string          `json:"capabilities"`
+	// ProxyURL is the address of the optional reverse proxy (NEXUS_PROXY), present only while one runs.
+	ProxyURL string `json:"proxy_url,omitempty"`
 }
 
 type nexusDiscoveryAPI struct {
@@ -281,6 +283,7 @@ func (s *Server) handleWellKnownNexus(w http.ResponseWriter, r *http.Request) {
 	base := fmt.Sprintf("%s://%s", scheme, r.Host)
 
 	doc := nexusDiscoveryDoc{
+		ProxyURL:      s.proxyURL,
 		SchemaVersion: "1",
 		Name:          "nexusOrchestrator",
 		Description:   "Multi-LLM AI task orchestration server — submit tasks, coordinate agents, track results",

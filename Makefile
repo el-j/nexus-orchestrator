@@ -496,6 +496,10 @@ nice-frontend: check-node
 	@test -d docs/node_modules || (cd docs && npm install --prefer-offline --silent)
 	@echo "── Frontend: type-check ──"
 	@cd frontend && npm run --silent typecheck
+	@echo "── Frontend and docs site: lint (oxlint) ──"
+	@cd frontend && npm run --silent lint
+	@cd docs && npm run --silent lint
+	@scripts/check-oxlint-rules.sh
 	@echo "── Frontend: TSDoc ──"
 	@cd frontend && npm run --silent check:docs
 	@echo "── Frontend: duplicated blocks ──"

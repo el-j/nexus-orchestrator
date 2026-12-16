@@ -24,6 +24,10 @@ The daemon logs a `WARNING` at start when it listens beyond this machine with no
 
 Nexus speaks plain HTTP. Terminate TLS in a reverse proxy in front of it (Caddy, nginx, Traefik, a cloud load balancer) and forward `Authorization` unchanged. Keep the daemon's ports off the public network; only the proxy listens publicly. Mutual TLS is not part of v0.16.0 ([decision D3](2026-12-04-agency-infrastructure-transition.md)).
 
+On a loopback bind, `localhost` and every `*.localhost` name (for example `nexus.localhost`) are accepted for Host and Origin: RFC 6761 makes them resolve to loopback. An entry in `NEXUS_ALLOWED_HOSTS` or `NEXUS_ALLOWED_ORIGINS` that starts with `*.` matches real subdomains only: `*.orb.local` matches `vm.orb.local`, not `orb.local` or `evilorb.local`.
+
+See [reach Nexus by name](reach-by-name.md) for `nexus.localhost` and OrbStack VM setups.
+
 A proxy that rewrites the `Host` header (to the service name, say) is fine for a daemon bound to `0.0.0.0`; for a loopback bind, list the public name in `NEXUS_ALLOWED_HOSTS`.
 
 ## Browsers and CORS

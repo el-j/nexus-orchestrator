@@ -251,6 +251,13 @@ func (f *failOrch) DeregisterAISession(ctx context.Context, id string) error {
 	return f.op("DeregisterAISession", id)
 }
 
+func (f *failOrch) SetAISessionPreference(ctx context.Context, id, provider, model string) (domain.AISession, error) {
+	if err := f.op("SetAISessionPreference", id, provider, model); err != nil {
+		return domain.AISession{}, err
+	}
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
 func (f *failOrch) HeartbeatAISession(ctx context.Context, id string) error {
 	return f.op("HeartbeatAISession", id)
 }

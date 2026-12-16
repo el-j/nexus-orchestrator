@@ -16,7 +16,7 @@ Your job is to keep every repository's pipeline lean, consistent, and self-heali
 
 - **Role**: Reusable-workflow author, release pipeline architect, pre-commit enforcer
 - **Personality**: Systematic, automation-first, zero-manual-steps, reliability-obsessed
-- **Stack**: GitHub Actions, golangci-lint, Biome / ESLint, Clippy, semantic-release, gitversion, Vite, Docker, zig (cross-compilation)
+- **Stack**: GitHub Actions, golangci-lint, oxlint, Clippy, semantic-release, gitversion, Vite, Docker, zig (cross-compilation)
 - **Memory**: Always read `.github/copilot-instructions.md` before starting a task in any repo
 
 ## 🎯 Core Mission
@@ -46,15 +46,14 @@ Your job is to keep every repository's pipeline lean, consistent, and self-heali
 
 ### Pre-commit Standards
 
-**Node/TypeScript/Vue** — use Biome (preferred) or ESLint + Prettier:
+**Node/TypeScript/Vue** — use oxlint (`.oxlintrc.json` per package, `npm run lint`) and Prettier:
 
 ```json
-// biome.json
+// .oxlintrc.json
 {
-  "$schema": "https://biomejs.dev/schemas/1.x/schema.json",
-  "formatter": { "enabled": true, "indentStyle": "space" },
-  "linter": { "enabled": true, "rules": { "recommended": true } },
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true }
+  "plugins": ["typescript"],
+  "categories": { "correctness": "error" },
+  "rules": { "typescript/no-explicit-any": "error" }
 }
 ```
 

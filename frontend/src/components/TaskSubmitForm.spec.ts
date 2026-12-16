@@ -19,8 +19,8 @@ vi.mock('../composables/useProviders', () => ({
   }),
 }));
 
-function mountForm() {
-  return mount(TaskSubmitForm, { attachTo: document.body });
+function mountForm(preferred?: { provider: string; model: string }) {
+  return mount(TaskSubmitForm, { attachTo: document.body, props: { preferred } });
 }
 type W = ReturnType<typeof mountForm>;
 
@@ -29,7 +29,9 @@ const field = (w: W, ph: string) => w.find(`input[placeholder^="${ph}"]`);
 const select = (w: W, label: string) => w.find(`select[aria-label="${label}"]`);
 const pick = (w: W, label: string, option: string) => {
   const sel = select(w, label);
-  const opt = sel.findAll('option').find((o) => o.text().includes(option))!;
+  const options = sel.findAll('option');
+  const opt =
+    options.find((o) => o.text() === option) ?? options.find((o) => o.text().includes(option))!;
   return sel.setValue((opt.element as HTMLOptionElement).value);
 };
 const submit = (w: W) => w.find('form').trigger('submit');
@@ -329,5 +331,53 @@ describe('TaskSubmitForm — chrome', () => {
     expect((field(w, 'Project path').element as HTMLInputElement).value).toBe('');
     expect((field(w, 'Add tag').element as HTMLInputElement).value).toBe('');
     w.unmount();
+  });
+});
+
+describe('TaskSubmitForm — the provider a session prefers', () => {
+  const chosen = (w: W, label: string) => {
+    const el = select(w, label).element as HTMLSelectElement;
+    return el.options[el.selectedIndex]?.text;
+  };
+
+  it('preselects the preferred provider and model, and Auto when there is none', () => {
+    expect(chosen(mountForm({ provider: 'Ollama', model: 'qwen' }), 'Provider')).toBe('Ollama');
+    expect(chosen(mountForm({ provider: 'Ollama', model: 'qwen' }), 'Model')).toBe('qwen');
+    expect(chosen(mountForm(), 'Provider')).toContain('Auto (best available');
+  });
+
+  it('follows a change of the preference until the operator picks something else', async () => {
+    const w = mountForm({ provider: 'Ollama', model: '' });
+    await w.setProps({ preferred: { provider: 'LM Studio', model: '' } });
+    expect(chosen(w, 'Provider')).toBe('LM Studio');
+    await pick(w, 'Provider', 'Ollama');
+    await w.setProps({ preferred: { provider: 'LM Studio', model: '' } });
+    await w.setProps({ preferred: undefined });
+    expect(chosen(w, 'Provider')).toBe('Ollama');
+  });
+
+  it('preselects a preference that appears after the form was opened with none', async () => {
+    const w = mountForm();
+    await w.setProps({ preferred: { provider: 'Ollama', model: 'qwen' } });
+    expect(chosen(w, 'Provider')).toBe('Ollama');
+    expect(chosen(w, 'Model')).toBe('qwen');
+  });
+
+  it('returns to Auto when the preference goes away and the operator picked nothing', async () => {
+    const w = mountForm({ provider: 'Ollama', model: 'qwen' });
+    await w.setProps({ preferred: undefined });
+    expect(chosen(w, 'Provider')).toContain('Auto (best available');
+    expect(chosen(w, 'Model')).toBe('Default model');
+  });
+
+  it('keeps the preference after a task was submitted', async () => {
+    const w = mountForm({ provider: 'Ollama', model: 'qwen' });
+    await instruction(w).setValue('do it');
+    await submit(w);
+    await flushPromises();
+    expect(api.submitTask).toHaveBeenCalledWith(
+      expect.objectContaining({ providerHint: 'Ollama', modelId: 'qwen' }),
+    );
+    expect(chosen(w, 'Provider')).toBe('Ollama');
   });
 });

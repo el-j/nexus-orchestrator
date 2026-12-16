@@ -16,7 +16,7 @@ var (
 	// goDiagRegex matches standard Go compiler and test errors: "file.go:12:34: message" or "file.go:12: message".
 	goDiagRegex = regexp.MustCompile(`(?:^|[\r\n])\s*([a-zA-Z0-9_\-./]+\.[a-zA-Z0-9]+):(\d+)(?::(\d+))?:?\s*(.*)`)
 
-	// tsDiagRegex matches TypeScript/ESLint errors: "file.ts(12,34): error TS1234: message".
+	// tsDiagRegex matches TypeScript compiler errors: "file.ts(12,34): error TS1234: message".
 	tsDiagRegex = regexp.MustCompile(`(?:^|[\r\n])\s*([a-zA-Z0-9_\-./]+\.[a-zA-Z0-9]+)\((\d+),(\d+)\):?\s*(.*)`)
 
 	// symbolRegex attempts to extract symbol references like "undefined: Foo" or "in method Bar".

@@ -71,6 +71,10 @@ func sweepCases() []sweepCase {
 			_, err := c.RegisterAISession(ctx, domain.AISession{})
 			return err
 		}, 201, true},
+		{"SetAISessionPreference", func(c *httpapi_client.Client) error {
+			_, err := c.SetAISessionPreference(ctx, "s", "p", "m")
+			return err
+		}, 200, true},
 		{"ListAISessions", func(c *httpapi_client.Client) error { _, err := c.ListAISessions(ctx); return err }, 200, true},
 		{"DeregisterAISession", func(c *httpapi_client.Client) error { return c.DeregisterAISession(ctx, "s") }, 204, false},
 		{"TerminateAISession", func(c *httpapi_client.Client) error { return c.TerminateAISession(ctx, "s", true) }, 200, false},

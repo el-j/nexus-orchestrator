@@ -1,8 +1,9 @@
 <!--
   Right-hand drawer with the recent activity and token total of one agent, and a link to its
   timeline in Live Activity.
-  Props: agentName, modelVisible (open state; bound with v-model:modelVisible).
-  Emits: update:modelVisible(open).
+  Props: agentName, modelVisible (open state; bound with v-model:modelVisible), session and providers
+  (when the agent has a registered session, the provider and model that do its work can be chosen).
+  Emits: update:modelVisible(open), provider(provider, model).
 -->
 <template>
   <Teleport to="body">
@@ -46,6 +47,18 @@
             </div>
 
             <template v-else>
+              <!-- Who does this agent's work -->
+              <section v-if="session">
+                <h3 class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                  Provider
+                </h3>
+                <SessionProviderSelect
+                  :session="session"
+                  :providers="providers"
+                  @change="(p, m) => emit('provider', p, m)"
+                />
+              </section>
+
               <!-- Current activity -->
               <section>
                 <h3 class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">
@@ -134,19 +147,27 @@
 
 <script setup lang="ts">
 import UiIcon from '../ui/UiIcon.vue';
+import SessionProviderSelect from './SessionProviderSelect.vue';
+import type { AISession, ProviderInfo } from '../types/domain';
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useActivities } from '../composables/useActivities';
 import { timeAgo } from '../utils/time';
 import { activityEmoji } from '../utils/activity';
 
-const props = defineProps<{
-  agentName: string;
-  modelVisible: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    agentName: string;
+    modelVisible: boolean;
+    session?: AISession;
+    providers?: ProviderInfo[];
+  }>(),
+  { session: undefined, providers: () => [] },
+);
 
 const emit = defineEmits<{
   (e: 'update:modelVisible', val: boolean): void;
+  (e: 'provider', provider: string, model: string): void;
 }>();
 
 const router = useRouter();

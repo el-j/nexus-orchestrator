@@ -59,6 +59,8 @@ export const AISessionSchema = z
     delegationTimestamp: z.string().optional(),
     agentCapabilities: z.array(z.string()).optional(),
     detectionMethod: z.string().optional(),
+    preferredProvider: z.string().optional(),
+    preferredModel: z.string().optional(),
   })
   .passthrough();
 

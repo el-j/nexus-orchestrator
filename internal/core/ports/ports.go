@@ -106,6 +106,10 @@ type Orchestrator interface {
 	ListAISessions(ctx context.Context) ([]domain.AISession, error)
 	// DeregisterAISession marks the session identified by id as disconnected.
 	DeregisterAISession(ctx context.Context, id string) error
+	// SetAISessionPreference sets the provider and model that do the work of a session; tasks of the
+	// session that name no provider inherit them. An empty provider clears the choice. Returns
+	// domain.ErrNotFound for an unknown session and domain.ErrInvalidRequest for an unregistered provider.
+	SetAISessionPreference(ctx context.Context, id, provider, model string) (domain.AISession, error)
 	// TerminateAISession attempts to gracefully shut down or force kill the
 	// external agent process associated with the given session ID.
 	TerminateAISession(ctx context.Context, id string, force bool) error

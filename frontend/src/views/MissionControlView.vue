@@ -111,6 +111,7 @@
             </tbody>
           </table>
         </div>
+        <OtherProjectsWork :tasks="elsewhere" />
       </section>
 
       <!-- HISTORY -->
@@ -285,7 +286,7 @@
     </div>
 
     <!-- SUBMIT FORM (pinned bottom) -->
-    <TaskSubmitForm class="shrink-0" @submitted="handleSubmitted" />
+    <TaskSubmitForm class="shrink-0" :preferred="preferred" @submitted="handleSubmitted" />
 
     <!-- DETAIL DRAWER -->
     <TaskDetailDrawer
@@ -307,6 +308,7 @@ import { useAISessions } from '../composables/useAISessions';
 import { currentProject } from '../composables/useProjectState';
 import { useMissionHistory } from '../composables/useMissionHistory';
 import { useWorkTasks, WORK_FILTERS } from '../composables/useWorkTasks';
+import { useSessionPreference } from '../composables/useSessionPreference';
 import { baseName as basename } from '../utils/path';
 import {
   formatContextLimit,
@@ -320,6 +322,7 @@ import TaskDetailDrawer from '../components/TaskDetailDrawer.vue';
 import TaskSubmitForm from '../components/TaskSubmitForm.vue';
 import UsageCard from '../components/UsageCard.vue';
 import ProjectWorkflowPanel from '../components/ProjectWorkflowPanel.vue';
+import OtherProjectsWork from '../components/OtherProjectsWork.vue';
 import ProviderLimitBadges from '../components/ProviderLimitBadges.vue';
 
 // --- Composables ---
@@ -329,13 +332,11 @@ const { providers, loading: providersLoading } = useProviders();
 const { sessions: allSessions, loading: sessionsLoading } = useAISessions();
 
 // The sidebar project narrows tasks, history and sessions alike (no project = everything).
-function inProject<T extends { projectPath?: string }>(list: T[]): T[] {
-  return currentProject.value === null
-    ? list
-    : list.filter((x) => x.projectPath === currentProject.value);
-}
+const inProject = <T extends { projectPath?: string }>(list: T[]): T[] =>
+  currentProject.value === null ? list : list.filter((x) => x.projectPath === currentProject.value);
 const tasks = computed(() => inProject(allTasks.value));
 const sessions = computed(() => inProject(allSessions.value));
+const preferred = useSessionPreference(sessions);
 
 // --- Work filter (Active Work section) ---
 const workFilters = WORK_FILTERS;
@@ -373,9 +374,10 @@ const activeAgentCount = computed(
 );
 const activeProviderCount = computed(() => providers.value.filter((p) => p.active).length);
 const recentInProject = computed(() => inProject(recentHistory.value));
-const { workFilter, filteredWorkTasks, queuedCount, processingCount } = useWorkTasks(
+const { workFilter, filteredWorkTasks, queuedCount, processingCount, elsewhere } = useWorkTasks(
   tasks,
   recentInProject,
+  allTasks,
 );
 
 // --- Detail drawer ---

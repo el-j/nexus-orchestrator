@@ -42,7 +42,7 @@ Editing `.claude/orchestrator.json`, plan files or the database by hand is **not
 
 - Full web UI served by the daemon at `http://localhost:63987/app/` (Mission Control, Agents, Providers, Projects with Activity, Plans, History, Backlog and Brain tabs, Settings); a light dashboard stays at `/ui`
 - Desktop app (Wails) for macOS, Windows and Linux
-- REST API on `:63987` with an SSE event stream; MCP server on `:63988` (52 tools) for Claude Code, Claude Desktop, Cursor, Antigravity, VS Code Copilot; `nexus-mcp-stdio` for agents that start MCP servers as commands
+- REST API on `:63987` with an SSE event stream; MCP server on `:63988` (53 tools) for Claude Code, Claude Desktop, Cursor, Antigravity, VS Code Copilot; `nexus-mcp-stdio` for agents that start MCP servers as commands
 - CLI (`nexus-cli`, `nexus-submit`), GitHub Action
 - [VS Code extension](vscode-extension/README.md): task queue, live output, plan view, brain commands, editor models as providers, and it connects the editor's own agent to Nexus (VS Code 1.101+ through its MCP support; Antigravity through its MCP config)
 
@@ -173,7 +173,7 @@ Nexus is developed with itself: `make dogfood` starts the daemon and loads this 
 
 ## Documentation
 
-[How work reaches Nexus](docs/how-work-reaches-nexus.md) · [Using Nexus](docs/using-nexus.md) · [Delegating to your subscriptions](docs/delegating-subscriptions.md) · [VS Code model bridge](docs/vscode-model-bridge.md) · [Live output](docs/streaming.md) · [Rule-based workflow](docs/rulebased-workflow.md) · [Plan files](docs/plan-files.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
+[How work reaches Nexus](docs/how-work-reaches-nexus.md) · [Using Nexus](docs/using-nexus.md) · [Delegating to your subscriptions](docs/delegating-subscriptions.md) · [VS Code model bridge](docs/vscode-model-bridge.md) · [Live output](docs/streaming.md) · [Reach Nexus by name](docs/reach-by-name.md) · [Rule-based workflow](docs/rulebased-workflow.md) · [Plan files](docs/plan-files.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

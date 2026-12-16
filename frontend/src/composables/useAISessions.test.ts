@@ -11,6 +11,8 @@ const {
   mockPurgeDisconnectedSessions,
   mockDelegateToNexus,
   mockTerminateAISession,
+  mockSetPreference,
+  mockToastAdd,
   mockOn,
   mockOff,
 } = vi.hoisted(() => ({
@@ -19,6 +21,8 @@ const {
   mockPurgeDisconnectedSessions: vi.fn(),
   mockDelegateToNexus: vi.fn(),
   mockTerminateAISession: vi.fn(),
+  mockSetPreference: vi.fn(),
+  mockToastAdd: vi.fn(),
   mockOn: vi.fn(),
   mockOff: vi.fn(),
 }));
@@ -29,7 +33,9 @@ vi.mock('../types/wails', () => ({
   purgeDisconnectedSessions: mockPurgeDisconnectedSessions,
   delegateToNexus: mockDelegateToNexus,
   terminateAISession: mockTerminateAISession,
+  setAISessionPreference: mockSetPreference,
 }));
+vi.mock('./useToast', () => ({ useToast: () => ({ add: mockToastAdd }) }));
 
 vi.mock('./useGlobalSSE', () => ({
   useGlobalSSE: () => ({ on: mockOn, off: mockOff, connected: { value: true } }),
@@ -186,6 +192,29 @@ describe('useAISessions', () => {
     await get().terminate('s-1', true);
     expect(mockTerminateAISession).toHaveBeenCalledWith('s-1', true);
     expect(mockListAISessions).toHaveBeenCalledTimes(2);
+
+    wrapper.unmount();
+  });
+
+  it('setPreference() saves the choice and refreshes; a refusal is shown as a toast', async () => {
+    const { wrapper, get } = mountUseAISessions();
+    await flushPromises();
+    mockListAISessions.mockClear();
+
+    await get().setPreference('s-1', 'Ollama', 'qwen');
+    expect(mockSetPreference).toHaveBeenCalledWith('s-1', 'Ollama', 'qwen');
+    expect(mockListAISessions).toHaveBeenCalledTimes(1);
+    expect(mockToastAdd).not.toHaveBeenCalled();
+
+    mockSetPreference.mockRejectedValueOnce(new Error('provider is not registered'));
+    await get().setPreference('s-1', 'Nope', '');
+    expect(mockToastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'error', detail: 'provider is not registered' }),
+    );
+    mockSetPreference.mockRejectedValueOnce('plain');
+    await get().setPreference('s-1', 'Nope', '');
+    expect(mockToastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ detail: undefined }));
+    expect(mockListAISessions).toHaveBeenCalledTimes(3);
 
     wrapper.unmount();
   });

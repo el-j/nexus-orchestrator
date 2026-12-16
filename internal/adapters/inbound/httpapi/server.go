@@ -35,6 +35,7 @@ type Server struct {
 	serviceTokens serviceTokens // scoped consumer tokens from NEXUS_SERVICE_TOKENS
 	gateway       http.Handler  // OpenAI-compatible routes served under /v1; nil serves none
 	mcpAddr       string        // listen address of the companion MCP server, advertised in discovery
+	proxyURL      string        // address of the optional reverse proxy, advertised in discovery
 	ui            http.Handler  // the full frontend, served under /app/ (nil: only the built-in dashboard)
 }
 
@@ -99,6 +100,13 @@ func (s *Server) WithGateway(h http.Handler) *Server {
 // discovery document can advertise where it actually is.
 func (s *Server) WithMCPAddr(addr string) *Server {
 	s.mcpAddr = addr
+	return s
+}
+
+// WithProxyURL records the address of the optional reverse proxy so the discovery document can
+// advertise it. An empty URL means no proxy runs.
+func (s *Server) WithProxyURL(url string) *Server {
+	s.proxyURL = url
 	return s
 }
 

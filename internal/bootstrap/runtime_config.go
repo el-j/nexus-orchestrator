@@ -17,6 +17,7 @@ type Config struct {
 	ScanInterval         time.Duration    // provider re-scan period (NEXUS_SCAN_INTERVAL)
 	IdempotencyRetention time.Duration    // idempotency key lifetime (NEXUS_IDEMPOTENCY_RETENTION)
 	WorkspaceRoots       []string         // allowed workspace roots (NEXUS_WORKSPACE_ROOTS)
+	Proxy                string           // optional reverse proxy (NEXUS_PROXY): "" (off), "auto" or a port number
 	VerifyAllow          []string         // programs a verification command may start with (NEXUS_VERIFY_ALLOW); empty means no restriction
 	Build                domain.BuildInfo // which build is running, reported by the capability endpoint; set from linker flags
 }
@@ -29,6 +30,7 @@ func ConfigFromEnv() Config {
 		DBPath:               os.Getenv("NEXUS_DB_PATH"),
 		ListenAddr:           os.Getenv("NEXUS_LISTEN_ADDR"),
 		MCPAddr:              os.Getenv("NEXUS_MCP_ADDR"),
+		Proxy:                strings.TrimSpace(os.Getenv("NEXUS_PROXY")),
 		ScanInterval:         DefaultScanInterval,
 		IdempotencyRetention: DefaultIdempotencyRetention,
 	}

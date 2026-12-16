@@ -101,6 +101,16 @@ export abstract class NexusTransport {
     return schema ? this.parseResponse(schema, data) : (data as T);
   }
 
+  protected async patch<T>(path: string, payload: unknown, schema: z.ZodSchema<T>): Promise<T> {
+    const resp = await this.send(`${this.baseUrl}${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) throw await this.failure(`PATCH ${path}`, resp);
+    return this.parseResponse(schema, await resp.json());
+  }
+
   protected async delete(path: string): Promise<void> {
     const resp = await this.send(`${this.baseUrl}${path}`, { method: 'DELETE' });
     if (!resp.ok) throw await this.failure(`DELETE ${path}`, resp);

@@ -53,4 +53,16 @@ describe('SessionCard', () => {
       mount(SessionCard, { props: { session: session({ source: 'http' }) } }).text(),
     ).toContain('HTTP');
   });
+
+  it('offers the provider choice for a connected session and emits it without opening the card', async () => {
+    const providers = [{ name: 'Ollama', active: true, activeModel: '', models: [] }];
+    const w = mount(SessionCard, { props: { session: session(), providers } });
+    await w.find('select[aria-label="Provider"]').setValue('1');
+    expect(w.emitted('provider')).toEqual([['Ollama', '']]);
+    expect(w.emitted('open')).toBeUndefined();
+    const gone = mount(SessionCard, {
+      props: { session: session({ status: 'disconnected' }), providers },
+    });
+    expect(gone.find('select').exists()).toBe(false);
+  });
 });

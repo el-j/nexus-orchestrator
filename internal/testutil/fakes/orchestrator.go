@@ -195,6 +195,13 @@ func (f *Orchestrator) DeregisterAISession(_ context.Context, id string) error {
 	return f.op("DeregisterAISession", id)
 }
 
+func (f *Orchestrator) SetAISessionPreference(_ context.Context, id, provider, model string) (domain.AISession, error) {
+	if err := f.op("SetAISessionPreference", id, provider, model); err != nil {
+		return domain.AISession{}, err
+	}
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
 func (f *Orchestrator) HeartbeatAISession(_ context.Context, id string) error {
 	return f.op("HeartbeatAISession", id)
 }

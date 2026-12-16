@@ -68,6 +68,7 @@ ALL AVAILABLE TOOLS
 - remove_provider_config       remove a provider configuration
 - deregister_ai_session        deregister an AI session
 - heartbeat_ai_session         send a keepalive for an AI session
+- set_ai_session_preference    choose the provider and model that do an AI session's work
 - purge_disconnected_sessions  remove all stale/disconnected sessions
 - get_discovered_agents        list discovered AI agents on this machine
 - delegate_to_nexus            get delegation instruction for an AI session

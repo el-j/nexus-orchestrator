@@ -93,6 +93,12 @@
           "pid": {
             "type": "integer"
           },
+          "preferredModel": {
+            "type": "string"
+          },
+          "preferredProvider": {
+            "type": "string"
+          },
           "projectPath": {
             "type": "string"
           },
@@ -1573,6 +1579,9 @@
           "name": {
             "type": "string"
           },
+          "proxy_url": {
+            "type": "string"
+          },
           "schema_version": {
             "type": "string"
           }
@@ -1735,6 +1744,17 @@
               "$ref": "#/components/schemas/ContextSection"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "sessionPreferenceRequest": {
+        "properties": {
+          "preferredModel": {
+            "type": "string"
+          },
+          "preferredProvider": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2266,6 +2286,60 @@
           }
         ],
         "summary": "Deregister a session",
+        "tags": [
+          "agents"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_api_ai_sessions_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/sessionPreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AISession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Choose the provider and model that do a session's work",
         "tags": [
           "agents"
         ]

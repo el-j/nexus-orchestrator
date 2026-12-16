@@ -20,6 +20,9 @@ function buildDescription(s: AISession): string {
     const short = parts.slice(-2).join('/');
     desc += ` ${short}`;
   }
+  if (s.preferredProvider) {
+    desc += ` → ${s.preferredProvider}${s.preferredModel ? ` / ${s.preferredModel}` : ''}`;
+  }
   return desc;
 }
 
@@ -46,6 +49,11 @@ function buildTooltip(s: AISession): vscode.MarkdownString {
   if (s.projectPath) lines.push(`Project: ${s.projectPath}`);
   if (s.lastActivity) lines.push(`Last activity: ${s.lastActivity}`);
   if (s.agentCapabilities?.length) lines.push(`Capabilities: ${s.agentCapabilities.join(', ')}`);
+  if (s.preferredProvider) {
+    lines.push(
+      `Provider: ${s.preferredProvider}${s.preferredModel ? ` / ${s.preferredModel}` : ''}`,
+    );
+  }
   if (s.delegatedToNexus) lines.push(`✓ Delegated to Nexus`);
   return new vscode.MarkdownString(lines.join('\n\n'));
 }

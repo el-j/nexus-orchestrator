@@ -59,6 +59,30 @@ func envSet(name string) map[string]bool {
 	return set
 }
 
+// isLocalhostName reports whether host is localhost or a subdomain of it (RFC 6761:
+// *.localhost always resolves to loopback, so it cannot be a rebinding name).
+func isLocalhostName(host string) bool {
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") && len(host) > len(".localhost")
+}
+
+// matchesExtra reports whether host is listed in set, either exactly or through a
+// "*.suffix" entry that matches real subdomains of suffix only.
+func matchesExtra(set map[string]bool, host string) bool {
+	if set[host] {
+		return true
+	}
+	for entry := range set {
+		if !strings.HasPrefix(entry, "*.") || len(entry) <= 2 {
+			continue
+		}
+		suffix := entry[1:] // ".orb.local"
+		if strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsLoopbackAddr reports whether addr (host or host:port) names only this machine: localhost or a
 // loopback IP. An empty host, which listens on every interface, is not loopback.
 func IsLoopbackAddr(addr string) bool { return isLoopbackAddr(addr) }
@@ -92,6 +116,10 @@ func (p *Policy) OriginAllowed(origin string) bool {
 		return true
 	}
 	u, err := url.Parse(origin)
+	if p != nil && err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https") &&
+		matchesExtra(p.extraOrigins, strings.ToLower(u.Hostname())) {
+		return true
+	}
 	if err != nil || u.Host == "" {
 		return false
 	}
@@ -106,7 +134,7 @@ func (p *Policy) OriginAllowed(origin string) bool {
 	if host == "wails" {
 		return u.Scheme == "wails"
 	}
-	return host == "localhost" || host == "wails.localhost" || isLoopbackIP(host)
+	return isLocalhostName(host) || isLoopbackIP(host)
 }
 
 // HostAllowed reports whether a request's Host header is acceptable. It is
@@ -123,7 +151,7 @@ func (p *Policy) HostAllowed(hostHeader string) bool {
 	if host == "" {
 		return false
 	}
-	if host == "localhost" || isLoopbackIP(host) || p.extraHosts[host] {
+	if isLocalhostName(host) || isLoopbackIP(host) || matchesExtra(p.extraHosts, host) {
 		return true
 	}
 	// Any other IP literal cannot be a rebinding hostname.

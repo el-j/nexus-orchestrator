@@ -44,7 +44,7 @@ export class AgentDetector implements vscode.Disposable {
 
   constructor(
     private readonly client: NexusClient,
-    private readonly context: vscode.ExtensionContext,
+    context: vscode.ExtensionContext,
   ) {
     this.machineId =
       context.globalState.get<string>('machineId') ?? `m-${Math.random().toString(36).slice(2)}`;

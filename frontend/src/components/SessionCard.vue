@@ -1,7 +1,8 @@
 <!--
   SessionCard: one registered AI session of the Agents view, with its status, source, project and last
-  activity, and the Delegate, Disconnect and Terminate actions. Props: session. Emits open (card
-  clicked), delegate, disconnect and terminate (the buttons; they do not open the card).
+  activity, the provider and model that do its work, and the Delegate, Disconnect and Terminate actions.
+  Props: session, providers (for the provider choice). Emits open (card clicked), provider(provider,
+  model), delegate, disconnect and terminate (they do not open the card).
 -->
 <template>
   <div
@@ -61,6 +62,15 @@
       Last active: {{ relativeTime(session.lastActivity) }}
     </div>
 
+    <!-- Who does this session's work -->
+    <SessionProviderSelect
+      v-if="session.status !== 'disconnected'"
+      class="mb-2"
+      :session="session"
+      :providers="providers"
+      @change="(p, m) => emit('provider', p, m)"
+    />
+
     <!-- Actions -->
     <div class="flex items-center gap-2 flex-wrap">
       <span
@@ -96,13 +106,17 @@
 </template>
 
 <script setup lang="ts">
-import type { AISession } from '../types/domain';
+import SessionProviderSelect from './SessionProviderSelect.vue';
+import type { AISession, ProviderInfo } from '../types/domain';
 import { relativeTime } from '../utils/time';
 import { shortPath } from '../utils/path';
 
-defineProps<{ session: AISession }>();
+withDefaults(defineProps<{ session: AISession; providers?: ProviderInfo[] }>(), {
+  providers: () => [],
+});
 const emit = defineEmits<{
   (e: 'open'): void;
+  (e: 'provider', provider: string, model: string): void;
   (e: 'delegate'): void;
   (e: 'disconnect'): void;
   (e: 'terminate'): void;

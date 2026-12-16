@@ -28,7 +28,8 @@ func liveToolchainDocs(t *testing.T) []string {
 	return files
 }
 
-// A Go version named in a live doc is the one in go.mod, and the desktop shell is named as Wails 3.
+// A Go version named in a live doc is the one in go.mod, the desktop shell is named as Wails 3 and the Node
+// linter is oxlint.
 func TestLiveDocsNameTheCurrentToolchain(t *testing.T) {
 	mod := regexp.MustCompile(`(?m)^go (1\.\d+)`).FindStringSubmatch(read(t, "go.mod"))
 	if mod == nil {
@@ -37,6 +38,7 @@ func TestLiveDocsNameTheCurrentToolchain(t *testing.T) {
 	goVersion := regexp.MustCompile(`\bGo (1\.\d+)\b`)
 	oldWails := regexp.MustCompile(`(?i)wails v2|wails/v2|wails 2\b`)
 	oldLimits := regexp.MustCompile(`500 lines|800 lines|500-line|800-line`)
+	oldLinter := regexp.MustCompile(`(?i)\beslint\b`)
 	for _, file := range liveToolchainDocs(t) {
 		text := read(t, file)
 		for _, m := range goVersion.FindAllStringSubmatch(text, -1) {
@@ -46,6 +48,9 @@ func TestLiveDocsNameTheCurrentToolchain(t *testing.T) {
 		}
 		if oldWails.MatchString(text) {
 			t.Errorf("%s names Wails 2; the desktop app is on Wails 3", file)
+		}
+		if oldLinter.MatchString(text) {
+			t.Errorf("%s names ESLint; the Node packages are linted with oxlint", file)
 		}
 		if oldLimits.MatchString(text) {
 			t.Errorf("%s names the old file size limits (500/800); the gate is 400 lines for source and 600 for tests", file)

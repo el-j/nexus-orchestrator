@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`. The Agents page chooses it from the session card and the agent drawer (Auto first, naming the provider Auto would pick now), the task form preselects the choice of the most recently active session of the project, and the VS Code extension has `Choose Provider for this Agent` on each session of the AI Sessions view.
+
 ### Fixed
 
+- Choosing a provider for a task no longer ignores a cancel: while the worker probes the providers, a cancel or shutdown now ends the wait and the task settles as CANCELLED (the health-cache reading of the routing fix had made the probe uninterruptible).
 - A task cancelled while the worker was choosing a provider ended as NO_PROVIDER instead of CANCELLED; this also made `TestOrchestrator_CancelTask_RemovesFromQueue` flaky under load.
+- The routing preview and the run judge provider liveness from the same health cache, so the provider the preview names first is the one the run starts on, and the task log names the provider chosen first and why.
+- A failed verification is no longer corrected by a weaker or a dead model: a task that pins its provider stays on it, and without a model ladder the step goes to the next candidate that answers (it used to move from an Opus model to a Haiku model, and to a provider whose model id the CLI rejected).
+- Mission Control hid work that ran under another project path (a git worktree or another checkout) while one project was selected: the status bar said "0 Processing" and Active Work "No active tasks" while the daemon was busy. The Queued and Processing counts are now daemon-wide, and a "Running in other projects" list names each hidden task, its project and its provider, with a button for All Projects.
 - `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
 - The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.
 - The contract described `GET /api/activities/timeline` as an object; it answers an array.
@@ -17,12 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Node packages (frontend, docs, vscode-extension, github-action) are linted with oxlint instead of ESLint: one `.oxlintrc.json` per package with the rules the ESLint configs enforced (no `any`, no unused code, `@ts-ignore` banned, the Vue rules), the same ignore lists, and a lint that runs in about a quarter of a second. `make nice` now runs it too, and `scripts/check-oxlint-rules.sh` (also a CI step) proves that each package still reports a seeded `any` and an unused variable. oxlint found two unused class members in the extension, which are removed. Rules without an oxlint equivalent (`eslint-plugin-vue` style checks beyond its correctness set) are no longer enforced; the type-check still covers unused locals and parameters.
 - Every REST reply has a named type, used by the handler and described in `docs/contract/openapi.json`; a test fails when a new operation answers an undescribed object.
 - Desktop app icons are derived from the project logo instead of the Wails template.
 - `.claude` agent and command docs name the Go and Wails versions in use; a test keeps live docs in step with `go.mod`.
 
 ### Added
 
+- `NEXUS_PROXY=auto` (or a port number) starts an optional reverse proxy in front of the REST and MCP servers, so `http://nexus.localhost` works without a port. It tries port 80, then 8080 to 8099, then any free port, and reports its address in the log, the banner and `proxy_url` of `/.well-known/nexus.json`. A port counts as free only when its wildcard address can be bound too.
+- The Host and Origin guard accepts `localhost` and any `*.localhost` name on a loopback bind, and `NEXUS_ALLOWED_HOSTS` / `NEXUS_ALLOWED_ORIGINS` entries starting with `*.` match real subdomains only (`*.orb.local` matches `vm.orb.local`, not `orb.local`).
+- The ready banner lists the names the daemon can be reached by: `http://nexus.localhost:<port>` on a loopback bind, and `http://<name>:<port>` for each exact (not `*.`) name in `NEXUS_ALLOWED_HOSTS` on any other bind. It never lists a name the guard refuses.
+- `docs/reach-by-name.md`: reaching Nexus as `nexus.localhost` and in an OrbStack VM as `<vm>.orb.local`, with an end-to-end test that the daemon answers `Host: nexus.localhost:<port>` and refuses a foreign Host.
 - End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
 - `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
 - Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
