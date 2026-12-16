@@ -1,4 +1,4 @@
-import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-C2VIFnuJ.js";import{t as u}from"./DocPage-uewaqHO9.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-DtFxXf36.js";import{t as u}from"./DocPage-C6_VvtaF.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -16,7 +16,7 @@ you happen to visit from driving the daemon with a cross-site request. CLI tools
 <code>curl</code> send no <code>Origin</code> and are unaffected. Add trusted origins with <code>NEXUS_ALLOWED_ORIGINS</code>
 (comma-separated, e.g. <code>https://dash.example.com</code>).</li>
 <li><strong>Host check (loopback binds).</strong> When <code>NEXUS_LISTEN_ADDR</code> is a loopback address, the <code>Host</code> header must be
-<code>localhost</code> or an IP literal, which defeats DNS-rebinding. Add host names with <code>NEXUS_ALLOWED_HOSTS</code>. A
+<code>localhost</code> or an IP literal, which defeats DNS-rebinding. <code>*.localhost</code> names (for example <code>nexus.localhost</code>) are also accepted. Add host names with <code>NEXUS_ALLOWED_HOSTS</code>; an entry such as <code>*.orb.local</code> matches real subdomains only. A
 daemon deliberately bound to all interfaces (containers, LAN) skips the Host check - set <code>NEXUS_API_TOKEN</code> there.</li>
 </ul>
 <h3 id="discovery">Discovery</h3>
@@ -1146,6 +1146,10 @@ Each takes the agent&#39;s <code>sessionId</code> (see <em>AI sessions</em> belo
 <td>Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.</td>
 </tr>
 <tr>
+<td><code>PATCH /api/ai-sessions/{id}</code></td>
+<td>Choose the provider and model that do a session&#39;s work. Body <code>{&quot;preferredProvider&quot;: &quot;...&quot;, &quot;preferredModel&quot;: &quot;...&quot;}</code>; both empty clears it. A task that carries the session&#39;s <code>aiSessionId</code> and names no provider runs on the choice; an explicit <code>providerName</code> on the task wins. <code>400</code> when the provider is not registered, <code>404</code> for an unknown session.</td>
+</tr>
+<tr>
 <td><code>DELETE /api/ai-sessions/{id}</code></td>
 <td>Deregister a session.</td>
 </tr>
@@ -1400,7 +1404,7 @@ next provider sends <code>↻ new attempt</code>), and the last event is the nor
 token or the header the reply is plain JSON after the task ended. The stdio proxy and the legacy
 <code>/sse</code> transport return the final result only. <code>timeoutSeconds</code> defaults to 300 (max 3600); on a
 timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code>.</p>
-<h4 id="ai-sessions-5">AI Sessions (5)</h4>
+<h4 id="ai-sessions-6">AI Sessions (6)</h4>
 <table>
 <thead>
 <tr>
@@ -1428,6 +1432,11 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>heartbeat_ai_session</code></td>
 <td>Refresh last-activity timestamp of an AI session to keep it alive</td>
 <td><code>session_id</code></td>
+</tr>
+<tr>
+<td><code>set_ai_session_preference</code></td>
+<td>Choose the provider and model that do an AI session&#39;s work (empty provider clears it)</td>
+<td><code>session_id</code>, <code>provider?</code>, <code>model?</code></td>
 </tr>
 <tr>
 <td><code>purge_disconnected_sessions</code></td>
@@ -1726,7 +1735,12 @@ daemon, also after a restart. It is not a failure and uses up no retry. A <code>
 <tr>
 <td><code>NEXUS_ALLOWED_HOSTS</code></td>
 <td>—</td>
-<td>Extra <code>Host</code> names allowed on loopback binds</td>
+<td>Extra <code>Host</code> names allowed on loopback binds; <code>*.suffix</code> matches subdomains</td>
+</tr>
+<tr>
+<td><code>NEXUS_PROXY</code></td>
+<td>—</td>
+<td>Optional reverse proxy: <code>auto</code> (port 80, then 8080 to 8099, then any free port) or one port number; see <a href="reach-by-name.md">Reach Nexus by name</a></td>
 </tr>
 <tr>
 <td><code>NEXUS_INGEST_ALLOWED_DIRS</code></td>
