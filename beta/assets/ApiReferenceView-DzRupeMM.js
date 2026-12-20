@@ -1,4 +1,4 @@
-import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-ikcDU_sF.js";import{t as u}from"./DocPage-BBrUE9il.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-BOoSrbgD.js";import{t as u}from"./DocPage-tnK8qNFu.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -1299,6 +1299,7 @@ permissions. Use containers and OS-level isolation for untrusted workloads.</p>
 <li><strong>Endpoint</strong>: <code>POST /mcp</code></li>
 <li><strong>Health</strong>: <code>GET /health</code></li>
 <li><strong>Default Port</strong>: 63988 (configurable via <code>NEXUS_MCP_ADDR</code>)</li>
+<li><strong>Tool profiles</strong>: <code>tools/list</code> returns the <code>core</code> profile (the daily-workflow tools plus <code>search_tools</code> and <code>call_tool</code>) unless the URL says <code>?tools=all</code> or the daemon runs with <code>NEXUS_MCP_TOOLS=all</code>. <code>tools/call</code> accepts every tool in either profile. This keeps the definitions an agent pays for on every request small; see <code>docs/mcp-token-budget.md</code>.</li>
 </ul>
 <h3 id="available-tools">Available Tools</h3>
 <h4 id="tasks-17">Tasks (17)</h4>
@@ -1582,7 +1583,7 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>projectPath</code>, <code>maxTokens?</code></td>
 </tr>
 </tbody></table>
-<h4 id="discovery-system-10">Discovery &amp; System (10)</h4>
+<h4 id="discovery-system-12">Discovery &amp; System (12)</h4>
 <table>
 <thead>
 <tr>
@@ -1640,6 +1641,16 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>get_usage</code></td>
 <td>Tokens and cost per provider, model and role from the usage ledger</td>
 <td><code>since?</code></td>
+</tr>
+<tr>
+<td><code>search_tools</code></td>
+<td>Find tools by keyword; up to 5 matches with their input schemas (the core profile lists few tools, this reaches the rest)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>call_tool</code></td>
+<td>Run any tool by name, listed or not, as <code>tools/call</code> would</td>
+<td></td>
 </tr>
 </tbody></table>
 <h3 id="example-submit-task-via-mcp">Example: Submit Task via MCP</h3>
