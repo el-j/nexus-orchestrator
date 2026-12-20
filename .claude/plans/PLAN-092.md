@@ -1,7 +1,7 @@
 ---
 id: PLAN-092
 title: 'A lean MCP surface: fewer tokens per request, measured before and after'
-status: active
+status: completed
 createdAt: 2026-12-20
 tasks: [TASK-735, TASK-736, TASK-737, TASK-738]
 ---

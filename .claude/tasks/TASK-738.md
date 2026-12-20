@@ -4,7 +4,7 @@ title: 'Docs, .mcp.json and the final measurement'
 role: docs
 planId: PLAN-092
 phase: 4
-status: todo
+status: done
 dependencies: [TASK-737]
 createdAt: 2026-12-20T00:00:00Z
 ---

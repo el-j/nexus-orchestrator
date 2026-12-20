@@ -99,14 +99,14 @@ Reload the VS Code window after saving the configuration.
 
 ### AI Sessions (6)
 
-| Tool                          | Description                                                            |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `register_session`            | Announce external AI agent session for visualization and orchestration |
-| `get_ai_sessions`             | Return all external AI agent sessions registered with this daemon      |
-| `deregister_ai_session`       | Soft-disconnect an AI agent session without killing process            |
-| `heartbeat_ai_session`        | Refresh last-activity timestamp of an AI session to keep it alive      |
+| Tool                          | Description                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `register_session`            | Announce external AI agent session for visualization and orchestration                |
+| `get_ai_sessions`             | Return all external AI agent sessions registered with this daemon                     |
+| `deregister_ai_session`       | Soft-disconnect an AI agent session without killing process                           |
+| `heartbeat_ai_session`        | Refresh last-activity timestamp of an AI session to keep it alive                     |
 | `set_ai_session_preference`   | Choose the provider and model that do an AI session's work (empty provider clears it) |
-| `purge_disconnected_sessions` | Delete all disconnected AI sessions inactive for > 2 hours             |
+| `purge_disconnected_sessions` | Delete all disconnected AI sessions inactive for > 2 hours                            |
 
 ### Providers (7)
 
@@ -158,7 +158,18 @@ Reload the VS Code window after saving the configuration.
 | `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon       |
 | `get_operations`        | Readiness, backlog, recent failures, routing and 24h cost; ingestion with `projectPath` |
 | `search_tools`          | Find tools by keyword; returns up to 5 matches with their input schemas                 |
-| `call_tool`             | Run any tool by name, listed or not                                                      |
+| `call_tool`             | Run any tool by name, listed or not                                                     |
+
+## Tool profiles (keep the context small)
+
+Every request an agent makes carries the definition of each tool the server lists. So `tools/list` returns a lean **core** profile by default: the daily workflow (`submit_task`, `get_task`, `wait_for_task`, `get_queue`, `cancel_task`, `create_draft`, `promote_task`, `update_task`, `get_missions`, `get_onboarding_context`, `get_focused_context`, `search_knowledge`, `ingest_knowledge`) plus two meta tools:
+
+- `search_tools` finds any tool by keyword and returns up to five matches with their input schemas.
+- `call_tool` runs any tool by name, with the same workspace checks as `tools/call`.
+
+`tools/call` also accepts every tool by its own name, listed or not, so a client that already knows a name loses nothing. To list everything, use `http://localhost:63988/mcp?tools=all`, or start the daemon with `NEXUS_MCP_TOOLS=all`. The stdio server (`nexus-mcp-stdio`) lists everything.
+
+Measured on the wire, the `tools/list` answer is 8 539 bytes in the core profile and 24 367 bytes with `?tools=all`. `nexus-cli mcp-size --profile core` prints the per-tool sizes; `docs/mcp-token-budget.md` has the before and after.
 
 ## Usage Examples
 

@@ -83,8 +83,8 @@ func TestProfile_CoreFitsItsBudgetAndNamesRealTools(t *testing.T) {
 			t.Errorf("core names %q, which is not a tool", n)
 		}
 	}
-	if got := mcp.MeasureNames(mcp.CoreToolNames()); got > 10000 {
-		t.Errorf("the core profile takes %d characters, over its budget of 10000", got)
+	if got := mcp.MeasureNames(mcp.CoreToolNames()); got > 8500 {
+		t.Errorf("the core profile takes %d characters, over its budget of 8500", got)
 	}
 }
 

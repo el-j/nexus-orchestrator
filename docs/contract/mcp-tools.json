@@ -15,42 +15,42 @@
         "properties": {
           "agentic": {
             "type": "boolean",
-            "description": "Run as a multi-turn tool loop: the model reads/writes project files and re-verifies before finishing (optional)."
+            "description": "Multi-turn tool loop: reads and writes files, re-verifies (optional)."
           },
           "captureOutput": {
             "type": "boolean",
-            "description": "Opt in to durable retrieval of the final extracted single-shot output (max 1,048,576 UTF-8 bytes)."
+            "description": "Keep the final single-shot output for get_task_output (max 1 MiB)."
           },
           "command": {
             "type": "string",
-            "description": "Task type: plan, execute, or auto (default: auto)."
+            "description": "plan, execute or auto (default auto)."
           },
           "contextFiles": {
             "type": "array",
-            "description": "Optional list of relative file paths to include as context.",
+            "description": "Relative paths to include as context.",
             "items": {
               "type": "string"
             }
           },
           "idempotencyKey": {
             "type": "string",
-            "description": "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."
+            "description": "Optional client key (1-128 chars) for safe retries."
           },
           "instruction": {
             "type": "string",
-            "description": "Natural-language instruction for the LLM."
+            "description": "What the model should do."
           },
           "maxAgentTurns": {
             "type": "integer",
-            "description": "Upper bound on model turns for an agentic task (default 8, max 25)."
+            "description": "Max model turns for an agentic task (default 8, max 25)."
           },
           "maxCorrectionTurns": {
             "type": "integer",
-            "description": "Max self-healing attempts if verification fails (default: 2)."
+            "description": "Max self-healing attempts (default 2)."
           },
           "modelId": {
             "type": "string",
-            "description": "Model that must process the task (optional)."
+            "description": "Required model."
           },
           "priority": {
             "type": "integer",
@@ -62,34 +62,34 @@
           },
           "providerHint": {
             "type": "string",
-            "description": "Preferred provider when several serve the model (optional)."
+            "description": "Preferred provider (optional)."
           },
           "providerName": {
             "type": "string",
-            "description": "Exact provider name to lock routing to (optional)."
+            "description": "Lock routing to this provider."
           },
           "role": {
             "type": "string",
-            "description": "Routing tier hint: architect, techlead, coder, tester or linter (optional)."
+            "description": "Routing tier: architect, techlead, coder, tester or linter."
           },
           "tags": {
             "type": "array",
-            "description": "Labels (optional).",
+            "description": "Labels.",
             "items": {
               "type": "string"
             }
           },
           "targetFile": {
             "type": "string",
-            "description": "Relative path of the file to generate or modify."
+            "description": "Relative path of the file to write."
           },
           "verificationCommand": {
             "type": "string",
-            "description": "Optional command (e.g. 'go test ./...', 'npm test') to verify output and trigger self-healing if it fails."
+            "description": "Command that verifies the output; a failure triggers self-healing (optional)."
           },
           "workspaceId": {
             "type": "string",
-            "description": "Optional workspace ID; projectPath is relative to that workspace."
+            "description": "Optional workspace ID; projectPath is relative to it."
           }
         },
         "required": [
@@ -118,13 +118,13 @@
     },
     {
       "name": "get_task",
-      "description": "Get task status and execution logs by ID. Captured result content is available separately through get_task_output.",
+      "description": "Get a task's status and logs by ID (result content: get_task_output).",
       "inputSchema": {
         "type": "object",
         "properties": {
           "compact": {
             "type": "boolean",
-            "description": "When true, returns a lightweight summary omitting bulky result strings to conserve context tokens."
+            "description": "Return a lightweight summary."
           },
           "id": {
             "type": "string",
@@ -149,7 +149,7 @@
         "properties": {
           "compact": {
             "type": "boolean",
-            "description": "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."
+            "description": "Return lightweight summaries."
           },
           "limit": {
             "type": "integer",
@@ -180,7 +180,7 @@
         "properties": {
           "compact": {
             "type": "boolean",
-            "description": "When true, returns lightweight summaries omitting bulky result strings and context files to conserve context tokens."
+            "description": "Return lightweight summaries."
           },
           "limit": {
             "type": "integer",
@@ -223,7 +223,7 @@
           },
           "modelId": {
             "type": "string",
-            "description": "Model to use (optional)."
+            "description": "Required model."
           },
           "priority": {
             "type": "integer",
@@ -235,30 +235,30 @@
           },
           "providerHint": {
             "type": "string",
-            "description": "Preferred provider when several serve the model (optional)."
+            "description": "Preferred provider (optional)."
           },
           "providerName": {
             "type": "string",
-            "description": "Exact provider name for routing (optional)."
+            "description": "Lock routing to this provider."
           },
           "role": {
             "type": "string",
-            "description": "Routing tier hint: architect, techlead, coder, tester or linter (optional)."
+            "description": "Routing tier: architect, techlead, coder, tester or linter."
           },
           "tags": {
             "type": "array",
-            "description": "Labels (optional).",
+            "description": "Labels.",
             "items": {
               "type": "string"
             }
           },
           "targetFile": {
             "type": "string",
-            "description": "File to write output to (optional)."
+            "description": "File to write (optional)."
           },
           "workspaceId": {
             "type": "string",
-            "description": "Optional workspace ID; projectPath is relative to that workspace."
+            "description": "Optional workspace ID; projectPath is relative to it."
           }
         },
         "required": [
@@ -276,7 +276,7 @@
         "properties": {
           "compact": {
             "type": "boolean",
-            "description": "When true, returns lightweight summaries to conserve context tokens."
+            "description": "Return lightweight summaries."
           },
           "limit": {
             "type": "integer",
@@ -305,7 +305,7 @@
           },
           "idempotencyKey": {
             "type": "string",
-            "description": "Optional 1-128 character client key for safe retries; live keys are daemon-wide and retained for 7 days by default."
+            "description": "Optional client key (1-128 chars) for safe retries."
           }
         },
         "required": [
@@ -316,7 +316,7 @@
     },
     {
       "name": "update_task",
-      "description": "Update mutable fields on an existing task (instruction, targetFile, priority, provider, providerHint, tags, status).",
+      "description": "Update a task's mutable fields.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1034,21 +1034,21 @@
     },
     {
       "name": "ingest_knowledge",
-      "description": "Ingest either a markdown file (filePath) or a single structured knowledge entry (kind, topic, content) into the project knowledge repository.",
+      "description": "Ingest a markdown file (filePath) or one entry (kind, topic, content) into the project knowledge.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "content": {
             "type": "string",
-            "description": "Markdown content for a single knowledge entry"
+            "description": "Entry content (markdown)"
           },
           "filePath": {
             "type": "string",
-            "description": "Path to the markdown file to ingest (when ingesting a file)"
+            "description": "Markdown file to ingest"
           },
           "kind": {
             "type": "string",
-            "description": "Knowledge kind: architecture, convention, learning, glossary, decision, file_map (when ingesting a single entry)"
+            "description": "Kind: architecture, convention, learning, glossary, decision, file_map"
           },
           "projectPath": {
             "type": "string",
@@ -1056,7 +1056,7 @@
           },
           "topic": {
             "type": "string",
-            "description": "Topic title for a single knowledge entry"
+            "description": "Entry topic"
           }
         },
         "required": [

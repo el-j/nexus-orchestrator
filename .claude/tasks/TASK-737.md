@@ -4,7 +4,7 @@ title: 'Shorter definitions for the ten largest tools'
 role: backend
 planId: PLAN-092
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-736]
 createdAt: 2026-12-20T00:00:00Z
 ---
