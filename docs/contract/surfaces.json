@@ -373,6 +373,15 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "mcp-size",
+      "summary": "Show the size of the MCP tool definitions (characters and estimated tokens)",
+      "flags": [
+        "json",
+        "top"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
       "command": "missions",
       "summary": "Show the tasks being worked on now: provider, turn, latest step and verification"
     },

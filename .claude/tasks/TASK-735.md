@@ -4,7 +4,7 @@ title: 'Measure the MCP tool definitions and set a budget'
 role: backend
 planId: PLAN-092
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-20T00:00:00Z
 ---
