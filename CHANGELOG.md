@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The real-daemon e2e tests list the tools with `?tools=all`, and a new one covers the core profile, `search_tools` and `call_tool`; the seeded-lint check uses the frontend's oxlint for the packages whose dependencies CI does not install. Both had turned `develop` red.
 - Choosing a provider for a task no longer ignores a cancel: while the worker probes the providers, a cancel or shutdown now ends the wait and the task settles as CANCELLED (the health-cache reading of the routing fix had made the probe uninterruptible).
 - A task cancelled while the worker was choosing a provider ended as NO_PROVIDER instead of CANCELLED; this also made `TestOrchestrator_CancelTask_RemovesFromQueue` flaky under load.
 - The routing preview and the run judge provider liveness from the same health cache, so the provider the preview names first is the one the run starts on, and the task log names the provider chosen first and why.

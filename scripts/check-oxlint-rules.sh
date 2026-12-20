@@ -5,6 +5,9 @@
 # although its real sources lint clean.
 #
 #   scripts/check-oxlint-rules.sh            # frontend docs vscode-extension github-action
+#
+# A package whose dependencies are not installed (CI installs only the frontend's) is linted with the
+# frontend's oxlint, which reads the .oxlintrc.json of the directory it runs in. OXLINT overrides the command.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,7 +19,11 @@ for pkg in frontend docs vscode-extension github-action; do
     cd "$pkg"
     trap 'rm -f "$seed"' EXIT
     printf 'export const a: any = 1;\nconst unused = 2;\n' >"$seed"
-    out="$(npx --no-install oxlint "$seed" 2>&1 || true)"
+    if [ -n "${OXLINT:-}" ]; then lint=($OXLINT)
+    elif [ -x node_modules/.bin/oxlint ]; then lint=(node_modules/.bin/oxlint)
+    elif [ -x ../frontend/node_modules/.bin/oxlint ]; then lint=(../frontend/node_modules/.bin/oxlint)
+    else lint=(npx --no-install oxlint); fi
+    out="$("${lint[@]}" "$seed" 2>&1 || true)"
     for rule in "no-explicit-any" "no-unused-vars"; do
       if ! grep -q "$rule" <<<"$out"; then
         echo "$pkg: oxlint did not report $rule on a seeded mistake" >&2

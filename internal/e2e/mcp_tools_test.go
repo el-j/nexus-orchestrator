@@ -208,7 +208,7 @@ func TestMCPToolsManageAProjectsKnowledge(t *testing.T) {
 func TestEveryMCPToolIsCalledByAnE2ETest(t *testing.T) {
 	d := startDaemon(t, nil, daemonOpts{})
 	d.waitHealthy()
-	_, resp := d.rpc("tools/list", map[string]any{})
+	_, resp := d.rpcAt("?tools=all", "tools/list", map[string]any{})
 	tools, _ := resp["result"].(map[string]any)["tools"].([]any)
 	if len(tools) == 0 {
 		t.Fatalf("tools/list answered no tools: %v", resp)
@@ -227,5 +227,37 @@ func TestEveryMCPToolIsCalledByAnE2ETest(t *testing.T) {
 		if !regexp.MustCompile(`"` + regexp.QuoteMeta(name) + `"`).MatchString(sources.String()) {
 			t.Errorf("no e2e test calls the MCP tool %q", name)
 		}
+	}
+}
+
+// The default tools/list is the lean core profile; ?tools=all lists everything; search_tools and call_tool reach
+// the tools the core profile leaves out.
+func TestDaemonListsTheCoreProfileAndReachesHiddenToolsByName(t *testing.T) {
+	d := startDaemon(t, nil, daemonOpts{})
+	d.waitHealthy()
+	names := func(query string) map[string]bool {
+		_, resp := d.rpcAt(query, "tools/list", map[string]any{})
+		tools, _ := resp["result"].(map[string]any)["tools"].([]any)
+		out := map[string]bool{}
+		for _, tool := range tools {
+			out[tool.(map[string]any)["name"].(string)] = true
+		}
+		return out
+	}
+	core, all := names(""), names("?tools=all")
+	if len(core) < 10 || len(core) > 20 || !core["submit_task"] || !core["search_tools"] || !core["call_tool"] || core["add_provider_config"] {
+		t.Errorf("the default list is not the core profile: %v", core)
+	}
+	if len(all) <= len(core)*2 || !all["add_provider_config"] {
+		t.Errorf("?tools=all must list every tool, got %d against %d", len(all), len(core))
+	}
+	found, errMsg := d.tool("search_tools", map[string]any{"query": "provider config"})
+	if errMsg != "" || !strings.Contains(found, "add_provider_config") {
+		t.Errorf("search_tools: %q %s", found, errMsg)
+	}
+	listed, errMsg := d.tool("call_tool", map[string]any{"name": "list_provider_configs", "arguments": map[string]any{}})
+	direct, _ := d.tool("list_provider_configs", nil)
+	if errMsg != "" || listed != direct {
+		t.Errorf("call_tool differs from calling the tool: %q %s vs %q", listed, errMsg, direct)
 	}
 }
