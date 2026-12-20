@@ -75,4 +75,43 @@ describe('NexusStatusBar', () => {
     expect(String(statusBarItem.tooltip)).toContain('MCP sessions: 1');
     expect(String(statusBarItem.tooltip)).toContain('Copilot direct sessions: 1');
   });
+
+  it('puts the pulse counts of Mission Control in the tooltip', async () => {
+    const { NexusStatusBar } = await import('./statusBar');
+    const at = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
+    const task = (id: string, status: Task['status'], minAgo: number): Task => ({
+      id,
+      projectPath: '/w',
+      targetFile: 'f.ts',
+      instruction: id,
+      contextFiles: [],
+      status,
+      createdAt: at(minAgo),
+      updatedAt: at(minAgo),
+    });
+    const client = {
+      health: vi.fn().mockResolvedValue(true),
+      getProviders: vi.fn().mockResolvedValue([{ name: 'Mock', active: true }]),
+      getTasks: vi
+        .fn()
+        .mockResolvedValue([
+          task('r', 'PROCESSING', 1),
+          task('q', 'QUEUED', 1),
+          task('w', 'WAITING', 1),
+          task('f', 'FAILED', 120),
+          task('n', 'NO_PROVIDER', 30),
+          task('t', 'TOO_LARGE', 10),
+          task('old', 'FAILED', 3000),
+          task('done', 'COMPLETED', 1),
+        ]),
+      getAISessions: vi.fn().mockResolvedValue([]),
+      getActivities: vi.fn().mockResolvedValue([]),
+      getUsage: vi.fn().mockRejectedValue(new Error('none')),
+    } as unknown as NexusClient;
+    const bar = new NexusStatusBar(client);
+    await bar.update();
+    expect(String(statusBarItem.tooltip).split('\n')[0]).toBe(
+      '1 running · 2 queued · 1 waiting · 3 need you',
+    );
+  });
 });

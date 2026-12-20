@@ -93,6 +93,7 @@ func (s *Server) routeSystem(r chi.Router) {
 	r.Get("/api/usage", s.handleUsage)
 	r.Post("/api/usage", s.handleReportUsage)
 	r.Get("/api/routing", s.handleRouting)
+	r.Get("/api/missions", s.handleListMissions)
 	r.Get("/api/policy", s.handleGetPolicy)
 	r.Put("/api/policy", s.handlePutPolicy)
 	r.Get("/api/activities", s.handleListActivities)

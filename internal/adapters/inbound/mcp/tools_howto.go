@@ -50,6 +50,7 @@ ALL AVAILABLE TOOLS
 - get_task_output    retrieve captured output metadata; content is explicitly bounded
 - wait_for_task      wait until a task ends; streams progress if asked
 - get_queue          list queued/processing tasks
+- get_missions       live progress of the tasks being worked on now
 - get_all_tasks      list every task regardless of status
 - cancel_task        cancel a pending task
 - create_draft       create a backlog draft

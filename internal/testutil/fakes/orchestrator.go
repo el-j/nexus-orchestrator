@@ -269,3 +269,10 @@ func (f *Orchestrator) UpdateRuntimeConfig(_ context.Context, u domain.RuntimeCo
 	}
 	return domain.RuntimeConfig{QueueCap: 7, APIToken: "new-api", MCPToken: "new-mcp"}, nil
 }
+
+func (f *Orchestrator) Missions(ctx context.Context) ([]domain.Mission, error) {
+	if err := f.op("Missions"); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}

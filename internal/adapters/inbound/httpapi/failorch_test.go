@@ -266,3 +266,10 @@ func (f *failOrch) UpdateRuntimeConfig(ctx context.Context, u domain.RuntimeConf
 	}
 	return domain.RuntimeConfig{QueueCap: 7, APIToken: "new-api", MCPToken: "new-mcp"}, nil
 }
+
+func (f *failOrch) Missions(ctx context.Context) ([]domain.Mission, error) {
+	if err := f.op("Missions"); err != nil {
+		return nil, err
+	}
+	return []domain.Mission{{TaskID: "m1", Title: "mission one", Provider: "Claude"}}, nil
+}

@@ -256,3 +256,5 @@ func (m *mockOrchestrator) UpdateRuntimeConfig(_ context.Context, update domain.
 	}
 	return cfg, nil
 }
+
+func (m *mockOrchestrator) Missions(_ context.Context) ([]domain.Mission, error) { return nil, nil }

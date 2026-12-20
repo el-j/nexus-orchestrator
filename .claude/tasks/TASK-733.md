@@ -4,7 +4,7 @@ title: 'Recompose Mission Control: pulse header, lanes, new-task drawer'
 role: frontend
 planId: PLAN-091
 phase: 5
-status: todo
+status: done
 dependencies: [TASK-732]
 createdAt: 2026-12-14T00:00:00Z
 ---

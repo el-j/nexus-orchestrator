@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -184,6 +185,15 @@ func decodeOptionalArgs(args json.RawMessage, v any) error {
 // toolGetQueue serves get_queue: the tasks that are waiting or running.
 func (s *Server) toolGetQueue(args json.RawMessage) (callToolResult, error) {
 	return listTasksTool("get_queue", args, s.orch.GetQueueForProject, s.orch.GetQueue)
+}
+
+// toolGetMissions serves get_missions: the live snapshot of the tasks being worked on now.
+func (s *Server) toolGetMissions(ctx context.Context) (callToolResult, error) {
+	missions, err := s.orch.Missions(ctx)
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("mcp: get_missions: %w", err)
+	}
+	return jsonResult("get_missions", missions)
 }
 
 // toolGetAllTasks serves get_all_tasks: every task of a project, or of all projects.

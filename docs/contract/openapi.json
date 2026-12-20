@@ -742,6 +742,64 @@
         },
         "type": "object"
       },
+      "Mission": {
+        "properties": {
+          "lastActivityAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxTurns": {
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "projectPath": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "tail": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "verify": {
+            "type": "string"
+          },
+          "verifyAttempt": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "Operations": {
         "properties": {
           "backlog": {
@@ -3723,6 +3781,45 @@
         "summary": "Recent daemon log lines",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/missions": {
+      "get": {
+        "operationId": "get_api_missions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Mission"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorBody"
+                }
+              }
+            },
+            "description": "Error: a JSON body {\"error\": message} with the matching HTTP status."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the tasks being worked on now, with their live progress",
+        "tags": [
+          "tasks"
         ]
       }
     },

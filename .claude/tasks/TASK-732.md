@@ -4,7 +4,7 @@ title: 'MissionCard, LiveMissionsBoard and the density toggle'
 role: frontend
 planId: PLAN-091
 phase: 4
-status: todo
+status: done
 dependencies: [TASK-731]
 createdAt: 2026-12-14T00:00:00Z
 ---

@@ -174,6 +174,7 @@ type OrchestratorService struct {
 	baseCancel         context.CancelFunc
 	runMu              sync.Mutex
 	running            map[string]*runHandle // tasks being executed by this engine, by task ID
+	missions           missionBoard          // live snapshots of the running tasks
 	autoMu             sync.Mutex
 	autoRuns           map[string]*autoRunState // active and recent Project Auto-Mode runs
 	maxRetries         int

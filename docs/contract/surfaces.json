@@ -373,6 +373,11 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "missions",
+      "summary": "Show the tasks being worked on now: provider, turn, latest step and verification"
+    },
+    {
+      "binary": "nexus-cli",
       "command": "ops",
       "summary": "Show readiness, backlog, failures, routing and cost of the daemon",
       "flags": [

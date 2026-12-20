@@ -110,6 +110,8 @@ type Orchestrator interface {
 	// session that name no provider inherit them. An empty provider clears the choice. Returns
 	// domain.ErrNotFound for an unknown session and domain.ErrInvalidRequest for an unregistered provider.
 	SetAISessionPreference(ctx context.Context, id, provider, model string) (domain.AISession, error)
+	// Missions returns the live snapshot of every task being worked on now, the oldest first.
+	Missions(ctx context.Context) ([]domain.Mission, error)
 	// TerminateAISession attempts to gracefully shut down or force kill the
 	// external agent process associated with the given session ID.
 	TerminateAISession(ctx context.Context, id string, force bool) error

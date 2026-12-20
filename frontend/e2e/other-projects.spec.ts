@@ -11,7 +11,7 @@ const task = (id: string, projectPath: string, provider: string) => ({
 });
 
 // A task that runs under another project path (a git worktree, another checkout) used to be invisible
-// while one project was selected: the page said "0 Processing" and "No active tasks".
+// while one project was selected: the page said "0 Processing" and "No active tasks" (now: 0 running).
 test('Mission Control shows work that runs in another project', async ({ page }) => {
   const queue = [
     task('task-a', '/work/app', 'vscode-copilot-claude-sonnet-5.5'),
@@ -28,8 +28,8 @@ test('Mission Control shows work that runs in another project', async ({ page })
 
   await page.locator('aside select').selectOption('/work/app');
 
-  // The status bar counts both tasks although the sidebar shows one project.
-  await expect(page.locator('header').first()).toContainText('2');
+  // The pulse counts both running tasks although the sidebar shows one project.
+  await expect(page.getByTestId('pulse-running')).toContainText('2');
   const other = page.getByTestId('other-projects-work');
   await expect(other).toContainText('Running in other projects');
   await expect(other).toContainText('app-worktree');

@@ -13,6 +13,7 @@ import type {
   RuntimeConfig,
   RuntimeConfigUpdate,
   DiscoveredProvider,
+  Mission,
 } from './domain';
 import { CONTRACT_VERSION } from './domain';
 import { isWails, q, request } from './wailsCore';
@@ -68,6 +69,11 @@ export async function getProviders(): Promise<ProviderInfo[]> {
 export async function getUsage(since = '24h', projectPath?: string | null): Promise<UsageReport> {
   const p = projectPath ? `&projectPath=${q(projectPath)}` : '';
   return request<UsageReport>('GET', `/api/usage?since=${q(since)}${p}`);
+}
+
+/** Reads the live snapshot of every task being worked on now (the oldest first). */
+export async function getMissions(): Promise<Mission[]> {
+  return (await request<Mission[]>('GET', '/api/missions')) ?? [];
 }
 
 /** Previews how routing would order candidate providers for a role in a project right now. */

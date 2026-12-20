@@ -4,7 +4,7 @@ title: 'Mission snapshots: GET /api/missions, SSE mission.progress, MCP get_miss
 role: backend
 planId: PLAN-091
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-729]
 createdAt: 2026-12-14T00:00:00Z
 ---
