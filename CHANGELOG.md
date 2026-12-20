@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `nexus-cli mcp-size` and `scripts/mcp-token-report.sh` measure what the MCP tool definitions cost an agent on every request (54 tools, 24 765 characters, about 6 190 tokens), and a test fails when the full list grows past 25 000 characters. `docs/mcp-token-budget.md` records the baseline (TASK-735, PLAN-092).
 - Mission snapshots (TASK-730, PLAN-091): the daemon derives a live snapshot of every task it works on: provider and why, agent turn, latest step, verification state and attempt, last activity and the last 20 lines of output. `GET /api/missions`, the MCP tool `get_missions` (54 tools) and `nexus-cli missions` read it, and the SSE event `mission.progress` says one changed. It is never stored and is dropped when the task ends.
 - The frontend can read missions (TASK-731, PLAN-091): `getMissions`, a `useMissions` composable (live list, a ticking clock, stall detection after three minutes without activity) and the lane logic for "Next up" (with the reason each task is not running) and "Needs you". The page itself follows in TASK-732 and TASK-733.
 - `MissionCard` and `LiveMissionsBoard` (TASK-732, PLAN-091): a running task as a card (timer, provider and why, turn progress, latest step, verification, a live output tail that holds still under the pointer, a stall warning) or as a compact row, with a remembered Cards/Rows switch, placeholders, an empty state and a "show more" past 30 missions. They are mounted on the page in TASK-733.
