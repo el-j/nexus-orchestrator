@@ -18,7 +18,9 @@ not what a provider bills.
 
 | Profile | Tools | Characters | Tokens (est.) |
 | ------- | ----- | ---------- | ------------- |
-| all (today's `tools/list`) | 54 | 24 765 | 6 192 |
+| all, before PLAN-092 (`tools/list`) | 54 | 24 765 | 6 192 |
+| all, with `search_tools` and `call_tool` | 56 | 25 396 | 6 349 |
+| **core** (the new default), after TASK-736 | 15 | 9 483 | 2 371 |
 
 Largest definitions: `submit_task` 2 260, `create_draft` 1 112, `update_task_status` 1 099, `update_task` 843,
 `ingest_knowledge` 773, `purge_knowledge` 748, `register_session` 638, `get_task_output` 612,
@@ -26,6 +28,6 @@ Largest definitions: `submit_task` 2 260, `create_draft` 1 112, `update_task_sta
 
 ## The guard
 
-`TestToolDefinitionsStayWithinTheCeiling` fails when the full list grows past 25 000 characters. A new tool has
+`TestToolDefinitionsStayWithinTheCeiling` fails when the full list grows past 26 000 characters (raised from 25 000 for the two meta tools), and `TestProfile_CoreFitsItsBudgetAndNamesRealTools` when the core profile passes 10 000. A new tool has
 to be small, shorten another one, or raise the ceiling here with a reason. The numbers of the later tasks of
 PLAN-092 (core profile, shorter definitions) are added to the table above as they land.

@@ -31,8 +31,13 @@ func EstimateTokens(bytes int) int { return (bytes + 3) / 4 }
 
 // MeasureTools measures the definitions that tools/list returns, so a growing list shows up in a test and
 // in `nexus-cli mcp-size`.
-func MeasureTools() SizeReport {
-	list := toolList()
+func MeasureTools() SizeReport { return measure(toolList()) }
+
+// MeasureProfile measures what tools/list sends for a profile (ProfileCore or ProfileAll).
+func MeasureProfile(profile string) SizeReport { return measure(profileTools(profile, toolList())) }
+
+// measure sizes a list of definitions.
+func measure(list []toolDef) SizeReport {
 	r := SizeReport{Tools: make([]ToolSize, 0, len(list))}
 	for _, t := range list {
 		raw, _ := json.Marshal(t) // a toolDef is plain strings and maps: marshalling cannot fail
@@ -42,4 +47,19 @@ func MeasureTools() SizeReport {
 	r.TotalTokens = EstimateTokens(r.TotalBytes)
 	sort.SliceStable(r.Tools, func(i, j int) bool { return r.Tools[i].Bytes > r.Tools[j].Bytes })
 	return r
+}
+
+// MeasureNames is the number of characters the named tools take in tools/list, for the profile budgets.
+func MeasureNames(names []string) int {
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	total := 0
+	for _, t := range MeasureTools().Tools {
+		if want[t.Name] {
+			total += t.Bytes
+		}
+	}
+	return total
 }

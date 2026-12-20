@@ -1108,6 +1108,7 @@ Base URL: `http://localhost:63988`
 - **Endpoint**: `POST /mcp`
 - **Health**: `GET /health`
 - **Default Port**: 63988 (configurable via `NEXUS_MCP_ADDR`)
+- **Tool profiles**: `tools/list` returns the `core` profile (the daily-workflow tools plus `search_tools` and `call_tool`) unless the URL says `?tools=all` or the daemon runs with `NEXUS_MCP_TOOLS=all`. `tools/call` accepts every tool in either profile. This keeps the definitions an agent pays for on every request small; see `docs/mcp-token-budget.md`.
 
 ### Available Tools
 
@@ -1193,7 +1194,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports | `projectPath`, `dryRun`                                 |
 | `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks     | `projectPath`, `maxTokens?`                             |
 
-#### Discovery & System (10)
+#### Discovery & System (12)
 
 | Tool                    | Description                                                                              | Parameters             |
 | ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
@@ -1207,6 +1208,8 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `get_operations`        | Readiness, backlog, failures, routing, 24h cost; ingestion with `projectPath`            | `projectPath?`         |
 | `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota         | `projectPath`, `role?` |
 | `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                       | `since?`               |
+| `search_tools`          | Find tools by keyword; up to 5 matches with their input schemas (the core profile lists few tools, this reaches the rest) |
+| `call_tool`             | Run any tool by name, listed or not, as `tools/call` would                                 |
 
 ### Example: Submit Task via MCP
 

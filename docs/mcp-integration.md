@@ -145,7 +145,7 @@ Reload the VS Code window after saving the configuration.
 | `get_usage`   | Tokens and cost the models consumed since a time (`since`, for example `24h`), per provider, model and role                                |
 | `get_routing` | The order in which providers would be tried for a role in a project: ladder rung, cooldown with reason, plan quota (`projectPath`, `role`) |
 
-### Discovery & System (6)
+### Discovery & System (8)
 
 | Tool                    | Description                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------------- |
@@ -157,6 +157,8 @@ Reload the VS Code window after saving the configuration.
 | `health`                | Check if the orchestrator daemon is running and responsive                              |
 | `get_capabilities`      | Report the build, API version, auth mode and supported capabilities of the daemon       |
 | `get_operations`        | Readiness, backlog, recent failures, routing and 24h cost; ingestion with `projectPath` |
+| `search_tools`          | Find tools by keyword; returns up to 5 matches with their input schemas                 |
+| `call_tool`             | Run any tool by name, listed or not                                                      |
 
 ## Usage Examples
 
