@@ -4,7 +4,7 @@ title: 'Core and all tool profiles, search_tools and call_tool'
 role: backend
 planId: PLAN-092
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-735]
 createdAt: 2026-12-20T00:00:00Z
 ---

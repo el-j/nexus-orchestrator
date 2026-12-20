@@ -228,7 +228,7 @@ func TestEveryMCPToolBelongsToTheMatrix(t *testing.T) {
 	siblings := []string{"get_ai_sessions", "deregister_ai_session", "heartbeat_ai_session", "terminate_ai_session",
 		"purge_disconnected_sessions", "heartbeat_task", "promote_provider", "list_provider_configs",
 		"update_provider_config", "remove_provider_config", "get_onboarding_context", "list_knowledge",
-		"get_discovered_agents", "howto", "howto_brief", "health"}
+		"get_discovered_agents", "howto", "howto_brief", "health", "search_tools", "call_tool"}
 	for _, name := range mcpToolNames(t) {
 		if !strings.Contains(covered.String(), "'"+name+"'") && !contains(siblings, name) {
 			t.Errorf("MCP tool %q is in no matrix row; add a row or list it as a sibling", name)

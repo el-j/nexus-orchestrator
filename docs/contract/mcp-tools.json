@@ -1215,6 +1215,44 @@
         ]
       },
       "brainServer": true
+    },
+    {
+      "name": "search_tools",
+      "description": "Find tools by keyword (the list is short on purpose). Returns up to 5 matches with their input schemas; run one with call_tool.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords, e.g. \"provider config\" or \"purge knowledge\"."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "brainServer": false
+    },
+    {
+      "name": "call_tool",
+      "description": "Run any Nexus tool by name, listed or not (see search_tools).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "arguments": {
+            "type": "object",
+            "description": "The arguments of that tool."
+          },
+          "name": {
+            "type": "string",
+            "description": "The tool name."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "brainServer": false
     }
   ]
 }

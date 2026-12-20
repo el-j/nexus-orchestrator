@@ -45,3 +45,13 @@ func TestMCPSizeJSON(t *testing.T) {
 		t.Errorf("empty report: %+v", r)
 	}
 }
+
+func TestMCPSizeProfileCore(t *testing.T) {
+	core, err := execute(&mockOrchestrator{}, nil, "mcp-size", "--profile", "core")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(core, "TOTAL (core): 15 tools") || strings.Contains(core, "add_provider_config") {
+		t.Errorf("core output:\n%s", core)
+	}
+}

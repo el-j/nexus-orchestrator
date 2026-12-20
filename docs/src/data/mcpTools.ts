@@ -266,4 +266,14 @@ export const tools = [
     name: 'get_usage',
     desc: 'Tokens and cost per provider, model and role from the usage ledger (since: 24h, 7d, an RFC 3339 time or all)',
   },
+  {
+    category: 'Discovery & System',
+    name: 'search_tools',
+    desc: 'Find tools by keyword and get their input schemas; reaches the tools the core profile does not list',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'call_tool',
+    desc: 'Run any tool by name, listed or not, as tools/call would',
+  },
 ];

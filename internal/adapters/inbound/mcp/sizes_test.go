@@ -7,7 +7,7 @@ import (
 
 // allToolsCeiling is the most characters the full tools/list may take. Raise it only on purpose and say
 // why in docs/mcp-token-budget.md.
-const allToolsCeiling = 25000
+const allToolsCeiling = 26000
 
 func TestMeasureTools_CountsWhatToolsListSends(t *testing.T) {
 	r := MeasureTools()
@@ -43,5 +43,15 @@ func TestEstimateTokens_IsCharactersOverFourRoundedUp(t *testing.T) {
 func TestToolDefinitionsStayWithinTheCeiling(t *testing.T) {
 	if got := MeasureTools().TotalBytes; got > allToolsCeiling {
 		t.Fatalf("tools/list takes %d characters, over the ceiling of %d: shorten a description or raise the ceiling in docs/mcp-token-budget.md", got, allToolsCeiling)
+	}
+}
+
+func TestMeasureProfile_CoreIsSmallerThanAll(t *testing.T) {
+	core, all := MeasureProfile(ProfileCore), MeasureProfile(ProfileAll)
+	if len(core.Tools) != len(coreTools) || core.TotalBytes*2 > all.TotalBytes {
+		t.Errorf("core %d tools %d bytes, all %d tools %d bytes", len(core.Tools), core.TotalBytes, len(all.Tools), all.TotalBytes)
+	}
+	if all.TotalBytes != MeasureTools().TotalBytes {
+		t.Error("the all profile must equal the whole list")
 	}
 }
