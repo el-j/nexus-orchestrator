@@ -7,7 +7,7 @@ history. This repository is developed with itself: use the orchestrator for the 
 ## Use nexus first
 
 The daemon must be running (`make dogfood` starts it and loads this file; `make status` checks it).
-Project MCP server `nexus` is declared in `.mcp.json` (http://localhost:63988/mcp).
+Project MCP server `nexus` is declared in `.mcp.json` (http://localhost:63988/mcp). It lists a lean core of tools to save context; reach any other tool with `search_tools` and `call_tool`, or add `?tools=all` to the URL (`docs/mcp-token-budget.md`).
 
 1. Call `get_onboarding_context` for this project path before reading code, then
    `get_focused_context` / `search_knowledge` for the area you touch instead of scanning the tree.
@@ -23,7 +23,7 @@ Project MCP server `nexus` is declared in `.mcp.json` (http://localhost:63988/mc
    Always pin a hosted model with `--provider` and `--model`. Unpinned, the daemon can pick LM
    Studio's local model, which is too slow and too weak for this work. Use
    `vscode-copilot-claude-opus-5.5` for design-heavy tasks; `nexus-cli routing --project <path>
-   --role coder` lists the providers.
+--role coder` lists the providers.
    Watch a run in the dashboard (`http://127.0.0.1:63987/ui`), with `nexus-cli queue`, or read
    `providerName` and `logs` of `GET /api/tasks/<id>`; `get_task` and `wait_for_task` do the same
    over MCP. Do not edit source files yourself; when a
