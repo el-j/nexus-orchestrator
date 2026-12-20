@@ -304,15 +304,15 @@ func baseBrainToolDefs() []toolDef {
 		},
 		{
 			Name:        "ingest_knowledge",
-			Description: "Ingest either a markdown file (filePath) or a single structured knowledge entry (kind, topic, content) into the project knowledge repository.",
+			Description: "Ingest a markdown file (filePath) or one entry (kind, topic, content) into the project knowledge.",
 			InputSchema: inputSchema{
 				Type: "object",
 				Properties: map[string]property{
 					"projectPath": {Type: "string", Description: "Absolute path to the project root"},
-					"filePath":    {Type: "string", Description: "Path to the markdown file to ingest (when ingesting a file)"},
-					"kind":        {Type: "string", Description: "Knowledge kind: architecture, convention, learning, glossary, decision, file_map (when ingesting a single entry)"},
-					"topic":       {Type: "string", Description: "Topic title for a single knowledge entry"},
-					"content":     {Type: "string", Description: "Markdown content for a single knowledge entry"},
+					"filePath":    {Type: "string", Description: "Markdown file to ingest"},
+					"kind":        {Type: "string", Description: "Kind: architecture, convention, learning, glossary, decision, file_map"},
+					"topic":       {Type: "string", Description: "Entry topic"},
+					"content":     {Type: "string", Description: "Entry content (markdown)"},
 				},
 				Required: []string{"projectPath"},
 			},

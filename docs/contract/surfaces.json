@@ -377,6 +377,7 @@
       "summary": "Show the size of the MCP tool definitions (characters and estimated tokens)",
       "flags": [
         "json",
+        "profile",
         "top"
       ]
     },
