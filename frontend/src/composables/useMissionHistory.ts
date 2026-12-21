@@ -10,6 +10,8 @@ const REFRESH_MS = 30_000;
 export interface MissionHistory {
   /** Tasks that completed or failed within the last hour. */
   recentHistory: Ref<Task[]>;
+  /** Every finished task of every project (completed, failed, cancelled, too large, no provider). */
+  finished: Ref<Task[]>;
   /** The status filters offered when the history is expanded. */
   historyFilters: typeof HISTORY_FILTERS;
   /** The status filter that is applied to the expanded history. */
@@ -65,6 +67,7 @@ export function useMissionHistory(
 
   return {
     recentHistory,
+    finished: allHistory,
     historyFilters: HISTORY_FILTERS,
     historyFilter,
     showAllHistory,

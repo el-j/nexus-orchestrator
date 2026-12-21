@@ -3,6 +3,7 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func TestRunMain_ReturnsZeroAfterASignalStopsTheDaemon(t *testing.T) {
 	t.Setenv("NEXUS_LISTEN_ADDR", listen)
 	t.Setenv("NEXUS_MCP_ADDR", freeAddr(t))
 	done := make(chan int, 1)
-	go func() { done <- runMain() }()
+	go func() { done <- runMain(nil, io.Discard) }()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if resp, err := http.Get("http://" + listen + "/api/health"); err == nil {

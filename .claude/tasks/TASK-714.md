@@ -4,7 +4,7 @@ title: 'Release v0.16.0'
 role: tooling
 planId: PLAN-086
 phase: 7
-status: todo
+status: done
 dependencies: [TASK-713, TASK-688, TASK-712]
 issue: 245
 createdAt: 2026-12-06T00:00:00Z

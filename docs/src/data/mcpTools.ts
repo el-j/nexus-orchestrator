@@ -34,6 +34,7 @@ export const tools = [
     name: 'wait_for_task',
     desc: 'Wait until a task has finished and return its status; live progress is lossy and is not the durable output',
   },
+  { category: 'Tasks', name: 'get_missions', desc: 'Live progress of the tasks being worked on now' },
   { category: 'Tasks', name: 'get_queue', desc: 'List all tasks currently in the queue' },
   {
     category: 'Tasks',
@@ -101,6 +102,11 @@ export const tools = [
     category: 'AI Sessions',
     name: 'heartbeat_ai_session',
     desc: 'Refresh the last-activity timestamp of an AI session to keep it alive',
+  },
+  {
+    category: 'AI Sessions',
+    name: 'set_ai_session_preference',
+    desc: "Choose the provider and model that do an AI session's work (empty provider clears it)",
   },
   {
     category: 'AI Sessions',
@@ -259,5 +265,15 @@ export const tools = [
     category: 'Discovery & System',
     name: 'get_usage',
     desc: 'Tokens and cost per provider, model and role from the usage ledger (since: 24h, 7d, an RFC 3339 time or all)',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'search_tools',
+    desc: 'Find tools by keyword and get their input schemas; reaches the tools the core profile does not list',
+  },
+  {
+    category: 'Discovery & System',
+    name: 'call_tool',
+    desc: 'Run any tool by name, listed or not, as tools/call would',
   },
 ];

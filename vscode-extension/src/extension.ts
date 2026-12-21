@@ -22,6 +22,7 @@ import { getNexusActivityChannel, showNexusActivityLog } from './activityLog';
 import { AgentDetector } from './agentDetector';
 import { AISessionsTreeProvider, AISessionItem } from './aiSessionsTreeProvider';
 import { delegateToNexusCommand } from './commands/delegateToNexus';
+import { setSessionProviderCommand } from './commands/setSessionProvider';
 import { showCapabilitiesCommand } from './commands/capabilities';
 import { LmShare } from './lmShare';
 import { LiveOutput } from './liveOutput';
@@ -271,6 +272,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand('nexus.delegateToNexus', (item?: AISessionItem) =>
       delegateToNexusCommand(getClient(), item),
+    ),
+    vscode.commands.registerCommand('nexus.setSessionProvider', (item?: AISessionItem) =>
+      setSessionProviderCommand(getClient(), item),
     ),
     vscode.commands.registerCommand('nexus.delegateAllSessions', async () => {
       const sessions = await getClient().listAISessions();

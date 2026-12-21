@@ -99,7 +99,11 @@ func (m *mockOrchestrator) ListAISessions(_ context.Context) ([]domain.AISession
 	return nil, nil
 }
 func (m *mockOrchestrator) DeregisterAISession(_ context.Context, _ string) error { return nil }
-func (m *mockOrchestrator) HeartbeatAISession(_ context.Context, _ string) error  { return nil }
+func (m *mockOrchestrator) SetAISessionPreference(_ context.Context, id, provider, model string) (domain.AISession, error) {
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
+func (m *mockOrchestrator) HeartbeatAISession(_ context.Context, _ string) error { return nil }
 func (m *mockOrchestrator) ClaimTask(_ context.Context, _ string, _ string) (domain.Task, error) {
 	return domain.Task{}, nil
 }
@@ -441,3 +445,5 @@ func TestUpdate_TargetProviderHintAndStatus(t *testing.T) {
 		t.Errorf("updateArg = %+v, want target=cmd/main.go providerHint=Ollama status=BACKLOG", mock.updateArg)
 	}
 }
+
+func (m *mockOrchestrator) Missions(_ context.Context) ([]domain.Mission, error) { return nil, nil }

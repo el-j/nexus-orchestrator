@@ -195,6 +195,13 @@ func (f *Orchestrator) DeregisterAISession(_ context.Context, id string) error {
 	return f.op("DeregisterAISession", id)
 }
 
+func (f *Orchestrator) SetAISessionPreference(_ context.Context, id, provider, model string) (domain.AISession, error) {
+	if err := f.op("SetAISessionPreference", id, provider, model); err != nil {
+		return domain.AISession{}, err
+	}
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
 func (f *Orchestrator) HeartbeatAISession(_ context.Context, id string) error {
 	return f.op("HeartbeatAISession", id)
 }
@@ -261,4 +268,11 @@ func (f *Orchestrator) UpdateRuntimeConfig(_ context.Context, u domain.RuntimeCo
 		return domain.RuntimeConfig{}, err
 	}
 	return domain.RuntimeConfig{QueueCap: 7, APIToken: "new-api", MCPToken: "new-mcp"}, nil
+}
+
+func (f *Orchestrator) Missions(ctx context.Context) ([]domain.Mission, error) {
+	if err := f.op("Missions"); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }

@@ -165,7 +165,7 @@ func TestRunMain_ReturnsOneWhenStartupFails(t *testing.T) {
 	t.Setenv("NEXUS_DB_PATH", filepath.Join(t.TempDir(), "missing", "dir", "d.db"))
 	t.Setenv("NEXUS_LISTEN_ADDR", freeAddr(t))
 	t.Setenv("NEXUS_MCP_ADDR", freeAddr(t))
-	if code := runMain(); code != 1 {
+	if code := runMain(nil, io.Discard); code != 1 {
 		t.Errorf("exit code %d, want 1", code)
 	}
 }

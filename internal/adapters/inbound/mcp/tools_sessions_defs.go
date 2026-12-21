@@ -105,6 +105,19 @@ func sessionToolDefs() []toolDef {
 			},
 		},
 		{
+			Name:        "set_ai_session_preference",
+			Description: "Choose the provider and model that do the work of an AI session: its tasks that name no provider run on them. Omit provider to clear the choice.",
+			InputSchema: inputSchema{
+				Type: "object",
+				Properties: map[string]property{
+					"session_id": {Type: "string", Description: "ID of the AI session."},
+					"provider":   {Type: "string", Description: "Name of a registered provider (see get_providers); empty clears the choice."},
+					"model":      {Type: "string", Description: "Model of that provider (optional; needs provider)."},
+				},
+				Required: []string{"session_id"},
+			},
+		},
+		{
 			Name:        "purge_disconnected_sessions",
 			Description: "Delete all AI sessions with status 'disconnected' that have been inactive for more than 2 hours. Returns the number purged.",
 			InputSchema: inputSchema{Type: "object", Properties: map[string]property{}},

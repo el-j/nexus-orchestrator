@@ -28,7 +28,7 @@ class FakeEventSource {
 
   constructor(url: string) {
     this.url = url;
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the test reaches the instance the composable made
+    // oxlint-disable-next-line typescript/no-this-alias -- the test reaches the instance the composable made
     capturedInstance = this;
     constructorCalls++;
   }

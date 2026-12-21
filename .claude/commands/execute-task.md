@@ -164,7 +164,7 @@ Sub-Agent (model: Claude Sonnet 4.6) using `TASK_ROLE`-matched agent:
 >
 > ## nexusOrchestrator Architecture Rules
 >
-> - Module: `nexus-orchestrator`, Go 1.26, `CGO_ENABLED=1` for sqlite3
+> - Module: `nexus-orchestrator`, Go 1.27, `CGO_ENABLED=1` for sqlite3
 > - Hexagonal: core never imports adapters
 > - Error wrapping: `fmt.Errorf("package: operation: %w", err)`
 > - Concurrency: `sync.Mutex` for shared state; no goroutines in `internal/core/services/`

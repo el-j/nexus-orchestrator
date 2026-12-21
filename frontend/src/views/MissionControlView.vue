@@ -1,346 +1,215 @@
 <!--
-  Mission Control: the overview page. Status bar (agents, queue, providers), active work, recent
-  history, provider health, connected sessions and the task submit form.
+  Mission Control: a live overview of the work. A pulse strip (running, queued, waiting, needs you), the missions
+  being worked on right now as cards, the agents that are connected, what starts next and why it is not running,
+  what needs the operator, the drafts, the recent history, the providers and usage. New tasks are submitted from
+  a drawer (the New task button or the n key).
 -->
 <template>
   <div class="flex flex-col h-full overflow-hidden">
-    <!-- STATUS BAR -->
-    <header class="flex items-center gap-4 px-5 py-3 border-b border-white/5 bg-[#0a0a10] shrink-0">
-      <h1 class="text-sm font-bold text-white mr-2">Mission Control</h1>
-      <div class="flex items-center gap-4 text-xs text-slate-400">
-        <span>
-          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>
-          <span class="text-white font-semibold">{{ activeAgentCount }}</span> Agents
-        </span>
-        <span class="text-slate-700">·</span>
-        <span>
-          <span class="inline-block w-2 h-2 rounded-full bg-violet-400 mr-1"></span>
-          <span class="text-white font-semibold">{{ queuedCount }}</span> Queued
-        </span>
-        <span>
-          <span class="inline-block w-2 h-2 rounded-full bg-blue-400 mr-1 animate-pulse"></span>
-          <span class="text-white font-semibold">{{ processingCount }}</span> Processing
-        </span>
-        <span class="text-slate-700">·</span>
-        <span>
-          <span class="inline-block w-2 h-2 rounded-full bg-slate-400 mr-1"></span>
-          <span class="text-white font-semibold">{{ activeProviderCount }}</span> Providers
-        </span>
-      </div>
-    </header>
+    <MissionPulse
+      :running="processingCount"
+      :queued="queuedCount"
+      :waiting="waitingTasks.length"
+      :waiting-until="waitingUntil"
+      :needs-you="attention.length"
+      @new="newTaskOpen = true"
+      @review="reviewNeedsYou"
+    />
 
-    <!-- SCROLLABLE CONTENT -->
     <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
       <ProjectWorkflowPanel />
-      <!-- ACTIVE WORK -->
-      <section>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Work</h2>
-          <div class="flex items-center gap-1">
+
+      <LiveMissionsBoard
+        :missions="liveMissions"
+        :loading="missionsLoading"
+        :error="missionsError"
+        @open="openMission"
+        @cancel="askCancel"
+      />
+      <OtherProjectsWork :tasks="elsewhere" />
+      <AgentsWorkingLane :sessions="connectedSessions" />
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <NextUpLane :items="upNext" @open="openDetail" />
+        <NeedsYouLane
+          :items="attention"
+          :retrying="retrying"
+          @open="openDetail"
+          @retry="handleRetry"
+        />
+      </div>
+
+      <DraftsLane
+        :tasks="drafts"
+        :promoting="promoting"
+        @open="openDetail"
+        @promote="handlePromote"
+      />
+
+      <section aria-labelledby="history-title">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <h2
+            id="history-title"
+            class="text-xs font-semibold text-slate-400 uppercase tracking-[0.12em]"
+          >
+            Recently finished
+          </h2>
+          <button
+            type="button"
+            class="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 hover:border-violet-500/40"
+            @click="showAllHistory = !showAllHistory"
+          >
+            {{ showAllHistory ? 'Show recent' : 'All history' }}
+          </button>
+          <div v-if="showAllHistory" class="flex items-center gap-1">
             <button
-              v-for="f in workFilters"
+              v-for="f in historyFilters"
               :key="f.value"
-              @click="workFilter = f.value"
+              type="button"
+              :aria-pressed="historyFilter === f.value"
               :class="[
-                'px-2.5 py-1 rounded-lg text-xs font-medium transition-all',
-                workFilter === f.value
-                  ? 'bg-violet-600/20 text-violet-300 border border-violet-500/30'
-                  : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent',
+                'px-2.5 py-1 rounded-lg text-xs font-medium border',
+                historyFilter === f.value
+                  ? 'bg-violet-600/20 text-violet-300 border-violet-500/30'
+                  : 'text-slate-400 hover:text-slate-200 border-transparent',
               ]"
+              @click="historyFilter = f.value"
             >
               {{ f.label }}
             </button>
           </div>
         </div>
-        <div class="rounded-xl border border-white/5 bg-white/2 overflow-hidden">
-          <div v-if="tasksLoading" class="p-4 space-y-2">
-            <UiSkeleton v-for="i in 3" :key="i" height="2rem" class="mb-2" />
-          </div>
-          <div
-            v-else-if="filteredWorkTasks.length === 0"
-            class="p-6 text-center text-sm text-slate-500"
-          >
-            No {{ workFilter === 'drafts' ? 'draft/backlog' : 'active' }} tasks
-          </div>
-          <table v-else class="w-full text-sm">
-            <thead>
-              <tr class="text-xs text-slate-500 uppercase tracking-wider border-b border-white/5">
-                <th class="text-left px-4 py-2 font-semibold">Status</th>
-                <th class="text-left px-4 py-2 font-semibold">ID</th>
-                <th class="text-left px-4 py-2 font-semibold">Instruction</th>
-                <th class="text-left px-4 py-2 font-semibold">Provider</th>
-                <th class="text-left px-4 py-2 font-semibold">Duration</th>
-                <th class="text-left px-4 py-2 font-semibold"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="task in filteredWorkTasks"
-                :key="task.id"
-                class="border-b border-white/5 hover:bg-white/2 cursor-pointer transition-colors"
+        <div class="rounded-xl border border-white/10 bg-[#12121a] overflow-hidden">
+          <p v-if="displayedHistory.length === 0" class="p-4 text-center text-sm text-slate-400">
+            No completed tasks yet
+          </p>
+          <ul v-else class="divide-y divide-white/5">
+            <li v-for="task in displayedHistory" :key="task.id">
+              <button
+                type="button"
+                class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/5"
                 @click="openDetail(task)"
               >
-                <td class="px-4 py-2.5">
-                  <TaskStatusBadge :status="task.status" />
-                </td>
-                <td class="px-4 py-2.5 font-mono text-xs text-slate-400">{{ task.id }}</td>
-                <td class="px-4 py-2.5 text-white max-w-75 truncate">
-                  {{ task.instruction }}
-                </td>
-                <td class="px-4 py-2.5 text-slate-400 text-xs">
-                  {{ task.ranBy || task.providerName || task.providerHint || '—' }}
-                </td>
-                <td class="px-4 py-2.5 text-slate-400 text-xs font-mono">
-                  {{
-                    task.status === 'WAITING' && task.waitUntil
-                      ? formatRelativeTime(task.waitUntil)
-                      : formatDuration(task.durationMs) || '—'
-                  }}
-                </td>
-                <td class="px-4 py-2.5" @click.stop>
-                  <button
-                    v-if="task.status === 'DRAFT' || task.status === 'BACKLOG'"
-                    class="text-xs text-violet-400 hover:text-violet-300 px-2 py-1 rounded border border-violet-500/20 hover:border-violet-500/40 transition-all"
-                    :disabled="promoting === task.id"
-                    @click="handlePromote(task.id)"
-                  >
-                    {{ promoting === task.id ? '…' : 'Promote ↑' }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                <TaskStatusBadge :status="task.status" />
+                <span class="text-xs text-white truncate flex-1">{{ task.instruction }}</span>
+                <span class="text-xs text-slate-400 shrink-0">
+                  {{ task.ranBy || task.providerName || '' }} {{ formatDuration(task.durationMs) }}
+                </span>
+                <span class="text-xs text-slate-400 shrink-0">{{
+                  formatRelativeTime(task.updatedAt)
+                }}</span>
+              </button>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <!-- HISTORY -->
-      <section>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-            Recent Completions
-          </h2>
-          <button
-            @click="showAllHistory = !showAllHistory"
-            class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 hover:border-violet-500/40 transition-all"
-          >
-            {{ showAllHistory ? 'Show Recent' : 'Show All History' }}
-          </button>
-        </div>
-
-        <!-- History filter tabs (only when expanded) -->
-        <div v-if="showAllHistory" class="flex items-center gap-1 mb-3">
-          <button
-            v-for="f in historyFilters"
-            :key="f.value"
-            @click="historyFilter = f.value"
-            :class="[
-              'px-2.5 py-1 rounded-lg text-xs font-medium transition-all',
-              historyFilter === f.value
-                ? 'bg-violet-600/20 text-violet-300 border border-violet-500/30'
-                : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent',
-            ]"
-          >
-            {{ f.label }}
-          </button>
-        </div>
-
-        <div class="rounded-xl border border-white/5 bg-white/2 overflow-hidden">
-          <div v-if="displayedHistory.length === 0" class="p-4 text-center text-sm text-slate-500">
-            No completed tasks yet
-          </div>
-          <div v-else class="divide-y divide-white/5">
-            <div
-              v-for="task in displayedHistory"
-              :key="task.id"
-              class="flex items-center gap-3 px-4 py-2.5 hover:bg-white/2 cursor-pointer transition-colors"
-              @click="openDetail(task)"
-            >
-              <TaskStatusBadge :status="task.status" />
-              <span class="font-mono text-xs text-slate-400 shrink-0">{{ task.id }}</span>
-              <span class="text-xs text-white truncate flex-1">{{ task.instruction }}</span>
-              <span class="text-xs text-slate-500 shrink-0">{{
-                formatRelativeTime(task.updatedAt)
-              }}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- AGENTS + PROVIDERS GRID -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- AGENTS PANEL -->
-        <section>
-          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Agents</h2>
-          <div class="space-y-2">
-            <div v-if="sessionsLoading" class="space-y-2">
-              <UiSkeleton v-for="i in 2" :key="i" height="3rem" />
-            </div>
-            <div
-              v-else-if="sessions.length === 0"
-              class="rounded-xl border border-white/5 bg-white/2 p-4 text-sm text-slate-500 text-center"
-            >
-              No agents connected
-            </div>
-            <div
-              v-for="session in sessions"
-              :key="session.id"
-              class="rounded-xl border border-white/5 bg-white/2 p-4 flex items-center gap-3"
-            >
-              <span
-                :class="[
-                  'w-2 h-2 rounded-full shrink-0',
-                  session.status === 'active'
-                    ? 'bg-emerald-400'
-                    : session.status === 'idle'
-                      ? 'bg-yellow-500'
-                      : 'bg-slate-500',
-                ]"
-              ></span>
-              <div class="flex-1 min-w-0">
-                <p class="text-sm text-white font-medium truncate">{{ session.agentName }}</p>
-                <p class="text-xs text-slate-500 truncate">
-                  {{ session.projectPath ? basename(session.projectPath) : '—' }}
-                  <span v-if="session.modelId" class="text-slate-600 ml-1">
-                    · {{ session.modelId }}
-                  </span>
-                </p>
-              </div>
-              <span
-                :class="[
-                  'text-xs px-2 py-0.5 rounded-full',
-                  session.status === 'active'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : session.status === 'idle'
-                      ? 'bg-yellow-500/20 text-yellow-300'
-                      : 'bg-slate-500/20 text-slate-400',
-                ]"
-              >
-                {{ formatSessionStatus(session) }}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <!-- USAGE -->
-        <section>
-          <UsageCard />
-        </section>
-
-        <!-- PROVIDERS PANEL -->
-        <section>
-          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
-            Providers
-          </h2>
-          <div class="space-y-2">
-            <div v-if="providersLoading" class="space-y-2">
-              <UiSkeleton v-for="i in 2" :key="i" height="3rem" />
-            </div>
-            <div
-              v-else-if="providers.length === 0"
-              class="rounded-xl border border-white/5 bg-white/2 p-4 text-sm text-slate-500 text-center"
-            >
-              No providers available
-            </div>
-            <div
-              v-for="provider in providers"
-              :key="provider.name"
-              class="rounded-xl border border-white/5 bg-white/2 p-4 flex items-center gap-3"
-            >
-              <span
-                :class="[
-                  'w-2 h-2 rounded-full shrink-0',
-                  provider.active ? 'bg-emerald-400' : 'bg-red-500',
-                ]"
-              ></span>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                  <p class="text-sm text-white font-medium truncate">{{ provider.name }}</p>
-                  <ProviderLimitBadges :provider="provider" />
-                  <span
-                    v-if="provider.consecutiveFails && provider.consecutiveFails > 0"
-                    class="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-semibold"
-                  >
-                    {{ provider.consecutiveFails }} fail{{
-                      provider.consecutiveFails > 1 ? 's' : ''
-                    }}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 truncate">
-                  {{ provider.activeModel || 'no model' }}
-                  <span v-if="provider.contextLimit" class="text-slate-600 ml-1">
-                    · {{ formatContextLimit(provider.contextLimit) }}
-                  </span>
-                  <span v-if="provider.baseURL" class="text-slate-600 ml-1">
-                    · {{ provider.baseURL }}
-                  </span>
-                </p>
-              </div>
-              <span v-if="provider.lastChecked" class="text-xs text-slate-500">
-                {{ formatRelativeTime(provider.lastChecked) }}
-              </span>
-            </div>
-          </div>
-        </section>
+        <ProvidersRail :providers="providers" :loading="providersLoading" />
+        <UsageCard />
       </div>
     </div>
 
-    <!-- SUBMIT FORM (pinned bottom) -->
-    <TaskSubmitForm class="shrink-0" @submitted="handleSubmitted" />
-
-    <!-- DETAIL DRAWER -->
+    <NewTaskDrawer v-model="newTaskOpen" :preferred="preferred" @submitted="handleSubmitted" />
     <TaskDetailDrawer
       v-model="detailOpen"
       :task="selectedTask"
       @cancelled="onCancelled"
       @retried="onCancelled"
     />
+    <AppConfirmDialog v-bind="confirmProps" v-on="confirmListeners" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
-import UiSkeleton from '../ui/UiSkeleton.vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useToast } from '../composables/useToast';
+import { useConfirmDialog } from '../composables/useConfirmDialog';
 import { useTasks } from '../composables/useTasks';
 import { useProviders } from '../composables/useProviders';
 import { useAISessions } from '../composables/useAISessions';
+import { useMissions } from '../composables/useMissions';
 import { currentProject } from '../composables/useProjectState';
 import { useMissionHistory } from '../composables/useMissionHistory';
-import { useWorkTasks, WORK_FILTERS } from '../composables/useWorkTasks';
-import { baseName as basename } from '../utils/path';
-import {
-  formatContextLimit,
-  formatDuration,
-  formatRelativeTime,
-  formatSessionStatus,
-} from '../utils/missionFormat';
+import { useWorkTasks } from '../composables/useWorkTasks';
+import { useSessionPreference } from '../composables/useSessionPreference';
+import { cancelTask } from '../types/wails';
+import { needsYou, nextUp } from '../utils/missionLanes';
+import { formatDuration, formatRelativeTime } from '../utils/missionFormat';
 import type { Task } from '../types/domain';
 import TaskStatusBadge from '../components/TaskStatusBadge.vue';
 import TaskDetailDrawer from '../components/TaskDetailDrawer.vue';
-import TaskSubmitForm from '../components/TaskSubmitForm.vue';
 import UsageCard from '../components/UsageCard.vue';
 import ProjectWorkflowPanel from '../components/ProjectWorkflowPanel.vue';
-import ProviderLimitBadges from '../components/ProviderLimitBadges.vue';
+import OtherProjectsWork from '../components/OtherProjectsWork.vue';
+import AppConfirmDialog from '../components/AppConfirmDialog.vue';
+import MissionPulse from '../components/MissionPulse.vue';
+import LiveMissionsBoard from '../components/LiveMissionsBoard.vue';
+import AgentsWorkingLane from '../components/AgentsWorkingLane.vue';
+import NextUpLane from '../components/NextUpLane.vue';
+import NeedsYouLane from '../components/NeedsYouLane.vue';
+import DraftsLane from '../components/DraftsLane.vue';
+import ProvidersRail from '../components/ProvidersRail.vue';
+import NewTaskDrawer from '../components/NewTaskDrawer.vue';
 
-// --- Composables ---
 const toast = useToast();
-const { tasks: allTasks, loading: tasksLoading, refresh: refreshTasks, promoteTask } = useTasks();
+const { showConfirm, confirmProps, confirmListeners } = useConfirmDialog();
+const { tasks: allTasks, refresh: refreshTasks, promoteTask } = useTasks();
 const { providers, loading: providersLoading } = useProviders();
-const { sessions: allSessions, loading: sessionsLoading } = useAISessions();
+const { sessions: allSessions } = useAISessions();
+const {
+  missions,
+  now,
+  loading: missionsLoading,
+  error: missionsError,
+  refresh: refreshMissions,
+} = useMissions();
 
-// The sidebar project narrows tasks, history and sessions alike (no project = everything).
-function inProject<T extends { projectPath?: string }>(list: T[]): T[] {
-  return currentProject.value === null
-    ? list
-    : list.filter((x) => x.projectPath === currentProject.value);
-}
+// The sidebar project narrows everything the page shows (no project = everything).
+const inProject = <T extends { projectPath?: string }>(list: T[]): T[] =>
+  currentProject.value === null ? list : list.filter((x) => x.projectPath === currentProject.value);
 const tasks = computed(() => inProject(allTasks.value));
 const sessions = computed(() => inProject(allSessions.value));
+const preferred = useSessionPreference(sessions);
+const liveMissions = computed(() => inProject(missions.value));
+const connectedSessions = computed(() =>
+  sessions.value.filter((s) => s.status === 'active' || s.status === 'idle'),
+);
 
-// --- Work filter (Active Work section) ---
-const workFilters = WORK_FILTERS;
+const {
+  finished,
+  historyFilters,
+  historyFilter,
+  showAllHistory,
+  displayedHistory,
+  refreshHistory,
+} = useMissionHistory(inProject);
+const { queuedCount, processingCount, elsewhere } = useWorkTasks(tasks, allTasks);
+
+// The lanes are computed from the tasks and the clock of the page.
+const upNext = computed(() => nextUp(tasks.value, providers.value, now.value));
+const attention = computed(() => needsYou(inProject(finished.value), now.value));
+const drafts = computed(() =>
+  tasks.value.filter((t) => t.status === 'DRAFT' || t.status === 'BACKLOG'),
+);
+const waitingTasks = computed(() => allTasks.value.filter((t) => t.status === 'WAITING'));
+const waitingUntil = computed(
+  () =>
+    waitingTasks.value
+      .map((t) => t.waitUntil)
+      .filter((w): w is string => !!w)
+      .sort()[0] ?? null,
+);
+
+// A mission that ends moves to history, so history is read again.
+watch(
+  () => missions.value.length,
+  (now, before) => {
+    if (now < before) void refreshHistory();
+  },
+);
+
 const promoting = ref<string | null>(null);
-
 async function handlePromote(id: string) {
   if (promoting.value) return;
   promoting.value = id;
@@ -357,42 +226,76 @@ async function handlePromote(id: string) {
   }
 }
 
-// --- Recent history ---
-const {
-  recentHistory,
-  historyFilters,
-  historyFilter,
-  showAllHistory,
-  displayedHistory,
-  refreshHistory,
-} = useMissionHistory(inProject);
+const retrying = ref<string | null>(null);
+async function handleRetry(id: string) {
+  retrying.value = id;
+  try {
+    const res = await promoteTask(id);
+    toast.add({
+      severity: res?.warning ? 'warn' : 'success',
+      summary: 'Task queued again',
+      detail: res?.warning,
+      life: 3000,
+    });
+    onCancelled();
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Retry Failed', detail: String(e), life: 5000 });
+  } finally {
+    retrying.value = null;
+  }
+}
 
-// --- Status bar counts and the Active Work list ---
-const activeAgentCount = computed(
-  () => sessions.value.filter((s) => s.status === 'active' || s.status === 'idle').length,
-);
-const activeProviderCount = computed(() => providers.value.filter((p) => p.active).length);
-const recentInProject = computed(() => inProject(recentHistory.value));
-const { workFilter, filteredWorkTasks, queuedCount, processingCount } = useWorkTasks(
-  tasks,
-  recentInProject,
-);
-
-// --- Detail drawer ---
 const detailOpen = ref(false);
 const selectedTask = ref<Task | null>(null);
-
 function openDetail(task: Task) {
   selectedTask.value = task;
   detailOpen.value = true;
 }
+function openMission(id: string) {
+  const task = allTasks.value.find((t) => t.id === id);
+  if (task) openDetail(task);
+}
+function askCancel(id: string) {
+  const title = liveMissions.value.find((m) => m.taskId === id)?.title ?? id;
+  showConfirm(
+    'Cancel this task?',
+    `"${title}" stops now. Work done so far is kept in the project.`,
+    async () => {
+      try {
+        await cancelTask(id);
+        onCancelled();
+      } catch (e) {
+        toast.add({ severity: 'error', summary: 'Cancel Failed', detail: String(e), life: 5000 });
+      }
+    },
+  );
+}
 
 function onCancelled() {
-  refreshTasks();
-  refreshHistory();
+  void refreshTasks();
+  void refreshHistory();
+  void refreshMissions();
 }
 
+const newTaskOpen = ref(false);
 function handleSubmitted() {
-  refreshTasks();
+  void refreshTasks();
+  void refreshMissions();
 }
+function reviewNeedsYou() {
+  document.getElementById('needs-you')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// "n" opens the new task drawer unless the person is typing.
+function onKey(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null;
+  const typing =
+    !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+  if (e.key === 'n' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !newTaskOpen.value) {
+    e.preventDefault();
+    newTaskOpen.value = true;
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKey));
+onUnmounted(() => window.removeEventListener('keydown', onKey));
 </script>

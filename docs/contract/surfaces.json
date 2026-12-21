@@ -373,6 +373,21 @@
     },
     {
       "binary": "nexus-cli",
+      "command": "mcp-size",
+      "summary": "Show the size of the MCP tool definitions (characters and estimated tokens)",
+      "flags": [
+        "json",
+        "profile",
+        "top"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "missions",
+      "summary": "Show the tasks being worked on now: provider, turn, latest step and verification"
+    },
+    {
+      "binary": "nexus-cli",
       "command": "ops",
       "summary": "Show readiness, backlog, failures, routing and cost of the daemon",
       "flags": [
@@ -457,6 +472,26 @@
       "flags": [
         "project",
         "role"
+      ]
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "sessions",
+      "summary": "List agent sessions and choose the provider that does their work"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "sessions list",
+      "summary": "List the agent sessions with their preferred provider and model"
+    },
+    {
+      "binary": "nexus-cli",
+      "command": "sessions set",
+      "summary": "Choose the provider (and model) whose tasks of this session run on; tasks that name a provider keep it",
+      "flags": [
+        "clear",
+        "model",
+        "provider"
       ]
     },
     {
@@ -838,6 +873,10 @@
     {
       "id": "nexus.sendCurrentContext",
       "title": "Nexus: Send Current Context To Queue"
+    },
+    {
+      "id": "nexus.setSessionProvider",
+      "title": "Choose Provider for this Agent"
     },
     {
       "id": "nexus.showActivityLog",

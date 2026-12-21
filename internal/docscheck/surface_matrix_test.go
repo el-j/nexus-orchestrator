@@ -146,6 +146,13 @@ var matrix = []row{
 	{"discover providers", has(`"/api/providers/discovered/scan"`), has("'discover_providers'"), noCLI, has("TriggerScan("), has("triggerScan"), noExt},
 	{"configure providers", has(`"/api/providers/config"`), has("'add_provider_config'"), noCLI, has("AddProviderConfig("), has("addProviderConfig"), noExt},
 	{"AI sessions", has(`"/api/ai-sessions"`), has("'register_session'"), noCLI, has("RegisterAISession("), has("registerAISession"), has("/api/ai-sessions")},
+	{"session provider preference", has(`Patch("/api/ai-sessions/{id}"`), has("'set_ai_session_preference'"), has("newSessionsCmd"),
+		without("served over HTTP by the same daemon; the desktop UI reaches it through the REST client"),
+		has("setAISessionPreference"), has("setSessionPreference")},
+	{"missions (live progress of the running tasks)", has(`Get("/api/missions"`), has("'get_missions'"), has("newMissionsCmd"),
+		without("served over HTTP by the same daemon; the desktop UI reaches it through the REST client"),
+		has("getMissions"),
+		without("the status bar tooltip shows the running, queued, waiting and need-you counts of the pulse from the task list; the live cards are in the app")},
 	{"delegate sessions", has(`"/api/ai-sessions/{id}/delegate"`), has("'delegate_to_nexus'"), noCLI, noWails, without("reached through the REST client"), has("delegateToNexus")},
 	{"runtime config", has(`"/api/config"`), without("config is changed by operators, not by agents"), noCLI, has("UpdateRuntimeConfig("), has("updateRuntimeConfig"), noExt},
 	{"brain: status", has(`"/api/brain/status"`), has("'get_brain_status'"), has(`"status"`), has("GetBrainStatus("), has("getBrainStatus"), has("nexus.brain.status")},
@@ -221,7 +228,7 @@ func TestEveryMCPToolBelongsToTheMatrix(t *testing.T) {
 	siblings := []string{"get_ai_sessions", "deregister_ai_session", "heartbeat_ai_session", "terminate_ai_session",
 		"purge_disconnected_sessions", "heartbeat_task", "promote_provider", "list_provider_configs",
 		"update_provider_config", "remove_provider_config", "get_onboarding_context", "list_knowledge",
-		"get_discovered_agents", "howto", "howto_brief", "health"}
+		"get_discovered_agents", "howto", "howto_brief", "health", "search_tools", "call_tool"}
 	for _, name := range mcpToolNames(t) {
 		if !strings.Contains(covered.String(), "'"+name+"'") && !contains(siblings, name) {
 			t.Errorf("MCP tool %q is in no matrix row; add a row or list it as a sibling", name)
@@ -252,7 +259,7 @@ func mcpToolNames(t *testing.T) []string {
 	return out
 }
 
-var routeDecl = regexp.MustCompile(`r\.(Get|Post|Put|Delete)\("(/api/[^"]+)"`)
+var routeDecl = regexp.MustCompile(`r\.(Get|Post|Put|Patch|Delete)\("(/api/[^"]+)"`)
 
 // The REST reference must document every registered route.
 func TestAPIReferenceDocumentsEveryRoute(t *testing.T) {

@@ -138,6 +138,7 @@ type agentRun struct {
 // the other execution paths (the task was consumed).
 func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, chain []ports.LLMClient, prompt string, policy domain.ProjectPolicy) bool {
 	a := &agentRun{o: o, task: task, policy: policy, run: run, chain: chain}
+	o.appendTaskLog(task.ID, fmt.Sprintf("routed to %s/%s first: %s", chain[0].ProviderName(), chain[0].ActiveModel(), routeReason(run, task)))
 	_, canExplore := o.fileWriter.(ports.ProjectExplorer)
 	userPrompt := prompt
 	if task.TargetFile != "" {
@@ -151,6 +152,7 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 	}
 	limit := agentTurnLimit(task)
 	for turn := 1; turn <= limit; turn++ {
+		o.missionChanged(task.ID, func(m *domain.Mission) { m.Turn, m.MaxTurns = turn, limit })
 		// No check of run.ctx here: every tool call is followed by one, and a cancel that lands later
 		// makes the next model call fail at once, which is checked right after it.
 		o.enforceBudgets(chain, policy)
@@ -184,6 +186,18 @@ func (o *OrchestratorService) runAgentLoop(run *runHandle, task domain.Task, cha
 	return a.fail(fmt.Sprintf("agent stopped after %d turns without finishing", limit))
 }
 
+// routeReason says why the first candidate of a run's chain was chosen, for the task log.
+func routeReason(run *runHandle, task domain.Task) string {
+	switch {
+	case task.ProviderName != "":
+		return fmt.Sprintf("pinned by providerName %q", task.ProviderName)
+	case len(run.ladder) > 0:
+		return fmt.Sprintf("first rung of the project ladder for role %q", task.Role)
+	default:
+		return fmt.Sprintf("best order for role %q", task.Role)
+	}
+}
+
 // fail records the reason and the files written so far, and fails the task.
 func (a *agentRun) fail(reason string) bool {
 	o := a.o
@@ -212,6 +226,7 @@ func (a *agentRun) ask(turn int) (reply string, settled bool) {
 		}
 		if l := llm.ContextLimit(run.ctx); l > 0 && estimateTokens(a.msgs) > l-o.maxResponseTokens {
 			if a.provider+1 < len(chain) {
+				o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: transcript too large for %s; skipped", turn, llm.ProviderName()))
 				a.provider++
 				continue
 			}
@@ -261,6 +276,7 @@ func (a *agentRun) runReply(turn int, reply string) (results []string, settled b
 			return nil, true
 		}
 		o.appendTaskLog(task.ID, fmt.Sprintf("agent turn %d: %s", turn, c.Tool+" "+c.Path))
+		o.missionChanged(task.ID, func(m *domain.Mission) { m.Step = strings.TrimSpace(c.Tool + " " + c.Path) })
 		if done {
 			a.persist()
 			o.appendTaskLog(task.ID, fmt.Sprintf("%s — completed via %s after %d turn(s), %d file(s) written at %s",
@@ -286,6 +302,9 @@ func (a *agentRun) stepUpProvider(turn int) {
 			a.o.appendTaskLog(a.task.ID, fmt.Sprintf("agent turn %d: verification failed on %s/%s: asking %s/%s (next rung up)",
 				turn, cur.ProviderName(), cur.ActiveModel(), next.ProviderName(), next.ActiveModel()))
 			a.provider = idx
+			a.o.missionChanged(a.task.ID, func(m *domain.Mission) {
+				m.Provider, m.Model, m.Reason = next.ProviderName(), next.ActiveModel(), "stepped up after a failed verification"
+			})
 			return
 		}
 	}

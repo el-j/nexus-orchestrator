@@ -77,7 +77,7 @@ func TestNexusConnectWritesAWorkingConfigForCursor(t *testing.T) {
 				Tools []struct{ Name string } `json:"tools"`
 			} `json:"result"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&rpc); err != nil || len(rpc.Result.Tools) < 40 {
+		if err := json.NewDecoder(resp.Body).Decode(&rpc); err != nil || len(rpc.Result.Tools) < 10 {
 			t.Errorf("the written URL must reach the daemon's MCP tools: %v %d", err, len(rpc.Result.Tools))
 		}
 	}

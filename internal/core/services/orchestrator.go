@@ -107,6 +107,9 @@ type runHandle struct {
 	// (nil without one); a failed verification steps up the ladder (see stepUp).
 	chain  []ports.LLMClient
 	ladder []string
+	// pinned is true when the task names its provider: a failed verification is then corrected by that
+	// provider again, never by another one.
+	pinned bool
 	// routeMu guards chain and ladder: the worker sets them while Auto-Mode reads the chain.
 	routeMu sync.Mutex
 }
@@ -171,6 +174,7 @@ type OrchestratorService struct {
 	baseCancel         context.CancelFunc
 	runMu              sync.Mutex
 	running            map[string]*runHandle // tasks being executed by this engine, by task ID
+	missions           missionBoard          // live snapshots of the running tasks
 	autoMu             sync.Mutex
 	autoRuns           map[string]*autoRunState // active and recent Project Auto-Mode runs
 	maxRetries         int

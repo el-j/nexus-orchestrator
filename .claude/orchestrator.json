@@ -2,10 +2,10 @@
   "version": "2",
   "updatedAt": "2026-12-06T00:00:00Z",
   "counters": {
-    "nextTaskId": 715,
-    "nextPlanId": 87
+    "nextTaskId": 739,
+    "nextPlanId": 93
   },
-  "activePlanId": "PLAN-086",
+  "activePlanId": "PLAN-092",
   "plans": {
     "PLAN-074": {
       "id": "PLAN-074",
@@ -61,7 +61,7 @@
     "PLAN-086": {
       "id": "PLAN-086",
       "title": "Agency infrastructure transition (v0.16.0)",
-      "status": "active",
+      "status": "completed",
       "tasks": [
         "TASK-683",
         "TASK-684",
@@ -96,6 +96,42 @@
         "TASK-713",
         "TASK-714"
       ]
+    },
+    "PLAN-087": {
+      "id": "PLAN-087",
+      "title": "Close the definition-of-done gaps (after the v0.16.0 audit)",
+      "status": "active",
+      "tasks": ["TASK-715", "TASK-716", "TASK-717", "TASK-718", "TASK-719"]
+    },
+    "PLAN-088": {
+      "id": "PLAN-088",
+      "title": "Reach Nexus by a name: nexus.localhost and <vm>.orb.local",
+      "status": "active",
+      "tasks": ["TASK-720", "TASK-721", "TASK-722", "TASK-723"]
+    },
+    "PLAN-089": {
+      "id": "PLAN-089",
+      "title": "Choose the provider per agent session; make unpinned routing predictable",
+      "status": "active",
+      "tasks": ["TASK-724", "TASK-725", "TASK-726", "TASK-727"]
+    },
+    "PLAN-090": {
+      "id": "PLAN-090",
+      "title": "Replace ESLint with oxlint",
+      "status": "active",
+      "tasks": ["TASK-728"]
+    },
+    "PLAN-091": {
+      "id": "PLAN-091",
+      "title": "Redesign Mission Control: a live overview of the missions being worked on right now",
+      "status": "active",
+      "tasks": ["TASK-729", "TASK-730", "TASK-731", "TASK-732", "TASK-733", "TASK-734"]
+    },
+    "PLAN-092": {
+      "id": "PLAN-092",
+      "title": "A lean MCP surface: fewer tokens per request, measured before and after",
+      "status": "completed",
+      "tasks": ["TASK-735", "TASK-736", "TASK-737", "TASK-738"]
     }
   },
   "tasks": {

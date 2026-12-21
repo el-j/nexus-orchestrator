@@ -260,6 +260,19 @@ describe('providers and sessions', () => {
     );
   });
 
+  it('chooses the provider of a session with PATCH and reports the daemon’s reason when it refuses', async () => {
+    fetchMock.mockImplementation(() =>
+      json(session({ preferredProvider: 'Ollama', preferredModel: 'qwen' })),
+    );
+    const s = await client.setSessionPreference('s 1', 'Ollama', 'qwen');
+    expect(s.preferredProvider).toBe('Ollama');
+    expect(last().url).toBe(`${BASE}/api/ai-sessions/s%201`);
+    expect(last().init.method).toBe('PATCH');
+    expect(last().body).toEqual({ preferredProvider: 'Ollama', preferredModel: 'qwen' });
+    fetchMock.mockImplementation(() => json({ error: 'provider "x" is not registered' }, 400));
+    await expect(client.setSessionPreference('s1', 'x', '')).rejects.toThrow('HTTP 400');
+  });
+
   it('heartbeats: true when alive, false when the daemon forgot the session, throws otherwise', async () => {
     fetchMock.mockImplementation(() => empty(200));
     await expect(client.heartbeatSession('s1')).resolves.toBe(true);

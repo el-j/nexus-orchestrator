@@ -50,6 +50,7 @@ ALL AVAILABLE TOOLS
 - get_task_output    retrieve captured output metadata; content is explicitly bounded
 - wait_for_task      wait until a task ends; streams progress if asked
 - get_queue          list queued/processing tasks
+- get_missions       live progress of the tasks being worked on now
 - get_all_tasks      list every task regardless of status
 - cancel_task        cancel a pending task
 - create_draft       create a backlog draft
@@ -68,6 +69,7 @@ ALL AVAILABLE TOOLS
 - remove_provider_config       remove a provider configuration
 - deregister_ai_session        deregister an AI session
 - heartbeat_ai_session         send a keepalive for an AI session
+- set_ai_session_preference    choose the provider and model that do an AI session's work
 - purge_disconnected_sessions  remove all stale/disconnected sessions
 - get_discovered_agents        list discovered AI agents on this machine
 - delegate_to_nexus            get delegation instruction for an AI session

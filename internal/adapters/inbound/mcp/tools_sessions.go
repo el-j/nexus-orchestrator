@@ -93,6 +93,27 @@ func (s *Server) toolTerminateAISession(ctx context.Context, args json.RawMessag
 	return textResult(string(b)), nil
 }
 
+// toolSetAISessionPreference serves set_ai_session_preference: it chooses the provider and model that do
+// a session's work. An empty provider clears the choice.
+func (s *Server) toolSetAISessionPreference(ctx context.Context, args json.RawMessage) (callToolResult, error) {
+	var p struct {
+		SessionID string `json:"session_id"`
+		Provider  string `json:"provider"`
+		Model     string `json:"model"`
+	}
+	if err := json.Unmarshal(args, &p); err != nil {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "invalid set_ai_session_preference params"}
+	}
+	if p.SessionID == "" {
+		return callToolResult{}, &mcpError{code: codeInvalidParams, msg: "session_id is required"}
+	}
+	session, err := s.orch.SetAISessionPreference(ctx, p.SessionID, p.Provider, p.Model)
+	if err != nil {
+		return callToolResult{}, fmt.Errorf("mcp: set_ai_session_preference: %w", err)
+	}
+	return jsonResult("set_ai_session_preference", session)
+}
+
 // toolDeregisterAISession serves deregister_ai_session: the agent says it is done.
 func (s *Server) toolDeregisterAISession(ctx context.Context, args json.RawMessage) (callToolResult, error) {
 	id, err := requiredStringArg(args, "deregister_ai_session", "session_id")

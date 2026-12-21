@@ -192,6 +192,13 @@ func (f *failOrch) DeregisterAISession(ctx context.Context, id string) error {
 	return f.op("DeregisterAISession", id)
 }
 
+func (f *failOrch) SetAISessionPreference(ctx context.Context, id, provider, model string) (domain.AISession, error) {
+	if err := f.op("SetAISessionPreference", id, provider, model); err != nil {
+		return domain.AISession{}, err
+	}
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
 func (f *failOrch) HeartbeatAISession(ctx context.Context, id string) error {
 	return f.op("HeartbeatAISession", id)
 }
@@ -258,4 +265,11 @@ func (f *failOrch) UpdateRuntimeConfig(ctx context.Context, u domain.RuntimeConf
 		return domain.RuntimeConfig{}, err
 	}
 	return domain.RuntimeConfig{QueueCap: 7, APIToken: "new-api", MCPToken: "new-mcp"}, nil
+}
+
+func (f *failOrch) Missions(ctx context.Context) ([]domain.Mission, error) {
+	if err := f.op("Missions"); err != nil {
+		return nil, err
+	}
+	return []domain.Mission{{TaskID: "m1", Title: "mission one", Provider: "Claude"}}, nil
 }

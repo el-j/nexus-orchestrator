@@ -37,11 +37,7 @@ func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
 	if sums == nil {
 		sums = []domain.UsageSummary{}
 	}
-	res := map[string]any{"since": since, "totals": domain.UsageTotals(sums), "usage": sums}
-	if projectPath != "" {
-		res["projectPath"] = projectPath
-	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, usageReply{Since: since, Totals: domain.UsageTotals(sums), Usage: sums, ProjectPath: projectPath})
 }
 
 // usageReportPayload defines the JSON body for reporting usage via POST /api/usage.
@@ -91,5 +87,5 @@ func (s *Server) handleReportUsage(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusCreated, okReply{OK: true})
 }

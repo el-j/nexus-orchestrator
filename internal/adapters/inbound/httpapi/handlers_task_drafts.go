@@ -33,7 +33,7 @@ func (s *Server) handleCreateDraft(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"id": id, "status": "DRAFT"})
+	writeJSON(w, http.StatusCreated, draftCreatedReply{ID: id, Status: "DRAFT"})
 }
 
 // handleGetBacklog lists the drafts of a project.
@@ -77,7 +77,7 @@ func (s *Server) handlePromoteTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeTaskDenied(w, id)
 			return
 		}
 		if errors.Is(err, domain.ErrInvalidIdempotencyKey) {
@@ -122,7 +122,7 @@ func (s *Server) handleUpdateTask(w http.ResponseWriter, r *http.Request) {
 	updated, err := s.orch.UpdateTask(id, updates)
 	if err != nil {
 		if errors.Is(err, domain.ErrPathNotAllowed) {
-			writeJSONError(w, "workspace path not allowed", http.StatusForbidden)
+			s.writeTaskDenied(w, id)
 			return
 		}
 		if errors.Is(err, domain.ErrNotFound) {

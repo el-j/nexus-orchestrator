@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-21
+
+### Added
+
+- The MCP guide explains the tool profiles, `docs/mcp-token-budget.md` records the measured result of PLAN-092 (the default `tools/list` went from 24 765 to 8 478 characters, about 6 190 to 2 120 tokens, 8 539 bytes on the wire) and CLAUDE.md tells agents how to reach a hidden tool (TASK-738).
+- Shorter MCP tool descriptions (TASK-737, PLAN-092): the long parameter texts of `submit_task`, `create_draft`, `update_task`, `ingest_knowledge` and the shared task options are trimmed with every parameter, type and required flag unchanged. The core profile is now 8 478 characters (about 2 120 tokens), 66 % under the 24 765 of before PLAN-092, and a test holds it to 8 500.
+- MCP tool profiles (TASK-736, PLAN-092): `tools/list` now returns a lean `core` profile of 15 tools (the daily workflow plus the two new tools `search_tools` and `call_tool`) instead of all 56, cutting the definitions an agent pays for on every request from 24 765 to 9 483 characters (about 6 190 to 2 370 tokens). `?tools=all` on the MCP URL or `NEXUS_MCP_TOOLS=all` lists everything. `tools/call` still accepts every tool by name, `search_tools` finds a tool by keyword with its schema, and `call_tool` runs any tool by name with the same workspace checks. `nexus-mcp-stdio` keeps listing all tools. `nexus-cli mcp-size --profile core|all` measures either.
+- `nexus-cli mcp-size` and `scripts/mcp-token-report.sh` measure what the MCP tool definitions cost an agent on every request (54 tools, 24 765 characters, about 6 190 tokens), and a test fails when the full list grows past 25 000 characters. `docs/mcp-token-budget.md` records the baseline (TASK-735, PLAN-092).
+- Mission snapshots (TASK-730, PLAN-091): the daemon derives a live snapshot of every task it works on: provider and why, agent turn, latest step, verification state and attempt, last activity and the last 20 lines of output. `GET /api/missions`, the MCP tool `get_missions` (54 tools) and `nexus-cli missions` read it, and the SSE event `mission.progress` says one changed. It is never stored and is dropped when the task ends.
+- The frontend can read missions (TASK-731, PLAN-091): `getMissions`, a `useMissions` composable (live list, a ticking clock, stall detection after three minutes without activity) and the lane logic for "Next up" (with the reason each task is not running) and "Needs you". The page itself follows in TASK-732 and TASK-733.
+- `MissionCard` and `LiveMissionsBoard` (TASK-732, PLAN-091): a running task as a card (timer, provider and why, turn progress, latest step, verification, a live output tail that holds still under the pointer, a stall warning) or as a compact row, with a remembered Cards/Rows switch, placeholders, an empty state and a "show more" past 30 missions. They are mounted on the page in TASK-733.
+- Mission Control is rebuilt as a live overview (TASK-733, PLAN-091): a pulse strip (running, queued, waiting with its resume time, needs you), the live missions board, the connected agents, Next up with the reason each task is not running, Needs you with Retry, drafts, recently finished with the full history one click away, and the providers and usage. The submit form moved into a drawer (New task button or the n key). The Active Work table and its filters are gone.
+- The VS Code status bar tooltip starts with the same four counts as the Mission Control pulse (running, queued, waiting, need you) (TASK-734).
+- An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`. The Agents page chooses it from the session card and the agent drawer (Auto first, naming the provider Auto would pick now), the task form preselects the choice of the most recently active session of the project, and the VS Code extension has `Choose Provider for this Agent` on each session of the AI Sessions view.
+
+- `NEXUS_PROXY=auto` (or a port number) starts an optional reverse proxy in front of the REST and MCP servers, so `http://nexus.localhost` works without a port. It tries port 80, then 8080 to 8099, then any free port, and reports its address in the log, the banner and `proxy_url` of `/.well-known/nexus.json`. A port counts as free only when its wildcard address can be bound too.
+- The Host and Origin guard accepts `localhost` and any `*.localhost` name on a loopback bind, and `NEXUS_ALLOWED_HOSTS` / `NEXUS_ALLOWED_ORIGINS` entries starting with `*.` match real subdomains only (`*.orb.local` matches `vm.orb.local`, not `orb.local`).
+- The ready banner lists the names the daemon can be reached by: `http://nexus.localhost:<port>` on a loopback bind, and `http://<name>:<port>` for each exact (not `*.`) name in `NEXUS_ALLOWED_HOSTS` on any other bind. It never lists a name the guard refuses.
+- `docs/reach-by-name.md`: reaching Nexus as `nexus.localhost` and in an OrbStack VM as `<vm>.orb.local`, with an end-to-end test that the daemon answers `Host: nexus.localhost:<port>` and refuses a foreign Host.
+- End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
+- `scripts/desktop-window-check.sh`, run by the desktop smoke job (verified on a GitHub runner on 2026-12-21, TASK-716): opens the Linux app on a virtual display and checks that the WebView draws the frontend.
+- Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
+- `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
+- Windows desktop smoke job in CI: builds the app on `windows-latest`, launches it and probes its API and MCP server.
+
+### Fixed
+
+- The frontend bundle budget in CI went from 120 to 125 KiB gzipped (123.1 KiB measured) because the Mission Control rebuild added a 16.5 KiB lazy page; decided by the owner on 2026-12-21.
+- The install path was run on macOS (fresh `HOME`): six binaries installed and answered `--version`; the v0.16.0 daemon predates the fix that makes `--version` exit, the current source is correct. The audit records why Windows is not covered by the installer and why no macOS window check was added (TASK-717, TASK-719).
+- Mutation testing now gives a result for the six Go packages that had none (`llm_anthropic` 98.0 %, `llm_gemini` 94.1 %, `llm_cli` 82.5 %, `sse` and `httperr` 100 %, `usagebox` has nothing to mutate): `scripts/mutation.sh` runs them without `--integration`, which had made every mutant time out; `httperr.Detail` gained its in-package tests (TASK-715).
+- The real-daemon e2e tests list the tools with `?tools=all`, and a new one covers the core profile, `search_tools` and `call_tool`; the seeded-lint check uses the frontend's oxlint for the packages whose dependencies CI does not install. Both had turned `develop` red.
+- Choosing a provider for a task no longer ignores a cancel: while the worker probes the providers, a cancel or shutdown now ends the wait and the task settles as CANCELLED (the health-cache reading of the routing fix had made the probe uninterruptible).
+- A task cancelled while the worker was choosing a provider ended as NO_PROVIDER instead of CANCELLED; this also made `TestOrchestrator_CancelTask_RemovesFromQueue` flaky under load.
+- The routing preview and the run judge provider liveness from the same health cache, so the provider the preview names first is the one the run starts on, and the task log names the provider chosen first and why.
+- A failed verification is no longer corrected by a weaker or a dead model: a task that pins its provider stays on it, and without a model ladder the step goes to the next candidate that answers (it used to move from an Opus model to a Haiku model, and to a provider whose model id the CLI rejected).
+- Mission Control hid work that ran under another project path (a git worktree or another checkout) while one project was selected: the status bar said "0 Processing" and Active Work "No active tasks" while the daemon was busy. The Queued and Processing counts are now daemon-wide, and a "Running in other projects" list names each hidden task, its project and its provider, with a button for All Projects.
+- `GET /api/capabilities` reported `per-client-identity` and `artifact-handoff` as unsupported although both ship. `artifact-handoff` is supported; `per-client-identity` is supported while `NEXUS_SERVICE_TOKENS` is set, and otherwise says how to enable it.
+- The `403 workspace path not allowed` replies for promote, update and claim now name the task's project path and the configured roots, and the MCP tool error carries the reason and the roots.
+- The contract described `GET /api/activities/timeline` as an object; it answers an array.
+- `nexus-daemon --version` started the daemon instead of printing the version, so the installer's self-check hung on a clean machine. It prints the version and exits.
+
+### Changed
+
+- The Node packages (frontend, docs, vscode-extension, github-action) are linted with oxlint instead of ESLint: one `.oxlintrc.json` per package with the rules the ESLint configs enforced (no `any`, no unused code, `@ts-ignore` banned, the Vue rules), the same ignore lists, and a lint that runs in about a quarter of a second. `make nice` now runs it too, and `scripts/check-oxlint-rules.sh` (also a CI step) proves that each package still reports a seeded `any` and an unused variable. oxlint found two unused class members in the extension, which are removed. Rules without an oxlint equivalent (`eslint-plugin-vue` style checks beyond its correctness set) are no longer enforced; the type-check still covers unused locals and parameters.
+- Every REST reply has a named type, used by the handler and described in `docs/contract/openapi.json`; a test fails when a new operation answers an undescribed object.
+- Desktop app icons are derived from the project logo instead of the Wails template.
+- `.claude` agent and command docs name the Go and Wails versions in use; a test keeps live docs in step with `go.mod`.
+
 ## [0.16.0] — 2026-12-11
 
 ### Added

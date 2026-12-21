@@ -34,6 +34,14 @@ describe('AISessionItem', () => {
     );
     expect(new AISessionItem(s()).description).toBe('[vscode]');
     expect(posix.contextValue).toBe('aiSession');
+    const chosen = new AISessionItem(s({ preferredProvider: 'Claude', preferredModel: 'opus' }));
+    expect(chosen.description).toBe('[vscode] → Claude / opus');
+    expect((chosen.tooltip as MarkdownString).value).toContain('Provider: Claude / opus');
+    const providerOnly = new AISessionItem(s({ preferredProvider: 'Claude' }));
+    expect(providerOnly.description).toBe('[vscode] → Claude');
+    expect((providerOnly.tooltip as MarkdownString).value).toContain('Provider: Claude');
+    expect((providerOnly.tooltip as MarkdownString).value).not.toContain('Claude /');
+    expect(new AISessionItem(s()).description).toBe('[vscode]');
   });
 
   it.each<[Partial<AISession>, string]>([

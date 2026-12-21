@@ -135,6 +135,10 @@ func (m *mockOrch) ListAISessions(_ context.Context) ([]domain.AISession, error)
 
 func (m *mockOrch) DeregisterAISession(_ context.Context, _ string) error { return nil }
 
+func (m *mockOrch) SetAISessionPreference(_ context.Context, id, provider, model string) (domain.AISession, error) {
+	return domain.AISession{ID: id, PreferredProvider: provider, PreferredModel: model}, nil
+}
+
 func (m *mockOrch) HeartbeatAISession(_ context.Context, _ string) error { return nil }
 
 func (m *mockOrch) ClaimTask(_ context.Context, _ string, _ string) (domain.Task, error) {
@@ -234,3 +238,5 @@ func newServer(t *testing.T, orch *mockOrch) *httptest.Server {
 	t.Cleanup(srv.Close)
 	return srv
 }
+
+func (m *mockOrch) Missions(_ context.Context) ([]domain.Mission, error) { return nil, nil }

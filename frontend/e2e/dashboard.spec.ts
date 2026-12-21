@@ -25,10 +25,16 @@ test.describe('Dashboard', () => {
     await expect(sidebar.getByRole('button', { name: /settings/i })).toBeVisible();
   });
 
-  test('task submit form exists', async ({ page }) => {
+  test('the task submit form opens from the New task button and the n key', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByText('Submit Task')).toHaveCount(0);
 
-    // TaskSubmitForm renders at bottom of dashboard even with no data
+    await page.getByTestId('new-task').click();
+    await expect(page.getByText('Submit Task')).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('Submit Task')).toHaveCount(0);
+
+    await page.keyboard.press('n');
     await expect(page.getByText('Submit Task')).toBeVisible();
   });
 });

@@ -35,6 +35,7 @@ type Server struct {
 	serviceTokens serviceTokens // scoped consumer tokens from NEXUS_SERVICE_TOKENS
 	gateway       http.Handler  // OpenAI-compatible routes served under /v1; nil serves none
 	mcpAddr       string        // listen address of the companion MCP server, advertised in discovery
+	proxyURL      string        // address of the optional reverse proxy, advertised in discovery
 	ui            http.Handler  // the full frontend, served under /app/ (nil: only the built-in dashboard)
 }
 
@@ -99,6 +100,13 @@ func (s *Server) WithGateway(h http.Handler) *Server {
 // discovery document can advertise where it actually is.
 func (s *Server) WithMCPAddr(addr string) *Server {
 	s.mcpAddr = addr
+	return s
+}
+
+// WithProxyURL records the address of the optional reverse proxy so the discovery document can
+// advertise it. An empty URL means no proxy runs.
+func (s *Server) WithProxyURL(url string) *Server {
+	s.proxyURL = url
 	return s
 }
 
@@ -284,10 +292,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // handleHealth answers the liveness probe with the service name.
 func (*Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"status":  "ok",
-		"service": "nexus-orchestrator",
-	})
+	writeJSON(w, http.StatusOK, healthReply{Status: "ok", Service: "nexus-orchestrator"})
 }
 
 // handleGetLogs returns a JSON array of buffered log entries from the ring buffer.
@@ -312,7 +317,5 @@ func (s *Server) handleLatestEventID(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "could not read latest task event ID", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		ID int64 `json:"id"`
-	}{ID: id})
+	writeJSON(w, http.StatusOK, latestEventReply{ID: id})
 }

@@ -28,6 +28,7 @@ func (o *OrchestratorService) CreateDraft(task domain.Task) (string, error) {
 	if abs, absErr := filepath.Abs(task.ProjectPath); absErr == nil {
 		task.ProjectPath = filepath.Clean(abs)
 	}
+	o.applySessionPreference(o.dbCtx(), &task)
 	task.ID = uuid.NewString()
 	task.Status = domain.StatusDraft
 	task.CreatedAt = time.Now()

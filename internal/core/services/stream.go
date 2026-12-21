@@ -113,6 +113,7 @@ func (o *OrchestratorService) live(taskID string, generate func(onChunk func(str
 		pending, last = "", time.Now()
 	}
 	reply, err := generate(func(piece string) {
+		o.missions.output(taskID, piece)
 		pending += piece
 		if time.Since(last) >= chunkInterval {
 			flush()

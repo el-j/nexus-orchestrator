@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   deregister: vi.fn(),
   delegate: vi.fn(),
   terminate: vi.fn(),
+  setPreference: vi.fn(),
   purge: vi.fn(),
   project: { value: null as string | null },
   s: {
@@ -37,7 +38,13 @@ vi.mock('../composables/useAISessions', () => ({
     deregister: h.deregister,
     delegate: h.delegate,
     terminate: h.terminate,
+    setPreference: h.setPreference,
     purgeDisconnected: h.purge,
+  }),
+}));
+vi.mock('../composables/useProviders', () => ({
+  useProviders: () => ({
+    providers: ref([{ name: 'Ollama', active: true, activeModel: '', models: ['qwen'] }]),
   }),
 }));
 vi.mock('../composables/useActivities', () => ({
@@ -78,8 +85,8 @@ const act = (o: Partial<AIActivity> = {}): AIActivity =>
 
 const Drawer = {
   name: 'AgentDetailDrawer',
-  props: ['agentName', 'modelVisible'],
-  emits: ['update:modelVisible'],
+  props: ['agentName', 'modelVisible', 'session', 'providers'],
+  emits: ['update:modelVisible', 'provider'],
   template: '<div class="drawer" />',
 };
 const fetchMock = vi.fn();
@@ -112,6 +119,7 @@ beforeEach(() => {
   h.deregister.mockReset();
   h.delegate.mockReset();
   h.terminate.mockReset();
+  h.setPreference.mockReset();
   h.purge.mockReset();
   h.project.value = null;
   h.s = { sessions: [], loading: false, error: null, activities: [], actLoading: false };
@@ -252,6 +260,25 @@ describe('AgentsView — sessions', () => {
     w.findComponent(Drawer).vm.$emit('update:modelVisible', false);
     await flush();
     expect(w.findComponent(Drawer).props('modelVisible')).toBe(false);
+  });
+
+  it('saves the provider chosen on a card or in the drawer for that session', async () => {
+    h.s.sessions = [
+      sess({ id: 'a', agentName: 'Copilot' }),
+      sess({ id: 'b', agentName: 'Cursor' }),
+    ];
+    const w = await mountView();
+    const provider = cards(w)[1].find('select[aria-label="Provider"]');
+    await provider.setValue('1');
+    expect(h.setPreference).toHaveBeenCalledWith(expect.any(String), 'Ollama', '');
+    h.setPreference.mockClear();
+
+    await cards(w)[0].trigger('click');
+    const drawer = w.findComponent(Drawer);
+    expect(drawer.props('session')).toMatchObject({ id: 'a' });
+    expect(drawer.props('providers')).toHaveLength(1);
+    drawer.vm.$emit('provider', 'Ollama', 'qwen');
+    expect(h.setPreference).toHaveBeenCalledWith('a', 'Ollama', 'qwen');
   });
 
   it('hides Disconnect for disconnected sessions and offers Clear Disconnected', async () => {

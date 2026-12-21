@@ -13,21 +13,35 @@ interface ProviderPickItem extends vscode.QuickPickItem {
   modelName: string;
 }
 
-/** Command: choose the provider (and model) new tasks are routed to. */
-export async function selectProviderCommand(client: NexusClient): Promise<void> {
+/** A provider and model chosen in the quick pick; both empty means Auto. */
+export interface ProviderChoice {
+  providerName: string;
+  modelName: string;
+}
+
+/**
+ * Quick pick over Auto and every model of every active provider. Resolves to the choice, or undefined
+ * when the daemon cannot be reached, no provider is active, or the pick is dismissed (the first two show
+ * an error).
+ */
+export async function pickProviderModel(
+  client: NexusClient,
+  title: string,
+  placeHolder: string,
+): Promise<ProviderChoice | undefined> {
   let providers;
   try {
     providers = await client.getProviders();
   } catch {
     vscode.window.showErrorMessage('Nexus: Could not reach daemon. Check your daemon URL setting.');
-    return;
+    return undefined;
   }
 
   const active = providers.filter((p) => p.active);
 
   if (active.length === 0) {
     vscode.window.showErrorMessage('No active providers. Check your Nexus daemon.');
-    return;
+    return undefined;
   }
 
   const items: ProviderPickItem[] = [
@@ -53,11 +67,16 @@ export async function selectProviderCommand(client: NexusClient): Promise<void> 
     }
   }
 
-  const chosen = await vscode.window.showQuickPick(items, {
-    placeHolder: 'Select default provider / model',
-    title: 'Nexus: Select Provider / Model',
-  });
+  return vscode.window.showQuickPick(items, { placeHolder, title });
+}
 
+/** Command: choose the provider (and model) new tasks are routed to. */
+export async function selectProviderCommand(client: NexusClient): Promise<void> {
+  const chosen = await pickProviderModel(
+    client,
+    'Nexus: Select Provider / Model',
+    'Select default provider / model',
+  );
   if (!chosen) {
     return;
   }

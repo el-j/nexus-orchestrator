@@ -40,6 +40,8 @@ export interface Task {
   role?: string;
   agentic?: boolean;
   maxAgentTurns?: number;
+  /** Ids of the tasks that must complete before this one runs. */
+  dependsOn?: string[];
 }
 
 /** Fields accepted when submitting or drafting a task. */
@@ -212,6 +214,10 @@ export interface AISession {
   createdAt: string;
   updatedAt: string;
   modelId?: string;
+  /** The provider that does this session's work; its tasks that name no provider run on it. */
+  preferredProvider?: string;
+  /** The model of the preferred provider. */
+  preferredModel?: string;
 }
 
 /** An agent found on the machine by the system scanner. */
@@ -232,13 +238,7 @@ export interface DiscoveredAgent {
 
 /** Which convention a discovered plan file follows. */
 export type PlanFileKind =
-  | 'nexus'
-  | 'claude-task'
-  | 'markdown'
-  | 'cursor'
-  | 'mcp-config'
-  | 'crewai'
-  | 'claude';
+  'nexus' | 'claude-task' | 'markdown' | 'cursor' | 'mcp-config' | 'crewai' | 'claude';
 
 /** A plan file found on disk. */
 export interface DiscoveredPlanFile {
@@ -293,3 +293,27 @@ export interface RuntimeConfigUpdate {
 export * from './brain';
 
 export type { ProjectPolicy, PolicyReply } from './policy';
+
+/** The live snapshot of a task that is being worked on now (`GET /api/missions`); never stored. */
+export interface Mission {
+  taskId: string;
+  title: string;
+  projectPath: string;
+  role?: string;
+  /** Who works on the task and why that provider was chosen. */
+  provider?: string;
+  model?: string;
+  reason?: string;
+  phase: 'routing' | 'working';
+  /** The agent turn in progress and the limit; absent for a single-shot task. */
+  turn?: number;
+  maxTurns?: number;
+  verify: 'none' | 'running' | 'passed' | 'failed';
+  verifyAttempt?: number;
+  /** The latest tool call, for example "edit_file a.go". */
+  step?: string;
+  startedAt: string;
+  lastActivityAt: string;
+  /** The last lines of the model's output. */
+  tail: string[];
+}

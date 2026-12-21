@@ -413,8 +413,14 @@ func (d *daemon) waitStatus(id string, want string) apiTask {
 // rpc posts one JSON-RPC request to the MCP endpoint.
 func (d *daemon) rpc(method string, params any) (code int, resp map[string]any) {
 	d.t.Helper()
+	return d.rpcAt("", method, params)
+}
+
+// rpcAt is rpc with a query on the MCP URL, for example "?tools=all".
+func (d *daemon) rpcAt(query, method string, params any) (code int, resp map[string]any) {
+	d.t.Helper()
 	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-	r, err := http.Post(d.mcp+"/mcp", "application/json", bytes.NewReader(body))
+	r, err := http.Post(d.mcp+"/mcp"+query, "application/json", bytes.NewReader(body))
 	if err != nil {
 		d.t.Fatalf("mcp %s: %v\n%s", method, err, d.logs())
 	}

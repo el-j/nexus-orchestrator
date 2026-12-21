@@ -66,7 +66,7 @@ func (s *Server) handlePurgeDisconnectedSessions(w http.ResponseWriter, r *http.
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"deleted": n})
+	writeJSON(w, http.StatusOK, purgedReply{Deleted: n})
 }
 
 // handleHeartbeatAISession marks a session as alive.
@@ -142,8 +142,5 @@ func (s *Server) handleDelegateToNexus(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{
-		"instruction": instruction,
-		"sessionId":   id,
-	})
+	writeJSON(w, http.StatusOK, delegateReply{Instruction: instruction, SessionID: id})
 }

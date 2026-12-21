@@ -71,6 +71,14 @@ func sweepCases() []sweepCase {
 			_, err := c.RegisterAISession(ctx, domain.AISession{})
 			return err
 		}, 201, true},
+		{"Missions", func(c *httpapi_client.Client) error {
+			_, err := c.Missions(ctx)
+			return err
+		}, 200, true},
+		{"SetAISessionPreference", func(c *httpapi_client.Client) error {
+			_, err := c.SetAISessionPreference(ctx, "s", "p", "m")
+			return err
+		}, 200, true},
 		{"ListAISessions", func(c *httpapi_client.Client) error { _, err := c.ListAISessions(ctx); return err }, 200, true},
 		{"DeregisterAISession", func(c *httpapi_client.Client) error { return c.DeregisterAISession(ctx, "s") }, 204, false},
 		{"TerminateAISession", func(c *httpapi_client.Client) error { return c.TerminateAISession(ctx, "s", true) }, 200, false},
@@ -89,7 +97,7 @@ func sweepCases() []sweepCase {
 var listMethods = map[string]bool{
 	"GetQueue": true, "GetAllTasks": true, "GetQueueForProject": true, "GetTasksForProject": true,
 	"GetBacklog": true, "GetProviders": true, "GetProviderModels": true, "ListProviderConfigs": true,
-	"GetDiscoveredProviders": true, "TriggerScan": true, "ListAISessions": true,
+	"GetDiscoveredProviders": true, "TriggerScan": true, "ListAISessions": true, "Missions": true,
 	"GetDiscoveredAgents": true, "GetDiscoveredPlanFiles": true,
 }
 

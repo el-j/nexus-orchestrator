@@ -26,13 +26,16 @@ func (a *agentRun) canVerify() bool {
 func (a *agentRun) verify(run *runHandle) (string, bool) {
 	ctx, cancel := context.WithTimeout(run.ctx, 2*time.Minute)
 	defer cancel()
+	a.o.missionChanged(a.task.ID, func(m *domain.Mission) { m.Verify, m.VerifyAttempt = domain.VerifyRunning, m.VerifyAttempt+1 })
 	out, err := a.o.commandRunner.Run(ctx, a.task.ProjectPath, a.task.VerificationCommand)
 	a.task.VerificationOutput = out
 	if err != nil {
 		a.verifyFailed = true
 		a.lastVerifyErr = out
+		a.o.missionChanged(a.task.ID, func(m *domain.Mission) { m.Verify = domain.VerifyFailed })
 		return fmt.Sprintf("verification FAILED (%v):\n%s", err, truncateObservation(out)), false
 	}
+	a.o.missionChanged(a.task.ID, func(m *domain.Mission) { m.Verify = domain.VerifyPassed })
 	return "verification passed:\n" + truncateObservation(out), true
 }
 

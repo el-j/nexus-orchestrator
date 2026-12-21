@@ -1,3 +1,6 @@
-BenchmarkFindForModel 25506
-BenchmarkGetAll 8298307
-BenchmarkSearchFTS 996282
+BenchmarkFindForModel 15901
+BenchmarkGetAll 10440122
+BenchmarkSearchFTS 1088954
+BenchmarkDaemonStartup 22046614
+BenchmarkHealthRoundTrip 145710
+BenchmarkDraftThroughput 332797

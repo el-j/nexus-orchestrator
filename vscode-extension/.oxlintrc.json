@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "node": true,
+    "es2022": true
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "eslint/no-array-constructor": "error"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "out/**",
+    "coverage/**",
+    "reports/**",
+    ".stryker-tmp/**",
+    "node_modules/**",
+    ".vscode-test/**",
+    "*.vsix"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "host-test/**/*.cjs"
+      ],
+      "env": {
+        "mocha": true
+      },
+      "rules": {
+        "typescript/no-require-imports": "off"
+      }
+    }
+  ]
+}

@@ -121,12 +121,23 @@ func (o *OrchestratorService) pinnedChain(ctx context.Context, name string, poli
 	return chain, nil
 }
 
-// aliveFor keeps the providers that answer a ping and, when the task names a model, offer it.
-func (*OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
+// aliveFor keeps the providers that discovery's health readings show alive and, when the task names a
+// model, offer it. It reads the shared, time-bounded health cache (as DetectActive, FindForModel and the
+// provider list do) rather than pinging again, so the routing preview and the run that follows judge
+// liveness the same way and start on the same provider; a bridge that answers a ping late is not dropped
+// between the two.
+func (o *OrchestratorService) aliveFor(ctx context.Context, all []ports.LLMClient, task domain.Task) []ports.LLMClient {
 	var alive []ports.LLMClient
 	for _, c := range all {
-		if c.Ping(ctx) && offersModel(ctx, c, task.ModelID) {
-			alive = append(alive, c)
+		h := make(chan *providerHealth, 1)
+		go func() { h <- o.discovery.cachedHealth(c) }()
+		select {
+		case <-ctx.Done():
+			return nil // a cancel or shutdown while a provider is probed: the caller settles the task
+		case health := <-h:
+			if health.alive && offersModel(ctx, c, task.ModelID) {
+				alive = append(alive, c)
+			}
 		}
 	}
 	return alive

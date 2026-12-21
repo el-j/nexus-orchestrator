@@ -63,7 +63,7 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 			continue
 		}
 
-		httpReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "/mcp", bytes.NewReader(line))
+		httpReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "/mcp?tools=all", bytes.NewReader(line))
 		var respBuf bytes.Buffer
 		s.processRPC(&stdioResponseWriter{out: &respBuf}, httpReq, req)
 		respBytes := append(bytes.TrimSpace(respBuf.Bytes()), '\n')

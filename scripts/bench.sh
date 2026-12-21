@@ -11,7 +11,7 @@ factor="${BENCH_FACTOR:-3}"
 baseline="scripts/bench-baseline.txt"
 export CGO_CFLAGS="${CGO_CFLAGS:--DSQLITE_ENABLE_FTS5}"
 
-measured="$(go test -run '^$' -bench . -benchtime 200x ./internal/core/services ./internal/adapters/outbound/repo_sqlite |
+measured="$(go test -run '^$' -bench . -benchtime 200x ./internal/core/services ./internal/adapters/outbound/repo_sqlite ./internal/bootstrap |
   awk '/^Benchmark/ { sub(/-[0-9]+$/, "", $1); print $1, $3 }')"
 
 if [ "${1:-}" = "--record" ]; then

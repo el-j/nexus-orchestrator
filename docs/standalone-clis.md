@@ -147,7 +147,7 @@ nexus-runner execute \
 
 ### Invariant Policy Audit (`inspect`)
 
-Audit the repository against clean architecture constraints, line-count limits (500 lines source / 800 lines tests), test-first adherence, and uncommitted git modifications:
+Audit the repository against clean architecture constraints, line-count limits (400 lines source / 600 lines tests), test-first adherence, and uncommitted git modifications:
 
 ```sh
 # Inspect current working tree

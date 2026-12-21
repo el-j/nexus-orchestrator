@@ -105,6 +105,7 @@ func (o *OrchestratorService) processNext() bool {
 	}
 
 	run := o.beginRun(task.ID)
+	o.missions.begin(task, time.Now())
 	defer o.endRun(task.ID)
 	// A cancel can land between the claim and the registration above, when there is
 	// no run to abort yet; honour it here instead of overwriting CANCELLED later.
@@ -121,6 +122,11 @@ func (o *OrchestratorService) processNext() bool {
 	}
 
 	chain, err := o.resolveProviderWithFallback(run.ctx, task)
+	if run.ctx.Err() != nil {
+		// Aborted (user cancel or shutdown) while resolving: settle it instead of reporting NO_PROVIDER.
+		o.finishInterrupted(task, run)
+		return true
+	}
 	if err != nil || len(chain) == 0 {
 		logMsg := "no provider available"
 		if err != nil {
@@ -133,6 +139,8 @@ func (o *OrchestratorService) processNext() bool {
 	var ladder []string
 	chain, ladder = o.routeChain(chain, task)
 	run.setRoute(chain, ladder)
+	run.pinned = task.ProviderName != ""
+	o.missionRouted(task, run)
 	o.emit(task.ID, domain.StatusProcessing)
 
 	prompt, sessionHistory, err := o.prepareChatPrompt(task)
@@ -172,6 +180,7 @@ func (o *OrchestratorService) endRun(taskID string) {
 	h := o.running[taskID]
 	delete(o.running, taskID)
 	o.runMu.Unlock()
+	o.missions.end(taskID)
 	if h != nil {
 		h.cancel()
 	}

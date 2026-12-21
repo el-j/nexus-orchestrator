@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"nexus-orchestrator/internal/core/domain"
 )
@@ -136,4 +137,14 @@ func relativeToProject(project, file, key string) (string, error) {
 		return file, nil
 	}
 	return filepath.Rel(project, file)
+}
+
+// workspaceDenial is the message for a refused workspace argument: the reason and the configured roots, so a
+// caller sees what to change instead of only that the path was not allowed.
+func (s *Server) workspaceDenial(reason error) string {
+	roots := []string{}
+	for _, ws := range s.workspaces.List() {
+		roots = append(roots, ws.Path)
+	}
+	return fmt.Sprintf("workspace path not allowed: %v (roots: %s)", reason, strings.Join(roots, ", "))
 }

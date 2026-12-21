@@ -19,7 +19,7 @@ By default the daemon trusts local callers. Three layers protect it:
   `curl` send no `Origin` and are unaffected. Add trusted origins with `NEXUS_ALLOWED_ORIGINS`
   (comma-separated, e.g. `https://dash.example.com`).
 - **Host check (loopback binds).** When `NEXUS_LISTEN_ADDR` is a loopback address, the `Host` header must be
-  `localhost` or an IP literal, which defeats DNS-rebinding. Add host names with `NEXUS_ALLOWED_HOSTS`. A
+  `localhost` or an IP literal, which defeats DNS-rebinding. `*.localhost` names (for example `nexus.localhost`) are also accepted. Add host names with `NEXUS_ALLOWED_HOSTS`; an entry such as `*.orb.local` matches real subdomains only. A
   daemon deliberately bound to all interfaces (containers, LAN) skips the Host check - set `NEXUS_API_TOKEN` there.
 
 ### Discovery
@@ -583,7 +583,7 @@ Public, like the health check: a client can ask before it authenticates. It answ
     {
       "name": "per-client-identity",
       "supported": false,
-      "detail": "all callers share one token; ..."
+      "detail": "no service tokens are configured, so all callers share one token; ..."
     }
   ],
   "compatibility": { "clientContract": "1.0.0", "compatible": true }
@@ -593,6 +593,7 @@ Public, like the health check: a client can ask before it authenticates. It answ
 - `apiVersion` is the version of the published contract (`docs/contract/`). A client built against another **major** version, or against a newer **minor** version than the daemon serves, is reported as `"compatible": false` with a `reason`; the reply is still `200`, because the report is what was asked for. An older client of the same major always works.
 - `compatibility` appears only when `clientContract` is sent.
 - `auth.active` is `bearer` when an API token is set (environment or settings) and `none` otherwise.
+- `per-client-identity` is `supported` only while `NEXUS_SERVICE_TOKENS` is set ([scoped access](scoped-access.md)); `artifact-handoff` is always supported ([artifact handoff](artifact-handoff.md)).
 - Capabilities the daemon does not offer are listed with `"supported": false` and the reason. Names today: `idempotent-submit`, `event-replay`, `captured-output`, `task-claims`, `project-brain`, `workspaces`, `per-client-identity`, `artifact-handoff`.
 - The same report is the MCP tool `get_capabilities`, `nexus capabilities` on the CLI, and `GetCapabilities` in the desktop app.
 
@@ -995,17 +996,24 @@ Each takes the agent's `sessionId` (see _AI sessions_ below).
 
 ### AI sessions
 
-| Route                                  | Purpose                                                                                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /api/ai-sessions`                | Register an agent session (name, role, model, project). With `NEXUS_WORKSPACE_ROOTS` set, `projectPath` must be inside a root (`403` otherwise). |
-| `GET /api/ai-sessions`                 | List registered sessions.                                                                                                                        |
-| `DELETE /api/ai-sessions`              | Purge sessions that are disconnected; returns `{"deleted": n}`.                                                                                  |
-| `GET /api/ai-sessions/discovered`      | Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.                                                         |
-| `DELETE /api/ai-sessions/{id}`         | Deregister a session.                                                                                                                            |
-| `POST /api/ai-sessions/{id}/heartbeat` | Keep a session alive; sessions silent for five minutes are marked disconnected.                                                                  |
-| `POST /api/ai-sessions/{id}/terminate` | Disconnect a session and stop its agent process when Nexus discovered it. Body `{"force": true}` sends SIGKILL instead of SIGTERM.               |
-| `GET /api/ai-sessions/{id}/tasks`      | Tasks assigned to a session.                                                                                                                     |
-| `POST /api/ai-sessions/{id}/delegate`  | Hand a session's work over to Nexus.                                                                                                             |
+| Route                                  | Purpose                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/ai-sessions`                | Register an agent session (name, role, model, project). With `NEXUS_WORKSPACE_ROOTS` set, `projectPath` must be inside a root (`403` otherwise).                                                                                                                                                                                                            |
+| `GET /api/ai-sessions`                 | List registered sessions.                                                                                                                                                                                                                                                                                                                                   |
+| `DELETE /api/ai-sessions`              | Purge sessions that are disconnected; returns `{"deleted": n}`.                                                                                                                                                                                                                                                                                             |
+| `GET /api/ai-sessions/discovered`      | Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.                                                                                                                                                                                                                                                                    |
+| `PATCH /api/ai-sessions/{id}`          | Choose the provider and model that do a session's work. Body `{"preferredProvider": "...", "preferredModel": "..."}`; both empty clears it. A task that carries the session's `aiSessionId` and names no provider runs on the choice; an explicit `providerName` on the task wins. `400` when the provider is not registered, `404` for an unknown session. |
+| `DELETE /api/ai-sessions/{id}`         | Deregister a session.                                                                                                                                                                                                                                                                                                                                       |
+| `POST /api/ai-sessions/{id}/heartbeat` | Keep a session alive; sessions silent for five minutes are marked disconnected.                                                                                                                                                                                                                                                                             |
+| `POST /api/ai-sessions/{id}/terminate` | Disconnect a session and stop its agent process when Nexus discovered it. Body `{"force": true}` sends SIGKILL instead of SIGTERM.                                                                                                                                                                                                                          |
+| `GET /api/ai-sessions/{id}/tasks`      | Tasks assigned to a session.                                                                                                                                                                                                                                                                                                                                |
+| `POST /api/ai-sessions/{id}/delegate`  | Hand a session's work over to Nexus.                                                                                                                                                                                                                                                                                                                        |
+
+### Missions
+
+| Route               | Purpose                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/missions` | The tasks being worked on now, the oldest first: `taskId`, `title`, `projectPath`, `provider`, `model`, `reason` (why that provider), `phase`, `turn`, `maxTurns`, `verify`, `verifyAttempt`, `step`, `lastActivityAt`, `tail` (last 20 output lines). Derived while a task runs, never stored. The SSE event `mission.progress` (`taskId`) says one changed. |
 
 ### Logs, activity and plans
 
@@ -1100,10 +1108,11 @@ Base URL: `http://localhost:63988`
 - **Endpoint**: `POST /mcp`
 - **Health**: `GET /health`
 - **Default Port**: 63988 (configurable via `NEXUS_MCP_ADDR`)
+- **Tool profiles**: `tools/list` returns the `core` profile (the daily-workflow tools plus `search_tools` and `call_tool`) unless the URL says `?tools=all` or the daemon runs with `NEXUS_MCP_TOOLS=all`. `tools/call` accepts every tool in either profile. This keeps the definitions an agent pays for on every request small; see `docs/mcp-token-budget.md`.
 
 ### Available Tools
 
-#### Tasks (16)
+#### Tasks (17)
 
 | Tool                   | Description                                                                                                                                                                                                                               | Parameters                                                                                                                                                   |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1112,6 +1121,7 @@ Base URL: `http://localhost:63988`
 | `get_task`             | Get task status and execution logs by ID; result content is not embedded                                                                                                                                                                  | `id`, `compact?`, `truncateLogs?`                                                                                                                            |
 | `get_task_output`      | Return result metadata by default; exact content only with `includeContent=true` and a bounded `maxBytes` (no truncation)                                                                                                                 | `id`, `includeContent?`, `maxBytes?`                                                                                                                         |
 | `wait_for_task`        | Block until a task has finished and return it; streams the reply as `notifications/progress` when asked (see below)                                                                                                                       | `id`, `timeoutSeconds`                                                                                                                                       |
+| `get_missions`         | Live progress of the tasks being worked on now: provider and why, agent turn, latest step, verification state, output tail                                                                                                                | none                                                                                                                                                         |
 | `get_queue`            | List all pending (QUEUED or PROCESSING) tasks (supports `compact` summary and `limit`)                                                                                                                                                    | `projectPath?`, `compact?`, `limit?`                                                                                                                         |
 | `get_all_tasks`        | Return every task regardless of status (supports `compact` summary and `limit`)                                                                                                                                                           | `projectPath?`, `compact?`, `limit?`                                                                                                                         |
 | `cancel_task`          | Cancel a pending task by ID                                                                                                                                                                                                               | `id`                                                                                                                                                         |
@@ -1143,7 +1153,7 @@ token or the header the reply is plain JSON after the task ended. The stdio prox
 `/sse` transport return the final result only. `timeoutSeconds` defaults to 300 (max 3600); on a
 timeout the task comes back as it is with `"timedOut": true`.
 
-#### AI Sessions (5)
+#### AI Sessions (6)
 
 | Tool                          | Description                                                                            | Parameters                                    |
 | ----------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -1151,6 +1161,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `get_ai_sessions`             | Return all external AI agent sessions registered with this daemon (supports `compact`) | `compact?`                                    |
 | `deregister_ai_session`       | Soft-disconnect an AI agent session without killing process                            | `session_id`                                  |
 | `heartbeat_ai_session`        | Refresh last-activity timestamp of an AI session to keep it alive                      | `session_id`                                  |
+| `set_ai_session_preference`   | Choose the provider and model that do an AI session's work (empty provider clears it)  | `session_id`, `provider?`, `model?`           |
 | `purge_disconnected_sessions` | Delete all disconnected AI sessions inactive for > 2 hours                             | —                                             |
 
 #### Providers (7)
@@ -1183,7 +1194,7 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `refresh_knowledge`      | Re-read the files a project's knowledge came from and report unchanged, changed, missing or failed sources; `dryRun` only reports | `projectPath`, `dryRun`                                 |
 | `get_onboarding_context` | Token-budgeted (< 800 tokens) onboarding summary for agent bootstrap: stack, invariants, test commands, active plan and tasks     | `projectPath`, `maxTokens?`                             |
 
-#### Discovery & System (10)
+#### Discovery & System (12)
 
 | Tool                    | Description                                                                              | Parameters             |
 | ----------------------- | ---------------------------------------------------------------------------------------- | ---------------------- |
@@ -1197,6 +1208,8 @@ timeout the task comes back as it is with `"timedOut": true`.
 | `get_operations`        | Readiness, backlog, failures, routing, 24h cost; ingestion with `projectPath`            | `projectPath?`         |
 | `get_routing`           | How providers would be ordered for a role in a project: ladder, cooldowns, quota         | `projectPath`, `role?` |
 | `get_usage`             | Tokens and cost per provider, model and role from the usage ledger                       | `since?`               |
+| `search_tools`          | Find tools by keyword; up to 5 matches with their input schemas (the core profile lists few tools, this reaches the rest) |
+| `call_tool`             | Run any tool by name, listed or not, as `tools/call` would                                 |
 
 ### Example: Submit Task via MCP
 
@@ -1280,23 +1293,24 @@ A task moves through these states:
 
 ## Environment Variables
 
-| Variable                    | Default                      | Description                                                                                                  |
-| --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                                                                                    |
-| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                                                                                      |
-| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                                                                                    |
-| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`                                                                  |
-| `NEXUS_VERIFY_ALLOW`        | — (no restriction)           | Programs a verification command may start with, comma-separated; see [execution policy](execution-policy.md) |
-| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API                                                               |
-| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated)                                                              |
-| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds                                                                 |
-| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from                                                              |
-| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)                                                                      |
-| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`                                                                |
-| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`                                                                       |
-| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)                                                                     |
-| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                                                                                         |
-| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)                                                               |
-| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                                                                                      |
-| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                                                                                         |
-| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                                                                                 |
+| Variable                    | Default                      | Description                                                                                                                                     |
+| --------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXUS_DB_PATH`             | `~/.nexus/nexus.db`          | SQLite database file path                                                                                                                       |
+| `NEXUS_LISTEN_ADDR`         | `127.0.0.1:63987`            | HTTP API listen address                                                                                                                         |
+| `NEXUS_MCP_ADDR`            | `127.0.0.1:63988`            | MCP server listen address                                                                                                                       |
+| `NEXUS_API_TOKEN`           | —                            | Require `Authorization: Bearer` on `/api/*`                                                                                                     |
+| `NEXUS_VERIFY_ALLOW`        | — (no restriction)           | Programs a verification command may start with, comma-separated; see [execution policy](execution-policy.md)                                    |
+| `NEXUS_MCP_TOKEN`           | —                            | Require `Authorization: Bearer` on the MCP API                                                                                                  |
+| `NEXUS_ALLOWED_ORIGINS`     | —                            | Extra browser origins allowed (comma-separated)                                                                                                 |
+| `NEXUS_ALLOWED_HOSTS`       | —                            | Extra `Host` names allowed on loopback binds; `*.suffix` matches subdomains                                                                     |
+| `NEXUS_PROXY`               | —                            | Optional reverse proxy: `auto` (port 80, then 8080 to 8099, then any free port) or one port number; see [Reach Nexus by name](reach-by-name.md) |
+| `NEXUS_INGEST_ALLOWED_DIRS` | —                            | Extra directories brain ingestion may read from                                                                                                 |
+| `NEXUS_SCAN_INTERVAL`       | `30s`                        | Provider re-scan interval (must be > 0)                                                                                                         |
+| `NEXUS_ADDR`                | `http://127.0.0.1:63987`     | Daemon URL used by `nexus` and `nexus-submit`                                                                                                   |
+| `NEXUS_MCP_URL`             | `http://127.0.0.1:63988/mcp` | MCP endpoint used by `nexus-mcp-stdio`                                                                                                          |
+| `NEXUS_OPENAI_API_KEY`      | —                            | OpenAI API key (enables OpenAI provider)                                                                                                        |
+| `NEXUS_OPENAI_MODEL`        | `gpt-4o-mini`                | Default OpenAI model                                                                                                                            |
+| `NEXUS_ANTHROPIC_API_KEY`   | —                            | Anthropic API key (enables Anthropic provider)                                                                                                  |
+| `NEXUS_ANTHROPIC_MODEL`     | `claude-3-5-sonnet-20241022` | Default Anthropic model                                                                                                                         |
+| `NEXUS_GITHUBCOPILOT_TOKEN` | —                            | GitHub Copilot token                                                                                                                            |
+| `NEXUS_GITHUBCOPILOT_MODEL` | `gpt-4o`                     | Default GitHub Copilot model                                                                                                                    |

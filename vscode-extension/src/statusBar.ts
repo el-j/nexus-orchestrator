@@ -108,7 +108,20 @@ export class NexusStatusBar {
         (t) => t.status === 'FAILED' && new Date(t.updatedAt).getTime() >= oneHourAgo,
       );
 
+      // The same four counts as the pulse of Mission Control in the app.
+      const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      const needYou = tasks.filter(
+        (t) =>
+          (t.status === 'FAILED' || t.status === 'NO_PROVIDER' || t.status === 'TOO_LARGE') &&
+          new Date(t.updatedAt).getTime() >= dayAgo,
+      ).length;
+      const runningCount = tasks.filter((t) => t.status === 'PROCESSING').length;
+      const queuedCount = tasks.filter(
+        (t) => t.status === 'QUEUED' || t.status === 'WAITING',
+      ).length;
+
       const tooltipLines = [
+        `${runningCount} running · ${queuedCount} queued · ${waitingCount} waiting · ${needYou} need you`,
         `Providers active: ${activeProviders.length}`,
         `Nexus queue: ${activeTasks.length} active task(s)`,
         `${activeAgentCount} AI agents active in last 5m`,
