@@ -1,4 +1,4 @@
-import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-Dz897w4M.js";import{t as u}from"./DocPage-DahPnphz.js";var d={html:`<h1 id="api-reference">API Reference</h1>
+import{C as e,T as t,_ as n,a as r,b as i,d as a,f as o,g as s,i as c,v as l}from"./app-BOm_14PZ.js";import{t as u}from"./DocPage-CKg2XYfd.js";var d={html:`<h1 id="api-reference">API Reference</h1>
 <blockquote>
 <p><strong>Machine-readable contract:</strong> <code>docs/contract/openapi.json</code> (REST), <code>docs/contract/mcp-tools.json</code> (MCP) and <code>docs/contract/surfaces.json</code> (CLIs, desktop, editor) are generated from the code and checked by a test. Use them to generate a client; this page explains them. See <code>docs/contract/README.md</code>.</p>
 </blockquote>
@@ -16,7 +16,7 @@ you happen to visit from driving the daemon with a cross-site request. CLI tools
 <code>curl</code> send no <code>Origin</code> and are unaffected. Add trusted origins with <code>NEXUS_ALLOWED_ORIGINS</code>
 (comma-separated, e.g. <code>https://dash.example.com</code>).</li>
 <li><strong>Host check (loopback binds).</strong> When <code>NEXUS_LISTEN_ADDR</code> is a loopback address, the <code>Host</code> header must be
-<code>localhost</code> or an IP literal, which defeats DNS-rebinding. Add host names with <code>NEXUS_ALLOWED_HOSTS</code>. A
+<code>localhost</code> or an IP literal, which defeats DNS-rebinding. <code>*.localhost</code> names (for example <code>nexus.localhost</code>) are also accepted. Add host names with <code>NEXUS_ALLOWED_HOSTS</code>; an entry such as <code>*.orb.local</code> matches real subdomains only. A
 daemon deliberately bound to all interfaces (containers, LAN) skips the Host check - set <code>NEXUS_API_TOKEN</code> there.</li>
 </ul>
 <h3 id="discovery">Discovery</h3>
@@ -694,7 +694,7 @@ status history; chunks and restarts remain lossy. After a replay gap, re-read ta
     {
       &quot;name&quot;: &quot;per-client-identity&quot;,
       &quot;supported&quot;: false,
-      &quot;detail&quot;: &quot;all callers share one token; ...&quot;
+      &quot;detail&quot;: &quot;no service tokens are configured, so all callers share one token; ...&quot;
     }
   ],
   &quot;compatibility&quot;: { &quot;clientContract&quot;: &quot;1.0.0&quot;, &quot;compatible&quot;: true }
@@ -704,6 +704,7 @@ status history; chunks and restarts remain lossy. After a replay gap, re-read ta
 <li><code>apiVersion</code> is the version of the published contract (<code>docs/contract/</code>). A client built against another <strong>major</strong> version, or against a newer <strong>minor</strong> version than the daemon serves, is reported as <code>&quot;compatible&quot;: false</code> with a <code>reason</code>; the reply is still <code>200</code>, because the report is what was asked for. An older client of the same major always works.</li>
 <li><code>compatibility</code> appears only when <code>clientContract</code> is sent.</li>
 <li><code>auth.active</code> is <code>bearer</code> when an API token is set (environment or settings) and <code>none</code> otherwise.</li>
+<li><code>per-client-identity</code> is <code>supported</code> only while <code>NEXUS_SERVICE_TOKENS</code> is set (<a href="scoped-access.md">scoped access</a>); <code>artifact-handoff</code> is always supported (<a href="artifact-handoff.md">artifact handoff</a>).</li>
 <li>Capabilities the daemon does not offer are listed with <code>&quot;supported&quot;: false</code> and the reason. Names today: <code>idempotent-submit</code>, <code>event-replay</code>, <code>captured-output</code>, <code>task-claims</code>, <code>project-brain</code>, <code>workspaces</code>, <code>per-client-identity</code>, <code>artifact-handoff</code>.</li>
 <li>The same report is the MCP tool <code>get_capabilities</code>, <code>nexus capabilities</code> on the CLI, and <code>GetCapabilities</code> in the desktop app.</li>
 </ul>
@@ -1145,6 +1146,10 @@ Each takes the agent&#39;s <code>sessionId</code> (see <em>AI sessions</em> belo
 <td>Agents found on this machine (Claude, Cursor, Copilot, ...) that are not registered yet.</td>
 </tr>
 <tr>
+<td><code>PATCH /api/ai-sessions/{id}</code></td>
+<td>Choose the provider and model that do a session&#39;s work. Body <code>{&quot;preferredProvider&quot;: &quot;...&quot;, &quot;preferredModel&quot;: &quot;...&quot;}</code>; both empty clears it. A task that carries the session&#39;s <code>aiSessionId</code> and names no provider runs on the choice; an explicit <code>providerName</code> on the task wins. <code>400</code> when the provider is not registered, <code>404</code> for an unknown session.</td>
+</tr>
+<tr>
 <td><code>DELETE /api/ai-sessions/{id}</code></td>
 <td>Deregister a session.</td>
 </tr>
@@ -1163,6 +1168,19 @@ Each takes the agent&#39;s <code>sessionId</code> (see <em>AI sessions</em> belo
 <tr>
 <td><code>POST /api/ai-sessions/{id}/delegate</code></td>
 <td>Hand a session&#39;s work over to Nexus.</td>
+</tr>
+</tbody></table>
+<h3 id="missions">Missions</h3>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/missions</code></td>
+<td>The tasks being worked on now, the oldest first: <code>taskId</code>, <code>title</code>, <code>projectPath</code>, <code>provider</code>, <code>model</code>, <code>reason</code> (why that provider), <code>phase</code>, <code>turn</code>, <code>maxTurns</code>, <code>verify</code>, <code>verifyAttempt</code>, <code>step</code>, <code>lastActivityAt</code>, <code>tail</code> (last 20 output lines). Derived while a task runs, never stored. The SSE event <code>mission.progress</code> (<code>taskId</code>) says one changed.</td>
 </tr>
 </tbody></table>
 <h3 id="logs-activity-and-plans">Logs, activity and plans</h3>
@@ -1281,9 +1299,10 @@ permissions. Use containers and OS-level isolation for untrusted workloads.</p>
 <li><strong>Endpoint</strong>: <code>POST /mcp</code></li>
 <li><strong>Health</strong>: <code>GET /health</code></li>
 <li><strong>Default Port</strong>: 63988 (configurable via <code>NEXUS_MCP_ADDR</code>)</li>
+<li><strong>Tool profiles</strong>: <code>tools/list</code> returns the <code>core</code> profile (the daily-workflow tools plus <code>search_tools</code> and <code>call_tool</code>) unless the URL says <code>?tools=all</code> or the daemon runs with <code>NEXUS_MCP_TOOLS=all</code>. <code>tools/call</code> accepts every tool in either profile. This keeps the definitions an agent pays for on every request small; see <code>docs/mcp-token-budget.md</code>.</li>
 </ul>
 <h3 id="available-tools">Available Tools</h3>
-<h4 id="tasks-16">Tasks (16)</h4>
+<h4 id="tasks-17">Tasks (17)</h4>
 <table>
 <thead>
 <tr>
@@ -1316,6 +1335,11 @@ permissions. Use containers and OS-level isolation for untrusted workloads.</p>
 <td><code>wait_for_task</code></td>
 <td>Block until a task has finished and return it; streams the reply as <code>notifications/progress</code> when asked (see below)</td>
 <td><code>id</code>, <code>timeoutSeconds</code></td>
+</tr>
+<tr>
+<td><code>get_missions</code></td>
+<td>Live progress of the tasks being worked on now: provider and why, agent turn, latest step, verification state, output tail</td>
+<td>none</td>
 </tr>
 <tr>
 <td><code>get_queue</code></td>
@@ -1399,7 +1423,7 @@ next provider sends <code>↻ new attempt</code>), and the last event is the nor
 token or the header the reply is plain JSON after the task ended. The stdio proxy and the legacy
 <code>/sse</code> transport return the final result only. <code>timeoutSeconds</code> defaults to 300 (max 3600); on a
 timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code>.</p>
-<h4 id="ai-sessions-5">AI Sessions (5)</h4>
+<h4 id="ai-sessions-6">AI Sessions (6)</h4>
 <table>
 <thead>
 <tr>
@@ -1427,6 +1451,11 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>heartbeat_ai_session</code></td>
 <td>Refresh last-activity timestamp of an AI session to keep it alive</td>
 <td><code>session_id</code></td>
+</tr>
+<tr>
+<td><code>set_ai_session_preference</code></td>
+<td>Choose the provider and model that do an AI session&#39;s work (empty provider clears it)</td>
+<td><code>session_id</code>, <code>provider?</code>, <code>model?</code></td>
 </tr>
 <tr>
 <td><code>purge_disconnected_sessions</code></td>
@@ -1554,7 +1583,7 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>projectPath</code>, <code>maxTokens?</code></td>
 </tr>
 </tbody></table>
-<h4 id="discovery-system-10">Discovery &amp; System (10)</h4>
+<h4 id="discovery-system-12">Discovery &amp; System (12)</h4>
 <table>
 <thead>
 <tr>
@@ -1612,6 +1641,16 @@ timeout the task comes back as it is with <code>&quot;timedOut&quot;: true</code
 <td><code>get_usage</code></td>
 <td>Tokens and cost per provider, model and role from the usage ledger</td>
 <td><code>since?</code></td>
+</tr>
+<tr>
+<td><code>search_tools</code></td>
+<td>Find tools by keyword; up to 5 matches with their input schemas (the core profile lists few tools, this reaches the rest)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>call_tool</code></td>
+<td>Run any tool by name, listed or not, as <code>tools/call</code> would</td>
+<td></td>
 </tr>
 </tbody></table>
 <h3 id="example-submit-task-via-mcp">Example: Submit Task via MCP</h3>
@@ -1725,7 +1764,12 @@ daemon, also after a restart. It is not a failure and uses up no retry. A <code>
 <tr>
 <td><code>NEXUS_ALLOWED_HOSTS</code></td>
 <td>—</td>
-<td>Extra <code>Host</code> names allowed on loopback binds</td>
+<td>Extra <code>Host</code> names allowed on loopback binds; <code>*.suffix</code> matches subdomains</td>
+</tr>
+<tr>
+<td><code>NEXUS_PROXY</code></td>
+<td>—</td>
+<td>Optional reverse proxy: <code>auto</code> (port 80, then 8080 to 8099, then any free port) or one port number; see <a href="reach-by-name.md">Reach Nexus by name</a></td>
 </tr>
 <tr>
 <td><code>NEXUS_INGEST_ALLOWED_DIRS</code></td>
@@ -1778,4 +1822,4 @@ daemon, also after a restart. It is not a failure and uses up no retry. A <code>
 <td>Default GitHub Copilot model</td>
 </tr>
 </tbody></table>
-`,toc:[{id:`http-rest-api`,label:`HTTP REST API`,depth:2},{id:`authentication-and-local-access-protection`,label:`Authentication and local-access protection`,depth:3},{id:`discovery`,label:`Discovery`,depth:3},{id:`submit-task`,label:`Submit Task`,depth:3},{id:`list-tasks`,label:`List Tasks`,depth:3},{id:`get-task`,label:`Get Task`,depth:3},{id:`get-task-by-idempotency-key`,label:`Get Task by Idempotency Key`,depth:3},{id:`promote-task`,label:`Promote Task`,depth:3},{id:`get-captured-task-output`,label:`Get Captured Task Output`,depth:3},{id:`cancel-task`,label:`Cancel Task`,depth:3},{id:`list-providers`,label:`List Providers`,depth:3},{id:`usage-ledger`,label:`Usage ledger`,depth:3},{id:`routing-preview`,label:`Routing preview`,depth:3},{id:`project-policy`,label:`Project policy`,depth:3},{id:`register-provider`,label:`Register Provider`,depth:3},{id:`remove-provider`,label:`Remove Provider`,depth:3},{id:`get-provider-models`,label:`Get Provider Models`,depth:3},{id:`sse-event-stream`,label:`SSE Event Stream`,depth:3},{id:`health-check`,label:`Health Check`,depth:3},{id:`capabilities`,label:`Capabilities`,depth:3},{id:`operations`,label:`Operations`,depth:3},{id:`ingest-project-knowledge`,label:`Ingest Project Knowledge`,depth:3},{id:`store-one-knowledge-entry`,label:`Store One Knowledge Entry`,depth:3},{id:`ingest-uploaded-content`,label:`Ingest Uploaded Content`,depth:3},{id:`get-brain-status`,label:`Get Brain Status`,depth:3},{id:`get-project-context`,label:`Get Project Context`,depth:3},{id:`search-knowledge`,label:`Search Knowledge`,depth:3},{id:`get-focused-context`,label:`Get Focused Context`,depth:3},{id:`initialize-knowledge-base`,label:`Initialize Knowledge Base`,depth:3},{id:`list-knowledge-entries`,label:`List Knowledge Entries`,depth:3},{id:`delete-knowledge-entry`,label:`Delete Knowledge Entry`,depth:3},{id:`get-file-map`,label:`Get File Map`,depth:3},{id:`export-purge-and-refresh-knowledge`,label:`Export, Purge and Refresh Knowledge`,depth:3},{id:`backlog-and-planning`,label:`Backlog and planning`,depth:3},{id:`provider-discovery-and-configuration`,label:`Provider discovery and configuration`,depth:3},{id:`task-coordination-for-ai-agents`,label:`Task coordination (for AI agents)`,depth:3},{id:`ai-sessions`,label:`AI sessions`,depth:3},{id:`logs-activity-and-plans`,label:`Logs, activity and plans`,depth:3},{id:`project-auto-mode`,label:`Project Auto-Mode`,depth:3},{id:`dashboard`,label:`Dashboard`,depth:3},{id:`openai-compatible-endpoint-v1`,label:`OpenAI-compatible endpoint (/v1)`,depth:3},{id:`workspaces`,label:`Workspaces`,depth:2},{id:`mcp-server`,label:`MCP Server`,depth:2},{id:`protocol`,label:`Protocol`,depth:3},{id:`available-tools`,label:`Available Tools`,depth:3},{id:`example-submit-task-via-mcp`,label:`Example: Submit Task via MCP`,depth:3},{id:`example-get-task-status-via-mcp`,label:`Example: Get Task Status via MCP`,depth:3},{id:`task-lifecycle`,label:`Task Lifecycle`,depth:2},{id:`environment-variables`,label:`Environment Variables`,depth:2}]},f={class:`mb-10`},p={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},m=[`innerHTML`],h=c(l({__name:`ApiReferenceView`,setup(c){let{html:l,toc:h}=d;return(c,d)=>(i(),o(u,{toc:t(h),scrollable:``},{default:e(()=>[a(`div`,f,[a(`div`,p,[n(r,{name:`server`,class:`text-xs`}),d[0]||=s(` HTTP REST + MCP `,-1)]),d[1]||=a(`h1`,{class:`text-4xl font-black mb-4`},[a(`span`,{class:`gradient-text`},`API Reference`)],-1),d[2]||=a(`p`,{class:`text-lg text-slate-400`},` Complete reference for all HTTP REST API endpoints and MCP tools. `,-1),d[3]||=a(`div`,{class:`mt-4 flex flex-wrap gap-3`},[a(`span`,{class:`px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono`},`Base URL: http://localhost:63987`),a(`span`,{class:`px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono`},`MCP: http://localhost:63988/mcp`)],-1),d[4]||=a(`p`,{class:`mt-4 text-sm text-slate-500`},[s(` Generated from `),a(`a`,{class:`text-violet-400 hover:underline`,href:`https://github.com/el-j/nexus-orchestrator/blob/main/docs/api-reference.md`,target:`_blank`,rel:`noopener`},`docs/api-reference.md`),s(` in the repository, so it cannot drift from it. `)],-1)]),a(`article`,{class:`api-doc`,"data-testid":`api-doc`,innerHTML:t(l)},null,8,m)]),_:1},8,[`toc`]))}}),[[`__scopeId`,`data-v-e62e46fb`]]);export{h as default};
+`,toc:[{id:`http-rest-api`,label:`HTTP REST API`,depth:2},{id:`authentication-and-local-access-protection`,label:`Authentication and local-access protection`,depth:3},{id:`discovery`,label:`Discovery`,depth:3},{id:`submit-task`,label:`Submit Task`,depth:3},{id:`list-tasks`,label:`List Tasks`,depth:3},{id:`get-task`,label:`Get Task`,depth:3},{id:`get-task-by-idempotency-key`,label:`Get Task by Idempotency Key`,depth:3},{id:`promote-task`,label:`Promote Task`,depth:3},{id:`get-captured-task-output`,label:`Get Captured Task Output`,depth:3},{id:`cancel-task`,label:`Cancel Task`,depth:3},{id:`list-providers`,label:`List Providers`,depth:3},{id:`usage-ledger`,label:`Usage ledger`,depth:3},{id:`routing-preview`,label:`Routing preview`,depth:3},{id:`project-policy`,label:`Project policy`,depth:3},{id:`register-provider`,label:`Register Provider`,depth:3},{id:`remove-provider`,label:`Remove Provider`,depth:3},{id:`get-provider-models`,label:`Get Provider Models`,depth:3},{id:`sse-event-stream`,label:`SSE Event Stream`,depth:3},{id:`health-check`,label:`Health Check`,depth:3},{id:`capabilities`,label:`Capabilities`,depth:3},{id:`operations`,label:`Operations`,depth:3},{id:`ingest-project-knowledge`,label:`Ingest Project Knowledge`,depth:3},{id:`store-one-knowledge-entry`,label:`Store One Knowledge Entry`,depth:3},{id:`ingest-uploaded-content`,label:`Ingest Uploaded Content`,depth:3},{id:`get-brain-status`,label:`Get Brain Status`,depth:3},{id:`get-project-context`,label:`Get Project Context`,depth:3},{id:`search-knowledge`,label:`Search Knowledge`,depth:3},{id:`get-focused-context`,label:`Get Focused Context`,depth:3},{id:`initialize-knowledge-base`,label:`Initialize Knowledge Base`,depth:3},{id:`list-knowledge-entries`,label:`List Knowledge Entries`,depth:3},{id:`delete-knowledge-entry`,label:`Delete Knowledge Entry`,depth:3},{id:`get-file-map`,label:`Get File Map`,depth:3},{id:`export-purge-and-refresh-knowledge`,label:`Export, Purge and Refresh Knowledge`,depth:3},{id:`backlog-and-planning`,label:`Backlog and planning`,depth:3},{id:`provider-discovery-and-configuration`,label:`Provider discovery and configuration`,depth:3},{id:`task-coordination-for-ai-agents`,label:`Task coordination (for AI agents)`,depth:3},{id:`ai-sessions`,label:`AI sessions`,depth:3},{id:`missions`,label:`Missions`,depth:3},{id:`logs-activity-and-plans`,label:`Logs, activity and plans`,depth:3},{id:`project-auto-mode`,label:`Project Auto-Mode`,depth:3},{id:`dashboard`,label:`Dashboard`,depth:3},{id:`openai-compatible-endpoint-v1`,label:`OpenAI-compatible endpoint (/v1)`,depth:3},{id:`workspaces`,label:`Workspaces`,depth:2},{id:`mcp-server`,label:`MCP Server`,depth:2},{id:`protocol`,label:`Protocol`,depth:3},{id:`available-tools`,label:`Available Tools`,depth:3},{id:`example-submit-task-via-mcp`,label:`Example: Submit Task via MCP`,depth:3},{id:`example-get-task-status-via-mcp`,label:`Example: Get Task Status via MCP`,depth:3},{id:`task-lifecycle`,label:`Task Lifecycle`,depth:2},{id:`environment-variables`,label:`Environment Variables`,depth:2}]},f={class:`mb-10`},p={class:`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/5 text-sm text-violet-300 mb-4`},m=[`innerHTML`],h=c(l({__name:`ApiReferenceView`,setup(c){let{html:l,toc:h}=d;return(c,d)=>(i(),o(u,{toc:t(h),scrollable:``},{default:e(()=>[a(`div`,f,[a(`div`,p,[n(r,{name:`server`,class:`text-xs`}),d[0]||=s(` HTTP REST + MCP `,-1)]),d[1]||=a(`h1`,{class:`text-4xl font-black mb-4`},[a(`span`,{class:`gradient-text`},`API Reference`)],-1),d[2]||=a(`p`,{class:`text-lg text-slate-400`},` Complete reference for all HTTP REST API endpoints and MCP tools. `,-1),d[3]||=a(`div`,{class:`mt-4 flex flex-wrap gap-3`},[a(`span`,{class:`px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono`},`Base URL: http://localhost:63987`),a(`span`,{class:`px-3 py-1 rounded-lg bg-[#0d0d14] border border-white/8 text-xs text-slate-400 font-mono`},`MCP: http://localhost:63988/mcp`)],-1),d[4]||=a(`p`,{class:`mt-4 text-sm text-slate-500`},[s(` Generated from `),a(`a`,{class:`text-violet-400 hover:underline`,href:`https://github.com/el-j/nexus-orchestrator/blob/main/docs/api-reference.md`,target:`_blank`,rel:`noopener`},`docs/api-reference.md`),s(` in the repository, so it cannot drift from it. `)],-1)]),a(`article`,{class:`api-doc`,"data-testid":`api-doc`,innerHTML:t(l)},null,8,m)]),_:1},8,[`toc`]))}}),[[`__scopeId`,`data-v-e62e46fb`]]);export{h as default};
