@@ -67,11 +67,18 @@ mutants sat in four files that are only data (`architecture.ts`, `downloads.ts`,
 docscheck drift tests compare them with the daemon). They are excluded; the logic that remains (router,
 markdown rendering, guides, scroll) scores 94.3 %, and the break threshold is 90.
 
-### Not measurable yet (2026-12-13, coefficient 15)
+### The packages that gave no result (2026-12-21)
 
-gremlins could not give a result for these, so no efficacy is claimed:
+Cause: `--integration` makes every mutant run the tests of the whole module. For packages whose behaviour is
+tested by their own `*_test.go`, that made every mutant time out (49 of 49 in `llm_anthropic`) or report
+"not covered". `scripts/mutation.sh` now runs these six without `--integration`. `httperr` also had no
+in-package test for `Detail`; one was added (`TestDetail`, `TestDetailReadsAtMostFourKiB`).
 
-- `httperr` (3 mutants) and `sse` (1): reported as "not covered" because gremlins' coverage run looks at the package's own tests, while their behaviour is tested from other packages. They need a unit test inside the package, or a different run.
-- `sse` also had 3 mutants time out.
-- `llm_cli`: 103 mutants timed out and 17 were not covered. Its tests start real processes, so a mutant that changes a wait or a pipe hangs until the timeout. Run it with a much larger coefficient.
-- `usagebox`: the run produced no result.
+| Package         | Killed | Lived | Efficacy | Notes                                                                                                                                                            |
+| --------------- | -----: | ----: | -------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `llm_anthropic` |     48 |     1 |   98.0 % | The one that lived is the `300 * time.Second` of the HTTP client timeout: no test waits that long, so a changed constant is not noticed.                         |
+| `llm_gemini`    |     48 |     3 |   94.1 % | 1 not covered (a constant). The 3 that lived are boundary and negation mutants in the response-part handling (adapter.go lines 254, 259, 273); not yet analysed. |
+| `sse`           |      3 |     0 |    100 % | 1 not covered (the empty-data branch of `dispatch`).                                                                                                             |
+| `httperr`       |      1 |     0 |    100 % | 2 more mutants timed out, which gremlins counts as detected.                                                                                                     |
+| `llm_cli`       |     85 |    18 |   82.5 % | 17 not covered. The 18 that lived are boundary and arithmetic mutants in the agy and claude drivers' output parsing (not yet analysed). Run with coefficient 10. |
+| `usagebox`      |      0 |     0 |      n/a | gremlins finds nothing to mutate: the package is a mutex around two assignments, with no comparison or arithmetic. Its test covers it.                           |
