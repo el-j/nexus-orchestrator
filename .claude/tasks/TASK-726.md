@@ -4,7 +4,7 @@ title: 'Choose the provider and model of a session in the Agents view and the se
 role: frontend
 planId: PLAN-089
 phase: 3
-status: todo
+status: done
 dependencies: [TASK-725]
 createdAt: 2026-12-14T00:00:00Z
 ---

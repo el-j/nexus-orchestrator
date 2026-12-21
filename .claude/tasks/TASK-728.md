@@ -4,7 +4,7 @@ title: 'Replace ESLint with oxlint in every Node package'
 role: tooling
 planId: PLAN-090
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---

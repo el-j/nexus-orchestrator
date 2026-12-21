@@ -4,7 +4,7 @@ title: 'Optional reverse proxy on port 80 (or the next free port), reported on s
 role: backend
 planId: PLAN-088
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-720, TASK-721]
 createdAt: 2026-12-14T00:00:00Z
 ---

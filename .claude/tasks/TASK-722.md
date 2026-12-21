@@ -4,7 +4,7 @@ title: 'Black-box test and a how-to for reaching Nexus by name, including an Orb
 role: tooling
 planId: PLAN-088
 phase: 1
-status: todo
+status: done
 dependencies: [TASK-720, TASK-721]
 createdAt: 2026-12-14T00:00:00Z
 ---

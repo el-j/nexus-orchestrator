@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-21
+
 ### Added
 
 - The MCP guide explains the tool profiles, `docs/mcp-token-budget.md` records the measured result of PLAN-092 (the default `tools/list` went from 24 765 to 8 478 characters, about 6 190 to 2 120 tokens, 8 539 bytes on the wire) and CLAUDE.md tells agents how to reach a hidden tool (TASK-738).
@@ -19,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mission Control is rebuilt as a live overview (TASK-733, PLAN-091): a pulse strip (running, queued, waiting with its resume time, needs you), the live missions board, the connected agents, Next up with the reason each task is not running, Needs you with Retry, drafts, recently finished with the full history one click away, and the providers and usage. The submit form moved into a drawer (New task button or the n key). The Active Work table and its filters are gone.
 - The VS Code status bar tooltip starts with the same four counts as the Mission Control pulse (running, queued, waiting, need you) (TASK-734).
 - An agent session can carry a preferred provider and model. `PATCH /api/ai-sessions/{id}`, the MCP tool `set_ai_session_preference` and `nexus-cli sessions set <id> --provider P [--model M]` (or `--clear`) set it, `nexus-cli sessions list` shows it, and it survives a restart. A task that carries the session's `aiSessionId` and names no provider of its own runs on the session's choice; a provider named by the task wins. A provider that is not registered is refused with `400`. The Agents page chooses it from the session card and the agent drawer (Auto first, naming the provider Auto would pick now), the task form preselects the choice of the most recently active session of the project, and the VS Code extension has `Choose Provider for this Agent` on each session of the AI Sessions view.
+
+- `NEXUS_PROXY=auto` (or a port number) starts an optional reverse proxy in front of the REST and MCP servers, so `http://nexus.localhost` works without a port. It tries port 80, then 8080 to 8099, then any free port, and reports its address in the log, the banner and `proxy_url` of `/.well-known/nexus.json`. A port counts as free only when its wildcard address can be bound too.
+- The Host and Origin guard accepts `localhost` and any `*.localhost` name on a loopback bind, and `NEXUS_ALLOWED_HOSTS` / `NEXUS_ALLOWED_ORIGINS` entries starting with `*.` match real subdomains only (`*.orb.local` matches `vm.orb.local`, not `orb.local`).
+- The ready banner lists the names the daemon can be reached by: `http://nexus.localhost:<port>` on a loopback bind, and `http://<name>:<port>` for each exact (not `*.`) name in `NEXUS_ALLOWED_HOSTS` on any other bind. It never lists a name the guard refuses.
+- `docs/reach-by-name.md`: reaching Nexus as `nexus.localhost` and in an OrbStack VM as `<vm>.orb.local`, with an end-to-end test that the daemon answers `Host: nexus.localhost:<port>` and refuses a foreign Host.
+- End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
+- `scripts/desktop-window-check.sh`, run by the desktop smoke job (verified on a GitHub runner on 2026-12-21, TASK-716): opens the Linux app on a virtual display and checks that the WebView draws the frontend.
+- Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
+- `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
+- Windows desktop smoke job in CI: builds the app on `windows-latest`, launches it and probes its API and MCP server.
 
 ### Fixed
 
@@ -42,18 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every REST reply has a named type, used by the handler and described in `docs/contract/openapi.json`; a test fails when a new operation answers an undescribed object.
 - Desktop app icons are derived from the project logo instead of the Wails template.
 - `.claude` agent and command docs name the Go and Wails versions in use; a test keeps live docs in step with `go.mod`.
-
-### Added
-
-- `NEXUS_PROXY=auto` (or a port number) starts an optional reverse proxy in front of the REST and MCP servers, so `http://nexus.localhost` works without a port. It tries port 80, then 8080 to 8099, then any free port, and reports its address in the log, the banner and `proxy_url` of `/.well-known/nexus.json`. A port counts as free only when its wildcard address can be bound too.
-- The Host and Origin guard accepts `localhost` and any `*.localhost` name on a loopback bind, and `NEXUS_ALLOWED_HOSTS` / `NEXUS_ALLOWED_ORIGINS` entries starting with `*.` match real subdomains only (`*.orb.local` matches `vm.orb.local`, not `orb.local`).
-- The ready banner lists the names the daemon can be reached by: `http://nexus.localhost:<port>` on a loopback bind, and `http://<name>:<port>` for each exact (not `*.`) name in `NEXUS_ALLOWED_HOSTS` on any other bind. It never lists a name the guard refuses.
-- `docs/reach-by-name.md`: reaching Nexus as `nexus.localhost` and in an OrbStack VM as `<vm>.orb.local`, with an end-to-end test that the daemon answers `Host: nexus.localhost:<port>` and refuses a foreign Host.
-- End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
-- `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
-- Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
-- `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
-- Windows desktop smoke job in CI: builds the app on `windows-latest`, launches it and probes its API and MCP server.
 
 ## [0.16.0] — 2026-12-11
 

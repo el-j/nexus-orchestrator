@@ -4,7 +4,7 @@ title: 'httpguard accepts *.localhost and wildcard suffixes in NEXUS_ALLOWED_HOS
 role: backend
 planId: PLAN-088
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---
