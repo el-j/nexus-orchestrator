@@ -81,3 +81,28 @@ type countingBody struct {
 
 func (c *countingBody) Read(p []byte) (int, error) { n, err := c.r.Read(p); c.n += n; return n, err }
 func (c *countingBody) Close() error               { return nil }
+
+func TestDetail(t *testing.T) {
+	for name, tc := range map[string]struct{ body, want string }{
+		"message":       {`{"error":{"message":"overloaded"}}`, ": overloaded"},
+		"empty message": {`{"error":{"message":""}}`, ""},
+		"no error":      {`{"ok":true}`, ""},
+		"not JSON":      {`<html>`, ""},
+		"empty body":    {``, ""},
+	} {
+		if got := Detail(strings.NewReader(tc.body)); got != tc.want {
+			t.Errorf("%s: Detail = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+// Only the first 4 KiB of a body is read, so a huge reply cannot make an error message huge.
+func TestDetailReadsAtMostFourKiB(t *testing.T) {
+	pad := strings.Repeat(" ", 4096)
+	if got := Detail(strings.NewReader(pad + `{"error":{"message":"late"}}`)); got != "" {
+		t.Errorf("a message after 4 KiB must not be read, got %q", got)
+	}
+	if got := Detail(strings.NewReader(`{"error":{"message":"` + strings.Repeat("a", 4000) + `"}}`)); got == "" {
+		t.Error("a message inside 4 KiB must be read")
+	}
+}

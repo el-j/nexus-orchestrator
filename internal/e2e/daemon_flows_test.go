@@ -202,7 +202,7 @@ func TestDaemonAnswersEveryMCPTool(t *testing.T) {
 	if code, resp := d.rpc("initialize", map[string]any{}); code != http.StatusOK || resp["result"] == nil {
 		t.Fatalf("initialize: HTTP %d %v", code, resp)
 	}
-	code, resp := d.rpc("tools/list", map[string]any{})
+	code, resp := d.rpcAt("?tools=all", "tools/list", map[string]any{})
 	if code != http.StatusOK {
 		t.Fatalf("tools/list: HTTP %d", code)
 	}

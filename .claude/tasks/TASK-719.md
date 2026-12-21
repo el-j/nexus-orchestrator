@@ -4,7 +4,7 @@ title: 'Run scripts/install.sh clean-room on macOS and Windows'
 role: tooling
 planId: PLAN-087
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---
