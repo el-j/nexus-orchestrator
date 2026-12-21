@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The install path was run on macOS (fresh `HOME`): six binaries installed and answered `--version`; the v0.16.0 daemon predates the fix that makes `--version` exit, the current source is correct. The audit records why Windows is not covered by the installer and why no macOS window check was added (TASK-717, TASK-719).
 - Mutation testing now gives a result for the six Go packages that had none (`llm_anthropic` 98.0 %, `llm_gemini` 94.1 %, `llm_cli` 82.5 %, `sse` and `httperr` 100 %, `usagebox` has nothing to mutate): `scripts/mutation.sh` runs them without `--integration`, which had made every mutant time out; `httperr.Detail` gained its in-package tests (TASK-715).
 - The real-daemon e2e tests list the tools with `?tools=all`, and a new one covers the core profile, `search_tools` and `call_tool`; the seeded-lint check uses the frontend's oxlint for the packages whose dependencies CI does not install. Both had turned `develop` red.
 - Choosing a provider for a task no longer ignores a cancel: while the worker probes the providers, a cancel or shutdown now ends the wait and the task settles as CANCELLED (the health-cache reading of the routing fix had made the probe uninterruptible).
