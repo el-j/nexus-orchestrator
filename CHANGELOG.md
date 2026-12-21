@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The ready banner lists the names the daemon can be reached by: `http://nexus.localhost:<port>` on a loopback bind, and `http://<name>:<port>` for each exact (not `*.`) name in `NEXUS_ALLOWED_HOSTS` on any other bind. It never lists a name the guard refuses.
 - `docs/reach-by-name.md`: reaching Nexus as `nexus.localhost` and in an OrbStack VM as `<vm>.orb.local`, with an end-to-end test that the daemon answers `Host: nexus.localhost:<port>` and refuses a foreign Host.
 - End-to-end calls for the 30 MCP tools and 7 REST operations that had none, with guard tests that fail when a tool or operation has no e2e call.
-- `scripts/desktop-window-check.sh`, run by the desktop smoke job: opens the Linux app on a virtual display and checks that the WebView draws the frontend.
+- `scripts/desktop-window-check.sh`, run by the desktop smoke job (verified on a GitHub runner on 2026-12-21, TASK-716): opens the Linux app on a virtual display and checks that the WebView draws the frontend.
 - Benchmarks for daemon startup, a REST round trip and draft throughput in `scripts/bench.sh`.
 - `docs/audit-2026-12-13.md`: the definition-of-done audit of v0.16.0.
 - Windows desktop smoke job in CI: builds the app on `windows-latest`, launches it and probes its API and MCP server.

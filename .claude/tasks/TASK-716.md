@@ -4,7 +4,7 @@ title: 'Verify the desktop window check on a GitHub runner'
 role: tooling
 planId: PLAN-087
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---
