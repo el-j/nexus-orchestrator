@@ -4,7 +4,7 @@ title: 'An unpinned coder task must follow the routing preview'
 role: backend
 planId: PLAN-089
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---

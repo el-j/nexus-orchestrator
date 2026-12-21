@@ -4,7 +4,7 @@ title: 'The ready banner and the discovery document list the names the daemon ca
 role: backend
 planId: PLAN-088
 phase: 1
-status: todo
+status: done
 dependencies: [TASK-720]
 createdAt: 2026-12-14T00:00:00Z
 ---

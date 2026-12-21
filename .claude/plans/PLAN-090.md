@@ -1,7 +1,7 @@
 ---
 id: PLAN-090
 title: 'Replace ESLint with oxlint'
-status: active
+status: completed
 createdAt: 2026-12-14
 tasks: [TASK-728]
 ---

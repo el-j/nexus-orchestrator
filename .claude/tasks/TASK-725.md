@@ -4,7 +4,7 @@ title: 'A session can carry a preferred provider and model that its tasks inheri
 role: backend
 planId: PLAN-089
 phase: 2
-status: todo
+status: done
 dependencies: [TASK-724]
 createdAt: 2026-12-14T00:00:00Z
 ---

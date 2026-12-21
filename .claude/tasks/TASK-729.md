@@ -4,7 +4,7 @@ title: 'Design prototype and review of the new Mission Control'
 role: frontend
 planId: PLAN-091
 phase: 1
-status: todo
+status: done
 dependencies: []
 createdAt: 2026-12-14T00:00:00Z
 ---
