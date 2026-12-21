@@ -218,8 +218,8 @@ jobs:
         working-directory: frontend
         run: |
           npm run build
-          # 120: the operator page (TASK-705) took it from 110 to 115 (owner, 2026-12-07); the Wails 3 runtime (Call only) took it to 120 (owner, 2026-12-10)
-          node ../scripts/check-bundle-budget.mjs ../build/frontend 120 13
+          # 120: the operator page (TASK-705) took it from 110 to 115 (owner, 2026-12-07); the Wails 3 runtime (Call only) took it to 120 (owner, 2026-12-10); the Mission Control rebuild (PLAN-091, a 16.5 KiB lazy page) took it to 125 (owner, 2026-12-21)
+          node ../scripts/check-bundle-budget.mjs ../build/frontend 125 13
 
   docs-test:
     name: Docs Site Tests
