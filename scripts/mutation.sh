@@ -44,6 +44,9 @@ if [ "${#go_paths[@]}" -eq 0 ]; then
     internal/adapters/outbound/usagebox
   )
 fi
+# Packages whose behaviour is tested by their own *_test.go. With --integration every mutant runs the
+# tests of the whole module, which these packages do not need: it only made all of their mutants time out.
+unit_only=" internal/adapters/outbound/httperr internal/adapters/outbound/llm_anthropic internal/adapters/outbound/llm_cli internal/adapters/outbound/llm_gemini internal/adapters/outbound/sse internal/adapters/outbound/usagebox "
 efficacy="${MUTATION_MIN_EFFICACY:-70}"
 timeout_coeff="${MUTATION_TIMEOUT_COEFF:-3}"
 
@@ -54,9 +57,11 @@ run_go() {
   }
   for path in "${go_paths[@]}"; do
     echo "==> gremlins ./$path (min efficacy ${efficacy}%, timeout-coefficient ${timeout_coeff})"
+    mode=(--integration)
+    case "$unit_only" in *" $path "*) mode=() ;; esac
     CGO_ENABLED=1 CGO_CFLAGS="${CGO_CFLAGS:--DSQLITE_ENABLE_FTS5}" \
       gremlins unleash "./$path" \
-      --integration \
+      "${mode[@]}" \
       --timeout-coefficient "$timeout_coeff" \
       --threshold-efficacy "$efficacy"
   done
